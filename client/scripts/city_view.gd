@@ -81,6 +81,12 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
     _build_motion_pools()
 
 
+func update_snapshot(data: Dictionary) -> void:
+    sim_data = data
+    _parse_buildings()
+    queue_redraw()
+
+
 func set_locale_data(all_strings: Dictionary, font_ui: Font, font_semi: Font, is_rtl: bool) -> void:
     strings = all_strings
     ui_font = font_ui
@@ -106,6 +112,7 @@ func _parse_buildings() -> void:
             "remaining_ms": int(b.get("upgrade_remaining_ticks", 0)) * 250,
             "total_ms": maxi(1, int(b.get("upgrade_total_ticks", 1)) * 250),
             "production_per_sec": int(b.get("production_per_tick", 0)) * 4,
+            "upgrade_cost": b.get("upgrade_cost", []),
         }
 
 

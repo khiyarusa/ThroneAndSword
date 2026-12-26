@@ -153,6 +153,17 @@ var city_sel_bar: ProgressBar
 var city_hint: Label
 var city_counter_tweens: Dictionary = {}
 var city_selected_kind: String = "keep"
+var city_upgrade_button: Button
+var city_cost_label: Label
+var city_status_label: Label
+var city_counter_shown: Dictionary = {}
+var city_sync_accum: float = 0.0
+var city_sync_busy: bool = false
+var city_upgrade_busy: bool = false
+var city_live_connected: bool = false
+var city_status_is_error: bool = false
+var city_pending_upgrade: String = ""
+var _tcp_lock: bool = false
 var stage_label: String = "stage-02"
 
 
@@ -178,6 +189,11 @@ func _process(delta: float) -> void:
             _update_map_hud()
     if city_overlay != null and city_overlay.visible:
         city_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+        if _gate_token != "" and not city_sync_busy:
+            city_sync_accum += delta
+            if city_sync_accum >= 1.5:
+                city_sync_accum = 0.0
+                _city_sync_async()
     if _tcp != null:
         _tcp.poll()
 
@@ -221,6 +237,9 @@ func _handle_cli() -> void:
     var playtest := false
     var open_map_flag := false
     var open_city_flag := false
+    var city_live_upgrade := ""
+    var city_wait := 0.0
+    var playtest_city := false
     var map_zoom := 1.0
     var motion_dir := ""
     var motion_frames := 14
@@ -239,6 +258,12 @@ func _handle_cli() -> void:
             open_map_flag = true
         elif arg == "--screen=city":
             open_city_flag = true
+        elif arg.begins_with("--city-upgrade="):
+            city_live_upgrade = arg.trim_prefix("--city-upgrade=")
+        elif arg.begins_with("--city-wait="):
+            city_wait = float(arg.trim_prefix("--city-wait="))
+        elif arg == "--playtest-city":
+            playtest_city = true
         elif arg.begins_with("--map-zoom="):
             map_zoom = float(arg.trim_prefix("--map-zoom="))
         elif arg.begins_with("--gate-user="):
@@ -269,7 +294,7 @@ func _handle_cli() -> void:
     if open_city_flag:
         open_city(0.0)
     if gate_user != "":
-        if not open_gate_flag:
+        if not open_gate_flag and not open_city_flag and not open_map_flag:
             open_gate(0.0)
         gate_username_edit.text = gate_user
         gate_password_edit.text = gate_pass
@@ -280,6 +305,27 @@ func _handle_cli() -> void:
         if gate_order:
             await gate_send_order(false)
             await gate_send_order(true)
+        if open_city_flag and _gate_token != "":
+            open_city(0.0)
+            await _city_sync_async()
+            if city_live_upgrade != "":
+                city_selected_kind = city_live_upgrade
+                city_view.selected_kind = city_live_upgrade
+                _update_city_selected()
+                var up_ok: bool = await _send_city_upgrade(city_live_upgrade, false)
+                if up_ok:
+                    city_pending_upgrade = city_live_upgrade
+                    _set_city_status(t("city.upgrade_sent"), false)
+                await _city_sync_async()
+            if city_wait > 0.0:
+                await get_tree().create_timer(city_wait).timeout
+                await _city_sync_async()
+                await get_tree().create_timer(0.32).timeout
+            if playtest_city:
+                var pt_ok: bool = await _run_city_live_playtest()
+                print("CITY_LIVE_PLAYTEST_%s" % ("PASS" if pt_ok else "FAIL"))
+                get_tree().quit(0 if pt_ok else 1)
+                return
     if playtest:
         var ok := _gate_token != "" and not _last_snapshot.is_empty() and _last_replayed and _replay_hash_stable
         print("GATE_PLAYTEST_%s tick=%d replayed=%s hash_stable=%s" % [
@@ -1652,7 +1698,7 @@ func _build_city_overlay() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -122
+    bottom_margin.offset_top = -128
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     bottom_margin.add_theme_constant_override("margin_left", 24)
     bottom_margin.add_theme_constant_override("margin_right", 24)
@@ -1668,7 +1714,7 @@ func _build_city_overlay() -> void:
     bottom_panel.add_child(bottom_row)
     var sel_col := VBoxContainer.new()
     sel_col.name = "CitySelectedCol"
-    sel_col.custom_minimum_size = Vector2(430, 0)
+    sel_col.custom_minimum_size = Vector2(400, 0)
     sel_col.add_theme_constant_override("separation", 2)
     bottom_row.add_child(sel_col)
     city_sel_name = Label.new()
@@ -1686,15 +1732,38 @@ func _build_city_overlay() -> void:
     city_sel_prod.add_theme_color_override("font_color", _color("sandstone_400"))
     city_sel_prod.add_theme_font_size_override("font_size", 13)
     sel_col.add_child(city_sel_prod)
+    city_cost_label = Label.new()
+    city_cost_label.name = "CityCostLabel"
+    city_cost_label.add_theme_color_override("font_color", _color("gold_500"))
+    city_cost_label.add_theme_font_size_override("font_size", 12)
+    city_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    sel_col.add_child(city_cost_label)
     city_sel_bar = _make_progress_bar(_color("gold_500"))
     city_sel_bar.custom_minimum_size = Vector2(0, 10)
     sel_col.add_child(city_sel_bar)
+    var action_col := VBoxContainer.new()
+    action_col.name = "CityActionCol"
+    action_col.custom_minimum_size = Vector2(190, 0)
+    action_col.add_theme_constant_override("separation", 4)
+    bottom_row.add_child(action_col)
+    city_upgrade_button = Button.new()
+    city_upgrade_button.name = "CityUpgradeButton"
+    city_upgrade_button.custom_minimum_size = Vector2(180, 40)
+    city_upgrade_button.focus_mode = Control.FOCUS_NONE
+    city_upgrade_button.pressed.connect(_on_city_upgrade_pressed)
+    action_col.add_child(city_upgrade_button)
+    city_status_label = Label.new()
+    city_status_label.name = "CityStatusLabel"
+    city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    city_status_label.add_theme_color_override("font_color", _color("text_muted"))
+    city_status_label.add_theme_font_size_override("font_size", 11)
+    action_col.add_child(city_status_label)
     city_hint = Label.new()
     city_hint.name = "CityHint"
     city_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     city_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_hint.add_theme_color_override("font_color", _color("text_muted"))
-    city_hint.add_theme_font_size_override("font_size", 13)
+    city_hint.add_theme_font_size_override("font_size", 12)
     bottom_row.add_child(city_hint)
     _wire_button_motion(city_overlay)
 
@@ -1725,6 +1794,24 @@ func _update_city_selected() -> void:
         city_sel_prod.text = "%s: +%s %s" % [t("city.production"), _fmt_int(per_sec), t("sim.per_sec")]
     else:
         city_sel_prod.text = t("city.no_production")
+    var cost_parts: Array[String] = []
+    var costs: Array = st.get("upgrade_cost", [])
+    for c in costs:
+        if c is Dictionary:
+            var ck := str(c.get("kind", ""))
+            cost_parts.append("%s %s" % [t("sim.resource_" + ck), _fmt_int(int(c.get("amount", 0)))])
+    if upgrading:
+        city_cost_label.text = t("city.upgrading_hint")
+        city_upgrade_button.text = t("city.upgrading_button")
+        city_upgrade_button.disabled = true
+    elif cost_parts.is_empty():
+        city_cost_label.text = t("city.max_level")
+        city_upgrade_button.text = t("city.max_level")
+        city_upgrade_button.disabled = true
+    else:
+        city_cost_label.text = "%s: %s" % [t("city.cost"), " • ".join(cost_parts)]
+        city_upgrade_button.text = "%s %s" % [t("city.upgrade_button"), _fmt_int(level + 1)]
+        city_upgrade_button.disabled = city_upgrade_busy
     if upgrading:
         var total := maxf(1.0, float(st.get("total_ms", 1)))
         var frac := clampf(1.0 - float(st.get("remaining_ms", 0)) / total, 0.0, 1.0)
@@ -1732,6 +1819,157 @@ func _update_city_selected() -> void:
         city_sel_bar.value = frac
     else:
         city_sel_bar.visible = false
+    if city_status_label != null and city_status_label.text == "":
+        _update_city_connection_label()
+
+
+func _update_city_connection_label() -> void:
+    if city_status_label == null:
+        return
+    if city_status_is_error:
+        return
+    if city_live_connected:
+        _set_city_status(t("city.live_connected"), false)
+    else:
+        _set_city_status(t("city.live_offline"), false)
+
+
+func _set_city_status(text: String, is_error: bool) -> void:
+    if city_status_label == null:
+        return
+    city_status_is_error = is_error
+    city_status_label.text = text
+    city_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _apply_city_snapshot(snapshot: Dictionary) -> void:
+    if snapshot.is_empty():
+        return
+    sim_data = snapshot
+    if city_view != null:
+        city_view.update_snapshot(snapshot)
+    _update_city_counters(false)
+    _update_city_selected()
+    city_live_connected = true
+
+
+func _city_sync_async() -> void:
+    if city_sync_busy or _gate_token == "" or _tcp == null:
+        return
+    if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+        return
+    city_sync_busy = true
+    if await _tcp_lock_acquire(3000):
+        if _tcp_send({"type": "sync", "token": _gate_token, "protocol_version": 1}):
+            var reply: Dictionary = await _await_reply(2500)
+            if str(reply.get("type", "")) == "sync_ok" and reply.get("snapshot") is Dictionary:
+                _apply_city_snapshot(reply["snapshot"])
+                _set_city_status(t("city.live_connected"), false)
+            elif str(reply.get("type", "")) == "error":
+                var err: Dictionary = reply.get("error", {}) if reply.get("error") is Dictionary else {}
+                _set_city_status(str(err.get("fa" if _is_rtl() else "en", t("gate.failed"))), true)
+        _tcp_lock_release()
+    city_sync_busy = false
+
+
+func _send_city_upgrade(kind: String, replay_same: bool = false) -> bool:
+    if _gate_token == "":
+        _set_city_status(t("city.login_required"), true)
+        return false
+    if not replay_same or _last_request_id == "":
+        city_pending_upgrade = kind
+        _last_request_id = "city_up_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": _last_request_id,
+        "intent": {"type": "start_upgrade", "building": kind},
+    }
+    if not await _tcp_lock_acquire(5000):
+        _set_city_status(t("gate.offline"), true)
+        return false
+    var send_ok := _tcp_send(msg)
+    if not send_ok:
+        _tcp_lock_release()
+        _set_city_status(t("gate.offline"), true)
+        return false
+    var reply: Dictionary = await _await_reply(5000)
+    _tcp_lock_release()
+    if not reply.has("response"):
+        _set_city_status(t("gate.failed"), true)
+        return false
+    var resp: Dictionary = reply["response"]
+    if bool(resp.get("ok", false)):
+        _last_replayed = bool(resp.get("replayed", false))
+        if resp.get("snapshot") is Dictionary:
+            _apply_city_snapshot(resp["snapshot"])
+        _set_city_status(t("city.upgrade_replayed") if _last_replayed else t("city.upgrade_sent"), false)
+        return true
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    _set_city_status(str(err.get("fa" if _is_rtl() else "en", t("gate.failed"))), true)
+    return false
+
+
+func _on_city_upgrade_pressed() -> void:
+    if city_upgrade_busy:
+        return
+    city_upgrade_busy = true
+    if city_upgrade_button != null:
+        city_upgrade_button.disabled = true
+    var ok: bool = await _send_city_upgrade(city_selected_kind, false)
+    if not ok and city_status_label != null and not city_status_is_error:
+        _set_city_status(t("gate.failed"), true)
+    city_upgrade_busy = false
+    _update_city_selected()
+
+
+func _run_city_live_playtest() -> bool:
+    if _gate_token == "":
+        print("PLAYTEST_NO_TOKEN")
+        return false
+    await _city_sync_async()
+    var start_tick := int(sim_data.get("tick", -1))
+    var start_food := int(_find_entry(sim_data.get("resources", []), "kind", "food").get("amount", -1))
+    var start_wood := int(_find_entry(sim_data.get("resources", []), "kind", "wood").get("amount", -1))
+    await get_tree().create_timer(1.4).timeout
+    await _city_sync_async()
+    var mid_tick := int(sim_data.get("tick", -1))
+    var mid_food := int(_find_entry(sim_data.get("resources", []), "kind", "food").get("amount", -1))
+    if mid_tick <= start_tick or mid_food <= start_food:
+        print("PLAYTEST_SYNC_FAIL tick %d->%d food %d->%d" % [start_tick, mid_tick, start_food, mid_food])
+        return false
+    city_selected_kind = "farm"
+    city_view.selected_kind = "farm"
+    _update_city_selected()
+    var ok: bool = await _send_city_upgrade("farm", false)
+    if not ok:
+        print("PLAYTEST_UPGRADE_FAIL status=%s" % city_status_label.text)
+        return false
+    var after_upgrade: Dictionary = sim_data
+    var hash_after := str(after_upgrade.get("state_hash", ""))
+    var wood_after := int(_find_entry(after_upgrade.get("resources", []), "kind", "wood").get("amount", 0))
+    var farm_after: Dictionary = _find_entry(after_upgrade.get("buildings", []), "kind", "farm")
+    if not bool(farm_after.get("upgrading", false)) or wood_after >= start_wood:
+        print("PLAYTEST_STATE_FAIL upgrading=%s wood %d->%d" % [str(farm_after.get("upgrading", false)), start_wood, wood_after])
+        return false
+    var ok_replay: bool = await _send_city_upgrade("farm", true)
+    if not ok_replay or not _last_replayed:
+        print("PLAYTEST_REPLAY_FAIL ok=%s replayed=%s" % [str(ok_replay), str(_last_replayed)])
+        return false
+    var hash_replay := str(sim_data.get("state_hash", ""))
+    if hash_replay != hash_after:
+        print("PLAYTEST_HASH_FAIL %s != %s" % [hash_replay, hash_after])
+        return false
+    var busy_ok: bool = await _send_city_upgrade("farm", false)
+    if busy_ok or not city_status_is_error:
+        print("PLAYTEST_BUSY_ERROR_FAIL ok=%s err=%s status=%s" % [str(busy_ok), str(city_status_is_error), city_status_label.text])
+        return false
+    await _city_sync_async()
+    print("CITY_LIVE_PLAYTEST_DETAIL tick=%d food=%d->%d wood=%d->%d farm_upgrading=true replay=true hash_stable=true" % [
+        mid_tick, start_food, mid_food, start_wood, wood_after
+    ])
+    return true
 
 
 func _update_city_counters(instant: bool = false) -> void:
@@ -1740,17 +1978,20 @@ func _update_city_counters(instant: bool = false) -> void:
         var entry := _find_entry(resources, "kind", kind)
         var target := int(entry.get("amount", 0))
         var lbl: Label = city_res_amount[kind]
+        var from := float(city_counter_shown.get(kind, 0))
+        if city_counter_tweens.has(kind):
+            var old: Tween = city_counter_tweens[kind]
+            if old != null and old.is_valid():
+                old.kill()
         if instant:
-            if city_counter_tweens.has(kind):
-                var old: Tween = city_counter_tweens[kind]
-                if old != null and old.is_valid():
-                    old.kill()
+            city_counter_shown[kind] = target
             lbl.text = _fmt_int(target)
         else:
             var tw := create_tween()
             tw.tween_method(func(v: float) -> void:
+                city_counter_shown[kind] = int(v)
                 lbl.text = _fmt_int(int(v))
-            , 0.0, float(target), 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+            , from, float(target), 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
             city_counter_tweens[kind] = tw
 
 
@@ -1763,6 +2004,8 @@ func _apply_city_copy() -> void:
     city_resources_title.text = t("city.resources_title")
     city_button.text = t("nav.city")
     city_hint.text = t("city.hint")
+    if not city_status_is_error:
+        _update_city_connection_label()
     for kind in ["food", "wood", "stone", "gold"]:
         city_res_name[kind].text = t("sim.resource_" + kind)
     if city_view != null:
@@ -1776,7 +2019,10 @@ func open_city(duration: float = 0.22) -> void:
     if city_view == null:
         return
     city_overlay.visible = true
+    city_status_is_error = false
+    city_status_label.text = ""
     _apply_city_copy()
+    _update_city_connection_label()
     _update_city_counters(duration <= 0.0)
     city_overlay.modulate.a = 0.0
     if duration <= 0.0 or not is_inside_tree():
@@ -2010,6 +2256,20 @@ func _parse_server_addr() -> Array:
     return [host, port]
 
 
+func _tcp_lock_acquire(timeout_ms: int = 6000) -> bool:
+    var started := Time.get_ticks_msec()
+    while _tcp_lock and Time.get_ticks_msec() - started < timeout_ms:
+        await get_tree().process_frame
+    if _tcp_lock:
+        return false
+    _tcp_lock = true
+    return true
+
+
+func _tcp_lock_release() -> void:
+    _tcp_lock = false
+
+
 func _ensure_tcp() -> bool:
     if _tcp != null and _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
         return true
@@ -2108,9 +2368,13 @@ func gate_register(username: String, password: String) -> bool:
         gate_status_label.text = t("gate.offline")
         gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
         return false
+    if not await _tcp_lock_acquire():
+        return false
     if not _tcp_send({"type": "register", "username": username, "password": password}):
+        _tcp_lock_release()
         return false
     var reply: Dictionary = await _await_reply()
+    _tcp_lock_release()
     return _apply_auth_reply(reply)
 
 
@@ -2121,9 +2385,13 @@ func gate_login(username: String, password: String) -> bool:
         gate_status_label.text = t("gate.offline")
         gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
         return false
+    if not await _tcp_lock_acquire():
+        return false
     if not _tcp_send({"type": "login", "username": username, "password": password}):
+        _tcp_lock_release()
         return false
     var reply: Dictionary = await _await_reply()
+    _tcp_lock_release()
     return _apply_auth_reply(reply)
 
 
@@ -2145,10 +2413,14 @@ func gate_send_order(replay_previous: bool = false) -> bool:
         "request_id": _last_request_id,
         "intent": intent_payload
     }
+    if not await _tcp_lock_acquire():
+        return false
     if not _tcp_send(msg):
+        _tcp_lock_release()
         gate_log_label.text = t("gate.offline")
         return false
     var reply: Dictionary = await _await_reply()
+    _tcp_lock_release()
     if not reply.has("response"):
         gate_log_label.text = t("gate.failed")
         return false

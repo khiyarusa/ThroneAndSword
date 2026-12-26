@@ -739,6 +739,15 @@ impl SimState {
                     .map_or(0, |timer| timer.remaining_ticks(self.tick)),
                 upgrade_total_ticks: b.upgrade.map_or(0, |timer| timer.duration_ticks),
                 production_per_tick: b.production_per_tick().map_or(0, |(_, amount)| amount),
+                upgrade_cost: if b.level < MAX_BUILDING_LEVEL {
+                    b.kind
+                        .upgrade_cost(b.level + 1)
+                        .into_iter()
+                        .map(|(kind, amount)| ResourceAmountView { kind, amount })
+                        .collect()
+                } else {
+                    Vec::new()
+                },
             })
             .collect();
         let marches = self
@@ -787,6 +796,14 @@ pub struct BuildingView {
     pub upgrade_remaining_ticks: u32,
     pub upgrade_total_ticks: u32,
     pub production_per_tick: u64,
+    pub upgrade_cost: Vec<ResourceAmountView>,
+}
+
+/// Resource amount line used for building upgrade costs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceAmountView {
+    pub kind: ResourceKind,
+    pub amount: u64,
 }
 
 /// March line in a client snapshot.

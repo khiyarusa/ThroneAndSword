@@ -32,7 +32,21 @@
       "upgrading": true,
       "upgrade_remaining_ticks": 20,
       "upgrade_total_ticks": 60,
-      "production_per_tick": 0
+      "production_per_tick": 0,
+      "upgrade_cost": [
+        {
+          "kind": "wood",
+          "amount": 160
+        },
+        {
+          "kind": "stone",
+          "amount": 240
+        },
+        {
+          "kind": "gold",
+          "amount": 120
+        }
+      ]
     },
     {
       "kind": "farm",
@@ -40,7 +54,17 @@
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 6
+      "production_per_tick": 6,
+      "upgrade_cost": [
+        {
+          "kind": "wood",
+          "amount": 180
+        },
+        {
+          "kind": "stone",
+          "amount": 90
+        }
+      ]
     },
     {
       "kind": "lumber_mill",
@@ -48,7 +72,17 @@
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 3
+      "production_per_tick": 3,
+      "upgrade_cost": [
+        {
+          "kind": "wood",
+          "amount": 140
+        },
+        {
+          "kind": "stone",
+          "amount": 80
+        }
+      ]
     },
     {
       "kind": "quarry",
@@ -56,7 +90,17 @@
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 2
+      "production_per_tick": 2,
+      "upgrade_cost": [
+        {
+          "kind": "wood",
+          "amount": 140
+        },
+        {
+          "kind": "stone",
+          "amount": 80
+        }
+      ]
     },
     {
       "kind": "gold_mine",
@@ -64,7 +108,17 @@
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 1
+      "production_per_tick": 1,
+      "upgrade_cost": [
+        {
+          "kind": "wood",
+          "amount": 140
+        },
+        {
+          "kind": "stone",
+          "amount": 100
+        }
+      ]
     },
     {
       "kind": "barracks",
@@ -72,7 +126,21 @@
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 0
+      "production_per_tick": 0,
+      "upgrade_cost": [
+        {
+          "kind": "food",
+          "amount": 160
+        },
+        {
+          "kind": "wood",
+          "amount": 160
+        },
+        {
+          "kind": "stone",
+          "amount": 120
+        }
+      ]
     }
   ],
   "marches": [

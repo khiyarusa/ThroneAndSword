@@ -101,6 +101,10 @@ pub enum ClientMessage {
         request_id: IdempotencyKey,
         intent: GameIntent,
     },
+    Sync {
+        token: String,
+        protocol_version: u16,
+    },
     Ping,
 }
 
@@ -111,6 +115,7 @@ pub enum ServerMessage {
     AuthOk { token: String, player_id: PlayerId },
     AuthError { error: ErrorPayload },
     Response { response: ServerResponse },
+    SyncOk { snapshot: tns_shared::SimSnapshot },
     Pong,
     Error { error: ErrorPayload },
 }
@@ -304,9 +309,55 @@ impl ServerCore {
                 if !verify_password(&password, &user.password_hash) {
                     return Self::auth_error(&TnsError::InvalidCredentials);
                 }
+                if !self.session.sim.cities.contains_key(&user.player_id) {
+                    self.session.sim.add_player(user.player_id);
+                    let _ = self.persist_world();
+                }
                 match self.issue_session(user.player_id) {
                     Ok(msg) => msg,
                     Err(err) => Self::auth_error(&TnsError::Storage(err.to_string())),
+                }
+            }
+            ClientMessage::Sync {
+                token,
+                protocol_version,
+            } => {
+                if !protocol_supported(protocol_version) {
+                    return ServerMessage::Error {
+                        error: ErrorPayload::from(&TnsError::ProtocolVersionMismatch {
+                            client: protocol_version,
+                            server: PROTOCOL_VERSION,
+                        }),
+                    };
+                }
+                let token_hash = hash_token(&token);
+                let player_id = match self.store.find_session(&token_hash) {
+                    Ok(Some(id)) => id,
+                    Ok(None) => return Self::auth_error(&TnsError::Unauthorized),
+                    Err(err) => return Self::auth_error(&TnsError::Storage(err.to_string())),
+                };
+                let now = self.now_ms();
+                let bucket = self.buckets.entry(token_hash).or_insert_with(|| {
+                    TokenBucket::new(
+                        self.config.rate_capacity,
+                        self.config.rate_refill_per_sec,
+                        now,
+                    )
+                });
+                if !bucket.try_consume(now) {
+                    return ServerMessage::Error {
+                        error: ErrorPayload::from(&TnsError::RateLimited),
+                    };
+                }
+                if !self.session.sim.cities.contains_key(&player_id) {
+                    self.session.sim.add_player(player_id);
+                    let _ = self.persist_world();
+                }
+                match self.session.snapshot(player_id) {
+                    Ok(snapshot) => ServerMessage::SyncOk { snapshot },
+                    Err(err) => ServerMessage::Error {
+                        error: ErrorPayload::from(&err),
+                    },
                 }
             }
             ClientMessage::Intent {

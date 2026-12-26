@@ -160,11 +160,14 @@ func _initialize() -> void:
     check(menu.city_res_amount["food"].text == "۱۲۰۰", "fa city food from Rust snapshot")
     check(menu.city_sel_name.text == "کاخ شاهی", "fa keep selected by default")
     check(menu.city_sel_bar.visible, "fa keep upgrade progress bar visible")
+    check(menu.city_upgrade_button.disabled, "fa upgrading keep disables upgrade button")
     check(menu.city_view._pick_building(menu.city_view.tile_to_screen(Vector2(5.55, 4.65))) == "keep", "city click hit-test finds keep")
     menu.city_view.selected_kind = "barracks"
     menu._on_city_building_selected("barracks")
     check(menu.city_sel_name.text == "سربازخانه", "fa barracks selection updates panel")
     check(not menu.city_sel_bar.visible, "idle barracks hides progress bar")
+    check(not menu.city_upgrade_button.disabled, "idle barracks enables upgrade button")
+    check(menu.city_cost_label.text.find("هزینه") >= 0, "fa upgrade cost shown")
     check(menu.city_view.last_ground_draws > 0, "city ground tiles drawn")
     check(menu.city_view.last_sprite_draws > 10, "city sprites drawn")
     menu.close_city()
@@ -178,6 +181,7 @@ func _initialize() -> void:
     check(menu.city_res_amount["food"].text == "1200", "en city food from Rust snapshot")
     check(menu.city_sel_name.text == "Barracks", "en selected building name")
     check(menu.city_hint.text.find("Click a building") >= 0, "en city hint")
+    check(menu.city_cost_label.text.find("Cost") >= 0, "en upgrade cost shown")
     menu.close_city()
 
     menu.queue_free()

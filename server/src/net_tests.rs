@@ -218,6 +218,52 @@ fn tcp_start_upgrade_persists_and_restart_is_idempotent() {
 }
 
 #[test]
+fn tcp_sync_returns_authoritative_snapshot_and_validates_auth() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let mut server = start_server(Box::new(store), "127.0.0.1:0", ServerConfig::default()).unwrap();
+    let (_reader, mut writer) = line_client(server.addr);
+    let auth = send_line(
+        &mut writer,
+        &serde_json::json!({"type":"register","username":"sync_user","password":"royal-pass-1"}),
+    );
+    let token = auth["token"].as_str().unwrap().to_owned();
+    let player_id = auth["player_id"].as_u64().unwrap();
+    let before: SimSnapshot = {
+        let reply = send_line(
+            &mut writer,
+            &serde_json::json!({"type":"sync","token":token,"protocol_version":PROTOCOL_VERSION}),
+        );
+        assert_eq!(reply["type"], "sync_ok");
+        serde_json::from_value(reply["snapshot"].clone()).unwrap()
+    };
+    assert_eq!(before.player_id, PlayerId(player_id));
+    let farm = before
+        .buildings
+        .iter()
+        .find(|b| b.kind == BuildingKind::Farm)
+        .unwrap();
+    assert!(!farm.upgrading);
+    assert!(farm.upgrade_cost.iter().any(|c| c.amount > 0));
+
+    // Unauthorized sync is rejected with a typed fa/en error.
+    let unauthorized = send_line(
+        &mut writer,
+        &serde_json::json!({"type":"sync","token":"nope","protocol_version":PROTOCOL_VERSION}),
+    );
+    assert_eq!(unauthorized["type"], "auth_error");
+    assert_eq!(unauthorized["error"]["code"], "E_UNAUTHORIZED");
+
+    // Wrong protocol version is rejected with a typed error payload.
+    let bad_version = send_line(
+        &mut writer,
+        &serde_json::json!({"type":"sync","token":token,"protocol_version":99}),
+    );
+    assert_eq!(bad_version["type"], "error");
+    assert_eq!(bad_version["error"]["code"], "E_PROTOCOL_VERSION");
+    server.stop();
+}
+
+#[test]
 fn rate_limit_rejects_bursts_with_typed_error_and_audit() {
     let store = SqliteStore::open_in_memory().unwrap();
     let config = ServerConfig {
