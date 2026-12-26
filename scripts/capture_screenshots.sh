@@ -21,8 +21,20 @@ for lang in fa en; do
     suffix=""
     [ -n "$mode" ] && suffix="_settings"
     target="$OUT_DIR/${lang}${suffix}.png"
-    xvfb-run -a -s "-screen 0 1280x720x24" \
+    set +e
+    output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
       "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
-      -- --lang="$lang" --shot="$target" $mode 2>&1 | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load"
+      -- --lang="$lang" --shot="$target" $mode 2>&1)"
+    status=$?
+    set -e
+    echo "$output"
+    if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
+      echo "screenshot capture failed for lang=$lang mode=${mode:-default} (exit $status)" >&2
+      exit 1
+    fi
+    if [ ! -s "$target" ]; then
+      echo "screenshot file missing or empty: $target" >&2
+      exit 1
+    fi
   done
 done
