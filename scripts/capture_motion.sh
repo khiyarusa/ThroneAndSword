@@ -35,6 +35,7 @@ EXTRA_ARGS=(--lang=fa --quality=weak --motion-dir="$FRAME_DIR" --motion-frames="
 case "$MODE" in
   sim) EXTRA_ARGS+=(--screen=sim) ;;
   map) EXTRA_ARGS+=(--screen=map) ;;
+  city) EXTRA_ARGS+=(--screen=city) ;;
   gate)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
     if [ ! -x "$SERVER_BIN" ]; then

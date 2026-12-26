@@ -8,7 +8,7 @@
   "shell.settings": "تنظیمات",
   "shell.about": "دربارهٔ بازی",
   "shell.close": "بستن",
-  "shell.stage_badge": "پیش‌نمایش مرحلهٔ ۰۳",
+  "shell.stage_badge": "پیش‌نمایش مرحلهٔ ۰۴",
   "shell.version_line": "نسخهٔ پروتکل ۱ • سرور اختیار و نشست امن",
   "shell.settings_title": "تنظیمات پادشاهی",
   "shell.language_title": "زبان رابط",
@@ -26,7 +26,7 @@
   "shell.creator_text": "به احترام رؤیای کودکی امین ساخته شده است.",
   "shell.server_label": "وضعیت سرور",
   "shell.server_ready": "آماده برای دریافت فرمان",
-  "shell.footer_note": "نقشهٔ پادشاهی روی سرور اختیار گشوده شد؛ شهر زنده در مرحلهٔ ۰۴ می‌آید.",
+  "shell.footer_note": "نقشه و شهر زنده روی سرور اختیار گشوده شدند؛ اقتصاد و ارتقای ساختمان‌ها در مرحلهٔ ۰۵ می‌آیند.",
   "nav.chronicle": "سالنامه",
   "sim.title": "سالنامهٔ پادشاهی",
   "sim.subtitle": "خروجی زندهٔ هستهٔ شبیه‌سازی سرور",
@@ -130,5 +130,12 @@
   "map.feature.barbarian_camp": "اردوگاه بربر",
   "map.feature.pass_watchtower": "برج نگهبانی گردنه",
   "map.feature.merchant_village": "دهکدهٔ بازرگانان",
-  "map.feature.scout_camp": "اردوگاه پیشاهنگ"
+  "map.feature.scout_camp": "اردوگاه پیشاهنگ",
+  "nav.city": "شهر",
+  "city.title": "شهر شاهی",
+  "city.subtitle": "کاخ، سربازخانه و کارگاه‌های پادشاهی زیر پرچم",
+  "city.resources_title": "انبار شهر",
+  "city.production": "تولید",
+  "city.no_production": "این ساختمان تولیدی ندارد.",
+  "city.hint": "روی هر ساختمان بزنید تا سطح، وضعیت و تولید آن را ببینید. پرچم‌ها، دود، مشعل‌ها و نگهبانان زنده‌اند."
 }

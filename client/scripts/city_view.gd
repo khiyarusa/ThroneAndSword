@@ -1,0 +1,590 @@
+extends Control
+## Stage 04 living royal city scene. Renders the authoritative Rust city
+## snapshot (six buildings, levels, upgrade timers, production) on procedural
+## original royal art with continuous animation. One canvas item, batched
+## atlas draws, pooled motion, weak-phone friendly.
+
+signal building_selected(kind: String)
+
+const GROUND_ATLAS := "res://assets/city/city_ground_atlas.png"
+const GROUND_META := "res://assets/city/city_ground_atlas.json"
+const CITY_ATLAS := "res://assets/city/city_sprites_atlas.png"
+const CITY_META := "res://assets/city/city_sprites_atlas.json"
+
+const TILE_W := 128.0
+const TILE_H := 64.0
+const GRID := 12
+const GROUND_WATER := 0
+const GROUND_PATH := 1
+const GROUND_PLAZA := 2
+const GROUND_GARDEN := 3
+const GROUND_GRASS := 4
+const GROUND_SAND := 5
+
+var ground_kind: PackedInt32Array = PackedInt32Array()
+var ground_variant: PackedInt32Array = PackedInt32Array()
+var draw_order: PackedInt32Array = PackedInt32Array()
+var objects: Array = []
+var building_objects: Dictionary = {}
+var building_states: Dictionary = {}
+var sim_data: Dictionary = {}
+
+var ground_tex: Texture2D
+var city_tex: Texture2D
+var ground_rects: Dictionary = {}
+var city_rects: Dictionary = {}
+var sprite_anchor: Vector2 = Vector2(160, 238)
+
+var strings: Dictionary = {}
+var rtl: bool = true
+var ui_font: Font
+var semi_font: Font
+var zoom: float = 0.92
+var cam_iso: Vector2 = Vector2(0, 312)
+
+var elapsed: float = 0.0
+var hover_kind: String = ""
+var selected_kind: String = "keep"
+var mouse_pos: Vector2 = Vector2.ZERO
+var reduced_motion: bool = false
+var last_sprite_draws: int = 0
+var last_ground_draws: int = 0
+
+var _walkers: Array = []
+var _smokes: Array = []
+var _torches: Array = []
+var _banners: Array = []
+var _birds: Array = []
+var _sparkles: Array = []
+
+
+func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: Font, is_rtl: bool) -> void:
+    sim_data = data
+    strings = all_strings
+    ui_font = font_ui
+    semi_font = font_semi
+    rtl = is_rtl
+    mouse_filter = Control.MOUSE_FILTER_STOP
+    clip_contents = true
+    ground_tex = load(GROUND_ATLAS)
+    city_tex = load(CITY_ATLAS)
+    var gm = JSON.parse_string(FileAccess.get_file_as_string(GROUND_META))
+    ground_rects = gm.get("tiles", gm) if gm is Dictionary else {}
+    var cm = JSON.parse_string(FileAccess.get_file_as_string(CITY_META))
+    city_rects = cm.get("sprites", {}) if cm is Dictionary else {}
+    if cm is Dictionary:
+        var a = cm.get("anchor", [160, 238])
+        sprite_anchor = Vector2(float(a[0]), float(a[1]))
+    _parse_buildings()
+    _build_ground()
+    _build_city_layout()
+    _build_motion_pools()
+
+
+func set_locale_data(all_strings: Dictionary, font_ui: Font, font_semi: Font, is_rtl: bool) -> void:
+    strings = all_strings
+    ui_font = font_ui
+    semi_font = font_semi
+    rtl = is_rtl
+    queue_redraw()
+
+
+func _s(key: String, fallback: String = "") -> String:
+    return str(strings.get(key, fallback if fallback != "" else key))
+
+
+func _parse_buildings() -> void:
+    building_states.clear()
+    var buildings: Array = sim_data.get("buildings", [])
+    for b in buildings:
+        var kind := str(b.get("kind", ""))
+        if kind == "":
+            continue
+        building_states[kind] = {
+            "level": int(b.get("level", 1)),
+            "upgrading": bool(b.get("upgrading", false)),
+            "remaining_ms": int(b.get("upgrade_remaining_ticks", 0)) * 250,
+            "total_ms": maxi(1, int(b.get("upgrade_total_ticks", 1)) * 250),
+            "production_per_sec": int(b.get("production_per_tick", 0)) * 4,
+        }
+
+
+func _ground_kind_at(x: int, y: int) -> int:
+    if x == 0 or y == 0:
+        return GROUND_WATER
+    if x == 11 or y == 11:
+        return GROUND_GRASS if (x + y) % 2 == 0 else GROUND_GARDEN
+    if x == 1 or y == 1 or x == 10 or y == 10:
+        return GROUND_PATH
+    if (x == 2 and y == 2) or (x == 2 and y == 9) or (x == 9 and y == 2) or (x == 9 and y == 9):
+        return GROUND_GARDEN
+    if (x == 5 and y == 2) or (x == 2 and y == 5) or (x == 5 and y == 9) or (x == 9 and y == 5):
+        return GROUND_GARDEN
+    if (x + y) % 7 == 0:
+        return GROUND_PATH
+    return GROUND_PLAZA
+
+
+func _build_ground() -> void:
+    var total := GRID * GRID
+    ground_kind = PackedInt32Array()
+    ground_kind.resize(total)
+    ground_variant = PackedInt32Array()
+    ground_variant.resize(total)
+    for y in GRID:
+        for x in GRID:
+            var idx := y * GRID + x
+            ground_kind[idx] = _ground_kind_at(x, y)
+            ground_variant[idx] = (x * 7 + y * 13 + x * y) % 4
+    draw_order = PackedInt32Array()
+    draw_order.resize(total)
+    var pos := 0
+    for s in range(GRID * 2 - 1):
+        var x0: int = maxi(0, s - (GRID - 1))
+        var x1: int = mini(GRID - 1, s)
+        for x in range(x0, x1 + 1):
+            draw_order[pos] = (s - x) * GRID + x
+            pos += 1
+
+
+func _add_obj(kind: String, sprite: String, source: String, x: float, y: float, scale_f: float, interactive: bool = false, is_building: bool = false) -> Dictionary:
+    var obj := {
+        "kind": kind,
+        "sprite": sprite,
+        "source": source,
+        "x": x,
+        "y": y,
+        "scale": scale_f,
+        "interactive": interactive,
+        "building": is_building,
+        "depth": x + y,
+    }
+    objects.append(obj)
+    if is_building:
+        building_objects[kind] = obj
+    return obj
+
+
+func _build_city_layout() -> void:
+    objects.clear()
+    building_objects.clear()
+    # Main buildings from the authoritative snapshot; layout is fixed visually.
+    _add_obj("keep", "keep", "city", 5.55, 4.65, 1.22, true, true)
+    _add_obj("farm", "farm_estate", "city", 2.65, 3.05, 0.88, true, true)
+    _add_obj("lumber_mill", "lumber_camp", "city", 8.30, 2.95, 0.88, true, true)
+    _add_obj("quarry", "stone_outcrop", "city", 8.15, 7.65, 0.84, true, true)
+    _add_obj("gold_mine", "gold_vein", "city", 2.85, 7.35, 0.88, true, true)
+    _add_obj("barracks", "barracks", "city", 5.45, 8.15, 0.95, true, true)
+    # Decorative city structures
+    _add_obj("fountain", "fountain", "city", 6.95, 5.85, 0.64, false, false)
+    _add_obj("market", "market", "city", 4.10, 6.55, 0.74, false, false)
+    _add_obj("house_a", "house_a", "city", 7.35, 4.30, 0.74, false, false)
+    _add_obj("house_b", "house_b", "city", 3.85, 2.70, 0.72, false, false)
+    _add_obj("palm_grove", "palm_grove", "city", 10.65, 7.20, 0.68, false, false)
+    _add_obj("palm_grove", "palm_grove", "city", 0.85, 3.20, 0.62, false, false)
+    # City walls on the perimeter x/y = 1..10
+    for x in range(2, 10):
+        if x == 5:
+            _add_obj("gate", "gate", "city", float(x), 10.0, 0.96, false, false)
+        else:
+            _add_obj("wall", "wall_x", "city", float(x), 10.0, 0.84, false, false)
+        _add_obj("wall", "wall_x", "city", float(x), 1.0, 0.84, false, false)
+    for y in range(2, 10):
+        if y == 5:
+            _add_obj("gate", "gate", "city", 10.0, float(y), 0.90, false, false)
+        else:
+            _add_obj("wall", "wall_y", "city", 10.0, float(y), 0.84, false, false)
+        _add_obj("wall", "wall_y", "city", 1.0, float(y), 0.84, false, false)
+    for corner in [[1.0, 1.0], [10.0, 1.0], [1.0, 10.0], [10.0, 10.0]]:
+        _add_obj("tower", "tower", "city", corner[0], corner[1], 0.82, false, false)
+    objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if absf(float(a["depth"]) - float(b["depth"])) < 0.001:
+            return false
+        return float(a["depth"]) < float(b["depth"])
+    )
+
+
+func _build_motion_pools() -> void:
+    _walkers.clear()
+    var guard_route := [Vector2(4.2, 3.9), Vector2(7.1, 3.9), Vector2(7.1, 6.3), Vector2(4.2, 6.3)]
+    _walkers.append({"sprite": "guard", "route": guard_route, "speed": 0.045, "phase": 0.0, "reverse": false})
+    _walkers.append({"sprite": "guard", "route": guard_route, "speed": 0.045, "phase": 0.0, "reverse": true})
+    _walkers.append({"sprite": "guard", "route": [Vector2(4.2, 9.5), Vector2(5.9, 9.5), Vector2(5.9, 8.7), Vector2(4.2, 8.7)], "speed": 0.06, "phase": 0.3, "reverse": false})
+    _walkers.append({"sprite": "worker", "route": [Vector2(2.9, 3.6), Vector2(4.9, 4.6), Vector2(4.9, 5.5), Vector2(2.9, 4.2)], "speed": 0.055, "phase": 0.1, "reverse": false})
+    _walkers.append({"sprite": "worker", "route": [Vector2(8.0, 7.2), Vector2(6.3, 6.2), Vector2(6.3, 5.2), Vector2(8.0, 6.2)], "speed": 0.05, "phase": 0.45, "reverse": true})
+    _walkers.append({"sprite": "worker", "route": [Vector2(3.1, 6.9), Vector2(4.9, 6.4), Vector2(4.9, 7.0), Vector2(3.1, 7.5)], "speed": 0.052, "phase": 0.7, "reverse": false})
+    _walkers.append({"sprite": "camel", "route": [Vector2(4.4, 11.3), Vector2(4.4, 10.0), Vector2(5.6, 10.0), Vector2(5.6, 11.3)], "speed": 0.05, "phase": 0.2, "reverse": false})
+    _walkers.append({"sprite": "camel", "route": [Vector2(10.0, 4.4), Vector2(9.3, 4.4), Vector2(9.3, 5.6), Vector2(10.0, 5.6)], "speed": 0.04, "phase": 0.6, "reverse": true})
+    _smokes.clear()
+    _smokes.append({"pos": Vector2(7.35, 4.30), "h": 0.82, "phase": 0.2, "size": 1.0})
+    _smokes.append({"pos": Vector2(3.85, 2.70), "h": 0.62, "phase": 1.4, "size": 0.8})
+    _smokes.append({"pos": Vector2(5.55, 4.65), "h": 1.55, "phase": 0.7, "size": 0.8})
+    _smokes.append({"pos": Vector2(5.45, 8.15), "h": 0.86, "phase": 2.1, "size": 0.85})
+    _torches.clear()
+    _torches.append({"pos": Vector2(4.78, 10.20), "scale": 1.0, "phase": 0.0})
+    _torches.append({"pos": Vector2(5.22, 10.20), "scale": 1.0, "phase": 1.3})
+    _torches.append({"pos": Vector2(5.55, 5.42), "scale": 0.9, "phase": 1.7})
+    _banners.clear()
+    _banners.append({"pos": Vector2(5.55, 4.65), "h": 1.78, "size": 1.15, "phase": 0.0})
+    _banners.append({"pos": Vector2(1.0, 10.0), "h": 1.02, "size": 0.72, "phase": 1.8})
+    _banners.append({"pos": Vector2(10.0, 10.0), "h": 1.02, "size": 0.72, "phase": 2.2})
+    _banners.append({"pos": Vector2(5.0, 10.0), "h": 1.05, "size": 0.85, "phase": 0.4})
+    _birds.clear()
+    for i in 3:
+        _birds.append({"phase": float(i) * 2.2, "speed": 0.05 + float(i) * 0.013, "yoff": 0.16 + float(i) * 0.08, "amp": 0.05})
+    _sparkles.clear()
+    _sparkles.append({"pos": Vector2(6.95, 5.85), "kind": "fountain", "phase": 0.3})
+    _sparkles.append({"pos": Vector2(2.85, 7.35), "kind": "gold", "phase": 1.1})
+    _sparkles.append({"pos": Vector2(2.65, 3.05), "kind": "farm", "phase": 2.0})
+    _sparkles.append({"pos": Vector2(8.15, 7.65), "kind": "stone", "phase": 0.8})
+
+
+func tile_to_screen(tile: Vector2) -> Vector2:
+    var iso := Vector2((tile.x - tile.y) * TILE_W * 0.5, (tile.x + tile.y + 1.0) * TILE_H * 0.5)
+    return size * 0.5 + Vector2(0.0, -8.0) + (iso - cam_iso) * zoom
+
+
+func _sprite_rect(_source: String, name: String) -> Rect2:
+    var r = city_rects.get(name, null)
+    if r == null:
+        return Rect2(0, 0, 320, 320)
+    return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+func _sprite_dest(center: Vector2, sprite_name: String, scale_f: float) -> Rect2:
+    var eff := scale_f * zoom
+    var src := _sprite_rect("city", sprite_name)
+    var sz := Vector2(src.size.x, src.size.y) * eff
+    var anchor := sprite_anchor * eff
+    return Rect2(center - anchor, sz)
+
+
+func _draw_object_dest(obj: Dictionary) -> Rect2:
+    var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+    var eff: float = float(obj["scale"]) * zoom * (1.035 if str(obj["kind"]) == hover_kind else 1.0)
+    var src := _sprite_rect(str(obj["source"]), str(obj["sprite"]))
+    var sz := Vector2(src.size.x, src.size.y) * eff
+    var anchor := sprite_anchor * eff
+    return Rect2(center - anchor, sz)
+
+
+func _process(delta: float) -> void:
+    if not visible:
+        return
+    elapsed += delta
+    queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+    if event is InputEventMouseMotion:
+        mouse_pos = (event as InputEventMouseMotion).position
+        var hit := _pick_building(mouse_pos)
+        if hit != hover_kind:
+            hover_kind = hit
+            queue_redraw()
+    elif event is InputEventMouseButton:
+        var mb := event as InputEventMouseButton
+        if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+            var hit := _pick_building(mb.position)
+            if hit != "":
+                selected_kind = hit
+                emit_signal("building_selected", hit)
+                queue_redraw()
+            accept_event()
+
+
+func _pick_building(pos: Vector2) -> String:
+    var best := ""
+    var best_depth := -1.0
+    for kind in building_objects.keys():
+        var obj: Dictionary = building_objects[kind]
+        var dest := _sprite_dest(tile_to_screen(Vector2(float(obj["x"]), float(obj["y"]))), str(obj["sprite"]), float(obj["scale"]))
+        # tighter clickable rect around the visible structure
+        var hit_rect := Rect2(dest.position + Vector2(dest.size.x * 0.22, dest.size.y * 0.28), Vector2(dest.size.x * 0.56, dest.size.y * 0.62))
+        if hit_rect.has_point(pos) and float(obj["depth"]) > best_depth:
+            best = str(kind)
+            best_depth = float(obj["depth"])
+    return best
+
+
+func _ground_rect_for(kind: int) -> Rect2:
+    match kind:
+        GROUND_WATER:
+            return _ground_pick("water_0")
+        GROUND_PATH:
+            return _ground_pick("path_0")
+        GROUND_GARDEN:
+            return _ground_pick("garden_0")
+        GROUND_GRASS:
+            return _ground_pick("grass_0")
+        GROUND_SAND:
+            return _ground_pick("sand_0")
+        _:
+            return _ground_pick("plaza_0")
+
+
+func _ground_pick(name: String) -> Rect2:
+    var r = ground_rects.get(name, null)
+    if r == null:
+        return Rect2(0, 0, 256, 128)
+    return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+func _draw() -> void:
+    if ground_tex == null or city_tex == null:
+        return
+    draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.07, 0.075), true)
+    var vp := size
+    var half_tile := Vector2(TILE_W * 0.5, TILE_H * 0.5) * zoom
+    var tile_size := Vector2(TILE_W + 2.0, TILE_H + 1.0) * zoom
+    var ground_draws := 0
+    var base_rect := _ground_rect_for(0)
+    # Ground tiles in back-to-front order.
+    for oi in draw_order.size():
+        var idx := draw_order[oi]
+        var x := idx % GRID
+        var y := idx / GRID
+        var k := ground_kind[idx]
+        var v := ground_variant[idx]
+        var center := tile_to_screen(Vector2(float(x), float(y)))
+        if center.x < -half_tile.x - 8.0 or center.x > vp.x + half_tile.x + 8.0:
+            continue
+        if center.y < -half_tile.y - 8.0 or center.y > vp.y + half_tile.y + 8.0:
+            continue
+        var dest := Rect2(center - half_tile - Vector2(1.0, 0.5) * zoom, tile_size)
+        var rect := base_rect
+        match k:
+            GROUND_WATER:
+                rect = _ground_pick("water_%d" % (v % 2))
+            GROUND_PATH:
+                rect = _ground_pick("path_%d" % (v % 2))
+            GROUND_GARDEN:
+                rect = _ground_pick("garden_%d" % (v % 2))
+            GROUND_GRASS:
+                rect = _ground_pick("grass_%d" % (v % 2))
+            GROUND_SAND:
+                rect = _ground_pick("sand_%d" % (v % 2))
+            _:
+                rect = _ground_pick("plaza_%d" % (v % 4))
+        draw_texture_rect_region(ground_tex, dest, rect)
+        # soft shadow under the outer walls
+        if x == 1 or y == 1 or x == 10 or y == 10:
+            draw_texture_rect_region(ground_tex, dest, rect, Color(0.72, 0.70, 0.66, 1.0))
+        ground_draws += 1
+
+    # Buildings and city structures in depth order.
+    var sprite_draws := 0
+    for obj in objects:
+        var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        var dest := _draw_object_dest(obj)
+        if dest.end.x < -20.0 or dest.position.x > vp.x + 20.0 or dest.end.y < -20.0 or dest.position.y > vp.y + 20.0:
+            continue
+        var src := _sprite_rect("city", str(obj["sprite"]))
+        draw_texture_rect_region(city_tex, dest, src)
+        sprite_draws += 1
+        var kind := str(obj["kind"])
+        if building_states.has(kind):
+            _draw_building_state(kind, center)
+            _draw_one_label(kind, center, kind == selected_kind)
+        if kind == "fountain":
+            _draw_fountain_life(center)
+
+    # Animated life layer
+    if not reduced_motion:
+        _draw_walkers()
+        _draw_smoke()
+        _draw_torches()
+        _draw_banners()
+        _draw_sparkles()
+        _draw_birds(vp)
+
+    # Hover ring + upgrade markers above sprites
+    if hover_kind != "" and building_objects.has(hover_kind):
+        var obj: Dictionary = building_objects[hover_kind]
+        var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        var pulse := 0.5 + 0.5 * sin(elapsed * 4.0)
+        draw_arc(c, 46.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.82, 0.36, 0.45 + pulse * 0.25), 2.0 * zoom)
+
+    # Selected building label stays above foreground structures.
+    if building_objects.has(selected_kind):
+        var sobj: Dictionary = building_objects[selected_kind]
+        _draw_one_label(selected_kind, tile_to_screen(Vector2(float(sobj["x"]), float(sobj["y"]))), true)
+
+    last_ground_draws = ground_draws
+    last_sprite_draws = sprite_draws
+
+
+func _draw_building_state(kind: String, center: Vector2) -> void:
+    var st: Dictionary = building_states.get(kind, {})
+    if st.is_empty():
+        return
+    var upgrading := bool(st.get("upgrading", false))
+    if selected_kind == kind:
+        var pulse := 0.5 + 0.5 * sin(elapsed * 2.4)
+        draw_arc(center, 52.0 * zoom, 0.0, TAU, 32, Color(1.0, 0.80, 0.34, 0.55 + pulse * 0.25), 2.2 * zoom)
+        draw_circle(center, 35.0 * zoom, Color(1.0, 0.78, 0.30, 0.06 + pulse * 0.04))
+    if not upgrading:
+        return
+    # Upgrade: pulsing golden shield + wooden scaffolding + rising sparks
+    var pulse2 := 0.5 + 0.5 * sin(elapsed * 3.6)
+    draw_circle(center + Vector2(0, -26.0 * zoom), (42.0 + pulse2 * 6.0) * zoom, Color(1.0, 0.72, 0.24, 0.07 + pulse2 * 0.05))
+    draw_arc(center + Vector2(0, -6.0 * zoom), 48.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.86, 0.42, 0.35 + pulse2 * 0.25), 1.8 * zoom)
+    var w := 26.0 * zoom
+    var h := 54.0 * zoom
+    var wood := Color(0.46, 0.32, 0.16, 0.95)
+    draw_line(center + Vector2(-w, 0), center + Vector2(-w, -h), wood, 2.4 * zoom)
+    draw_line(center + Vector2(w, 0), center + Vector2(w, -h), wood, 2.4 * zoom)
+    draw_line(center + Vector2(-w * 1.2, -h * 0.45), center + Vector2(w * 1.2, -h * 0.55), wood, 2.0 * zoom)
+    draw_line(center + Vector2(-w, -h * 0.8), center + Vector2(w, -h * 0.8), wood, 1.8 * zoom)
+    for i in 3:
+        var ph := fposmod(elapsed * 0.9 + float(i) * 0.33, 1.0)
+        var sx := (float(i) - 1.0) * w * 0.55 + sin(elapsed * 5.0 + float(i)) * 3.0
+        draw_circle(center + Vector2(sx, -ph * 70.0 * zoom), (2.4 - ph * 1.2) * zoom, Color(1.0, 0.86, 0.42, (1.0 - ph) * 0.85))
+    var frac := clampf(1.0 - float(st.get("remaining_ms", 0)) / float(st.get("total_ms", 1)), 0.0, 1.0)
+    var bar_w := 76.0 * zoom
+    var bar_pos := center + Vector2(-bar_w * 0.5, 18.0 * zoom)
+    draw_rect(Rect2(bar_pos, Vector2(bar_w, 7.0 * zoom)), Color(0.03, 0.05, 0.08, 0.92), true)
+    draw_rect(Rect2(bar_pos + Vector2(1, 1) * zoom, Vector2((bar_w - 2.0 * zoom) * frac, 5.0 * zoom)), Color(0.88, 0.70, 0.28, 0.95), true)
+    draw_rect(Rect2(bar_pos, Vector2(bar_w, 7.0 * zoom)), Color(0.86, 0.68, 0.28, 0.7), false, 1.2 * zoom)
+
+
+func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
+    if ui_font == null or not building_states.has(kind):
+        return
+    var plate_y := center.y + 20.0 * zoom
+    var text := _s("sim.building_" + str(kind))
+    var label := "%s • %s %s" % [text, _s("sim.level"), _fmt_small(int(building_states[kind].get("level", 1)))]
+    var w := 138.0
+    var x := center.x - w * 0.5
+    var col := Color(1.0, 0.86, 0.46, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.95)
+    draw_rect(Rect2(x, plate_y - 13.0, w, 18.0), Color(0.025, 0.05, 0.08, 0.78), true)
+    draw_string(semi_font if (semi_font != null and highlight) else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 12, col)
+
+
+func _fmt_small(v: int) -> String:
+    if rtl:
+        return str(v).replace("0", "۰").replace("1", "۱").replace("2", "۲").replace("3", "۳").replace("4", "۴").replace("5", "۵").replace("6", "۶").replace("7", "۷").replace("8", "۸").replace("9", "۹")
+    return str(v)
+
+
+func _route_pos(route: Array, t: float) -> Vector2:
+    var n := route.size()
+    if n == 0:
+        return Vector2.ZERO
+    var total_len := 0.0
+    for i in n:
+        var a: Vector2 = route[i]
+        var b: Vector2 = route[(i + 1) % n]
+        total_len += a.distance_to(b)
+    var d := fposmod(t, 1.0) * total_len
+    for i in n:
+        var a: Vector2 = route[i]
+        var b: Vector2 = route[(i + 1) % n]
+        var seg := a.distance_to(b)
+        if d <= seg or i == n - 1:
+            var f := 0.0 if seg <= 0.0 else d / seg
+            return a.lerp(b, clampf(f, 0.0, 1.0))
+        d -= seg
+    return route[0]
+
+
+func _draw_walkers() -> void:
+    for w in _walkers:
+        var route: Array = w["route"]
+        var t := elapsed * float(w["speed"]) + float(w["phase"])
+        if bool(w["reverse"]):
+            t = -t
+        var p := _route_pos(route, t)
+        var center := tile_to_screen(p)
+        var bob := absf(sin(elapsed * 9.0 + float(w["phase"]) * 5.0)) * 1.6 * zoom
+        var scale_f := 0.88 * zoom if str(w["sprite"]) != "camel" else 0.82 * zoom
+        var dest := _sprite_dest(center - Vector2(0, bob), str(w["sprite"]), scale_f / zoom)
+        if dest.end.x < -10.0 or dest.position.x > size.x + 10.0 or dest.end.y < -10.0 or dest.position.y > size.y + 10.0:
+            continue
+        draw_texture_rect_region(city_tex, dest, _sprite_rect("city", str(w["sprite"])))
+
+
+func _draw_smoke() -> void:
+    for sm in _smokes:
+        var base := tile_to_screen(sm["pos"])
+        var h: float = float(sm["h"])
+        var top := base + Vector2(10.0, -h * 92.0) * zoom
+        for i in 3:
+            var ph := fposmod(elapsed * 0.16 + float(sm["phase"]) + float(i) * 0.33, 1.0)
+            var pos := top + Vector2(sin(ph * 4.4 + float(sm["phase"])) * 7.0 * zoom, -ph * 46.0 * zoom)
+            var radius := (3.0 + ph * 8.0) * zoom * float(sm["size"])
+            draw_circle(pos, radius, Color(0.72, 0.74, 0.78, (1.0 - ph) * 0.24))
+
+
+func _draw_torches() -> void:
+    for tr in _torches:
+        var base := tile_to_screen(tr["pos"])
+        var phase: float = float(tr["phase"])
+        var flick := 0.75 + 0.25 * sin(elapsed * 9.0 + phase) + 0.12 * sin(elapsed * 17.0 + phase * 2.0)
+        var sc: float = float(tr["scale"]) * zoom
+        var p := base + Vector2(10.0, -38.0) * zoom
+        draw_circle(p, 13.0 * sc * (0.9 + 0.15 * flick), Color(1.0, 0.50, 0.15, 0.16 + 0.06 * flick))
+        draw_circle(p + Vector2(0, -3.0 * sc * flick), 4.2 * sc, Color(1.0, 0.82, 0.40, 0.95))
+
+
+func _draw_banners() -> void:
+    for bn in _banners:
+        var base := tile_to_screen(bn["pos"])
+        var h: float = float(bn["h"])
+        var sz: float = float(bn["size"])
+        var phase: float = float(bn["phase"])
+        var pole_base := base + Vector2(34.0, -h * 86.0) * zoom
+        var pole_h := 40.0 * sz * zoom
+        draw_line(pole_base, pole_base + Vector2(0, -pole_h), Color(0.72, 0.55, 0.20, 0.95), maxf(1.2, 1.6 * zoom))
+        draw_circle(pole_base + Vector2(0, -pole_h - 2.0 * zoom), 2.0 * sz * zoom, Color(0.95, 0.80, 0.36, 0.95))
+        var wave := sin(elapsed * 3.2 + phase) * 0.32
+        var w := 26.0 * sz * zoom
+        var bh := 15.0 * sz * zoom
+        var top := pole_base + Vector2(0, -pole_h)
+        draw_colored_polygon(PackedVector2Array([
+            top,
+            top + Vector2(w, bh * 0.22 + wave * bh),
+            top + Vector2(w * 0.86, bh * 0.55 + wave * bh * 0.6),
+            top + Vector2(w, bh * 0.95 + wave * bh * 0.4),
+            top + Vector2(0, bh),
+        ]), Color(0.56, 0.10, 0.15, 0.96))
+
+
+func _draw_fountain_life(center: Vector2) -> void:
+    var base := center + Vector2(0, -36.0) * zoom
+    draw_arc(center + Vector2(0, -8.0) * zoom, 30.0 * zoom, 0.0, TAU, 20, Color(0.55, 0.85, 0.88, 0.18 + 0.08 * sin(elapsed * 2.4)), 1.3 * zoom)
+    for i in 4:
+        var a := float(i) * TAU / 4.0 + elapsed * 0.7
+        var ph := fposmod(elapsed * 0.75 + float(i) * 0.17, 1.0)
+        var spread := sin(ph * PI) * 22.0 * zoom
+        var drop := Vector2(cos(a) * spread, -sin(ph * PI) * 24.0 * zoom + ph * 10.0 * zoom)
+        draw_circle(base + Vector2(0, 4.0 * zoom) + drop, (1.8 - ph * 0.7) * zoom, Color(0.78, 0.95, 0.98, (1.0 - ph) * 0.75))
+    draw_circle(center + Vector2(0, 2.0) * zoom, (3.0 + 1.0 * sin(elapsed * 3.0)) * zoom, Color(0.88, 0.98, 1.0, 0.55))
+
+
+func _draw_sparkles() -> void:
+    for sp in _sparkles:
+        var kind := str(sp["kind"])
+        if kind == "fountain":
+            continue
+        var center := tile_to_screen(sp["pos"])
+        var tw := 0.5 + 0.5 * sin(elapsed * 3.0 + float(sp["phase"]))
+        if tw < 0.5:
+            continue
+        var a := (tw - 0.5) / 0.5
+        var p := center + Vector2(-26.0, -44.0) * zoom
+        var r := (4.0 + a * 3.5) * zoom
+        var col := Color(1.0, 0.88, 0.48, 0.85 * a) if kind != "farm" else Color(0.80, 0.95, 0.55, 0.75 * a)
+        draw_line(p - Vector2(r, 0), p + Vector2(r, 0), col, maxf(1.0, 1.4 * zoom))
+        draw_line(p - Vector2(0, r * 1.3), p + Vector2(0, r * 1.3), col, maxf(1.0, 1.4 * zoom))
+
+
+func _draw_birds(vp: Vector2) -> void:
+    for b in _birds:
+        var t := fposmod(elapsed * float(b["speed"]) + float(b["phase"]), 1.0)
+        var x := lerpf(-50.0, vp.x + 50.0, t)
+        var y := vp.y * (float(b["yoff"]) + sin(elapsed * 0.8 + float(b["phase"])) * float(b["amp"]))
+        var flap := sin(elapsed * 6.2 + float(b["phase"])) * 4.0
+        var col := Color(0.05, 0.07, 0.10, 0.62)
+        var w := 6.5
+        draw_polyline(PackedVector2Array([Vector2(x - w, y + flap * 0.3), Vector2(x, y), Vector2(x + w, y + flap * 0.3)]), col, 1.4)

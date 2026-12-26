@@ -145,6 +145,41 @@ func _initialize() -> void:
     check(menu.map_view.last_lod == 0, "map full LOD at 100%")
     menu.close_map()
 
+    # Stage 04: living royal city from authoritative server snapshot
+    menu.set_locale("fa", 0.0)
+    menu.open_city(0.0)
+    await process_frame
+    await process_frame
+    check(menu.city_overlay.visible, "city overlay opens")
+    check(menu.city_title.text == "شهر شاهی", "fa city title")
+    check(menu.city_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa city RTL")
+    check(menu.city_button.text == "شهر", "fa city top button")
+    check(menu.city_view.building_states.size() == 6, "six authoritative buildings loaded")
+    check(menu.city_view.building_objects.size() == 6, "six city buildings placed")
+    check(menu.city_view.objects.size() >= 25, "city structures and walls placed")
+    check(menu.city_res_amount["food"].text == "۱۲۰۰", "fa city food from Rust snapshot")
+    check(menu.city_sel_name.text == "کاخ شاهی", "fa keep selected by default")
+    check(menu.city_sel_bar.visible, "fa keep upgrade progress bar visible")
+    check(menu.city_view._pick_building(menu.city_view.tile_to_screen(Vector2(5.55, 4.65))) == "keep", "city click hit-test finds keep")
+    menu.city_view.selected_kind = "barracks"
+    menu._on_city_building_selected("barracks")
+    check(menu.city_sel_name.text == "سربازخانه", "fa barracks selection updates panel")
+    check(not menu.city_sel_bar.visible, "idle barracks hides progress bar")
+    check(menu.city_view.last_ground_draws > 0, "city ground tiles drawn")
+    check(menu.city_view.last_sprite_draws > 10, "city sprites drawn")
+    menu.close_city()
+
+    menu.set_locale("en", 0.0)
+    menu.open_city(0.0)
+    await process_frame
+    check(menu.city_title.text == "Royal City", "en city title")
+    check(menu.city_title.text_direction == Control.TEXT_DIRECTION_LTR, "en city LTR")
+    check(menu.city_button.text == "City", "en city top button")
+    check(menu.city_res_amount["food"].text == "1200", "en city food from Rust snapshot")
+    check(menu.city_sel_name.text == "Barracks", "en selected building name")
+    check(menu.city_hint.text.find("Click a building") >= 0, "en city hint")
+    menu.close_city()
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

@@ -135,6 +135,24 @@ var map_center_button: Button
 var map_close_button: Button
 var map_hud_accum: float = 0.0
 var map_opened: bool = false
+var city_button: Button
+var city_overlay: Control
+var city_view: Control
+var city_clouds: ColorRect
+var city_clouds_shader: ShaderMaterial
+var city_title: Label
+var city_subtitle: Label
+var city_close_button: Button
+var city_resources_title: Label
+var city_res_name: Dictionary = {}
+var city_res_amount: Dictionary = {}
+var city_sel_name: Label
+var city_sel_detail: Label
+var city_sel_prod: Label
+var city_sel_bar: ProgressBar
+var city_hint: Label
+var city_counter_tweens: Dictionary = {}
+var city_selected_kind: String = "keep"
 var stage_label: String = "stage-02"
 
 
@@ -158,6 +176,8 @@ func _process(delta: float) -> void:
         if map_hud_accum >= 0.2:
             map_hud_accum = 0.0
             _update_map_hud()
+    if city_overlay != null and city_overlay.visible:
+        city_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
     if _tcp != null:
         _tcp.poll()
 
@@ -200,6 +220,7 @@ func _handle_cli() -> void:
     var gate_order := false
     var playtest := false
     var open_map_flag := false
+    var open_city_flag := false
     var map_zoom := 1.0
     var motion_dir := ""
     var motion_frames := 14
@@ -216,6 +237,8 @@ func _handle_cli() -> void:
             open_gate_flag = true
         elif arg == "--screen=map":
             open_map_flag = true
+        elif arg == "--screen=city":
+            open_city_flag = true
         elif arg.begins_with("--map-zoom="):
             map_zoom = float(arg.trim_prefix("--map-zoom="))
         elif arg.begins_with("--gate-user="):
@@ -243,6 +266,8 @@ func _handle_cli() -> void:
         if map_view != null and map_zoom != 1.0:
             map_view.zoom = clampf(map_zoom, 0.55, 1.85)
             map_view.queue_redraw()
+    if open_city_flag:
+        open_city(0.0)
     if gate_user != "":
         if not open_gate_flag:
             open_gate(0.0)
@@ -607,6 +632,12 @@ func _build_ui() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_bar.add_child(spacer)
 
+    city_button = Button.new()
+    city_button.name = "CityButton"
+    city_button.focus_mode = Control.FOCUS_NONE
+    city_button.pressed.connect(open_city)
+    top_bar.add_child(city_button)
+
     map_button = Button.new()
     map_button.name = "MapButton"
     map_button.focus_mode = Control.FOCUS_NONE
@@ -744,6 +775,7 @@ func _build_ui() -> void:
     _build_sim_overlay()
     _build_gate_overlay()
     _build_map_overlay()
+    _build_city_overlay()
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -1503,6 +1535,259 @@ func _apply_map_copy() -> void:
     _apply_direction(map_overlay)
     _update_map_hud()
     _update_map_selection(map_view.selected_tile)
+
+
+func _build_city_overlay() -> void:
+    city_overlay = Control.new()
+    city_overlay.name = "CityOverlay"
+    city_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    city_overlay.visible = false
+    add_child(city_overlay)
+
+    city_view = Control.new()
+    city_view.name = "CityView"
+    city_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    city_view.set_script(load("res://scripts/city_view.gd"))
+    city_overlay.add_child(city_view)
+    city_view.setup(sim_data, strings, _font("fa_ui" if _is_rtl() else "en_ui"), _font("fa_ui_semibold" if _is_rtl() else "en_ui"), _is_rtl())
+    city_view.building_selected.connect(_on_city_building_selected)
+
+    city_clouds = ColorRect.new()
+    city_clouds.name = "CityClouds"
+    city_clouds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    city_clouds.color = Color.WHITE
+    city_clouds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    city_clouds_shader = ShaderMaterial.new()
+    city_clouds_shader.shader = load("res://assets/map/map_clouds.gdshader")
+    city_clouds_shader.set_shader_parameter("quality", 0)
+    city_clouds_shader.set_shader_parameter("intensity", 0.72)
+    city_clouds.material = city_clouds_shader
+    city_overlay.add_child(city_clouds)
+
+    var top_margin := MarginContainer.new()
+    top_margin.name = "CityTopMargin"
+    top_margin.anchor_left = 0.0
+    top_margin.anchor_right = 1.0
+    top_margin.anchor_top = 0.0
+    top_margin.anchor_bottom = 0.0
+    top_margin.offset_bottom = 92
+    top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_theme_constant_override("margin_left", 24)
+    top_margin.add_theme_constant_override("margin_right", 24)
+    top_margin.add_theme_constant_override("margin_top", 16)
+    city_overlay.add_child(top_margin)
+
+    var top_row := HBoxContainer.new()
+    top_row.name = "CityTopRow"
+    top_row.add_theme_constant_override("separation", 12)
+    top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_child(top_row)
+
+    var title_panel := PanelContainer.new()
+    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(title_panel)
+    var title_col := VBoxContainer.new()
+    title_col.add_theme_constant_override("separation", 0)
+    title_panel.add_child(title_col)
+    city_title = Label.new()
+    city_title.name = "CityTitle"
+    city_title.add_theme_color_override("font_color", _color("gold_400"))
+    city_title.add_theme_font_size_override("font_size", 23)
+    title_col.add_child(city_title)
+    city_subtitle = Label.new()
+    city_subtitle.name = "CitySubtitle"
+    city_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    city_subtitle.add_theme_font_size_override("font_size", 12)
+    title_col.add_child(city_subtitle)
+
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_row.add_child(spacer)
+
+    var res_panel := PanelContainer.new()
+    res_panel.name = "CityResourcesPanel"
+    res_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(res_panel)
+    var res_col := VBoxContainer.new()
+    res_col.add_theme_constant_override("separation", 2)
+    res_panel.add_child(res_col)
+    city_resources_title = Label.new()
+    city_resources_title.name = "CityResourcesTitle"
+    city_resources_title.add_theme_color_override("font_color", _color("gold_500"))
+    city_resources_title.add_theme_font_size_override("font_size", 12)
+    res_col.add_child(city_resources_title)
+    var res_row := HBoxContainer.new()
+    res_row.name = "CityResourcesRow"
+    res_row.add_theme_constant_override("separation", 12)
+    res_col.add_child(res_row)
+    for kind in ["food", "wood", "stone", "gold"]:
+        var chip := VBoxContainer.new()
+        chip.add_theme_constant_override("separation", 0)
+        res_row.add_child(chip)
+        var rn := Label.new()
+        rn.add_theme_color_override("font_color", _color("text_muted"))
+        rn.add_theme_font_size_override("font_size", 11)
+        chip.add_child(rn)
+        var ra := Label.new()
+        ra.add_theme_color_override("font_color", _color("gold_400"))
+        ra.add_theme_font_size_override("font_size", 18)
+        chip.add_child(ra)
+        city_res_name[kind] = rn
+        city_res_amount[kind] = ra
+
+    var close_panel := PanelContainer.new()
+    close_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(close_panel)
+    city_close_button = Button.new()
+    city_close_button.name = "CityCloseButton"
+    city_close_button.custom_minimum_size = Vector2(72, 42)
+    city_close_button.focus_mode = Control.FOCUS_NONE
+    city_close_button.pressed.connect(close_city)
+    close_panel.add_child(city_close_button)
+
+    var bottom_margin := MarginContainer.new()
+    bottom_margin.name = "CityBottomMargin"
+    bottom_margin.anchor_left = 0.0
+    bottom_margin.anchor_right = 1.0
+    bottom_margin.anchor_top = 1.0
+    bottom_margin.anchor_bottom = 1.0
+    bottom_margin.offset_top = -122
+    bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    bottom_margin.add_theme_constant_override("margin_left", 24)
+    bottom_margin.add_theme_constant_override("margin_right", 24)
+    bottom_margin.add_theme_constant_override("margin_bottom", 14)
+    city_overlay.add_child(bottom_margin)
+
+    var bottom_panel := PanelContainer.new()
+    bottom_panel.name = "CityBottomPanel"
+    bottom_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    bottom_margin.add_child(bottom_panel)
+    var bottom_row := HBoxContainer.new()
+    bottom_row.add_theme_constant_override("separation", 18)
+    bottom_panel.add_child(bottom_row)
+    var sel_col := VBoxContainer.new()
+    sel_col.name = "CitySelectedCol"
+    sel_col.custom_minimum_size = Vector2(430, 0)
+    sel_col.add_theme_constant_override("separation", 2)
+    bottom_row.add_child(sel_col)
+    city_sel_name = Label.new()
+    city_sel_name.name = "CitySelectedName"
+    city_sel_name.add_theme_color_override("font_color", _color("gold_400"))
+    city_sel_name.add_theme_font_size_override("font_size", 18)
+    sel_col.add_child(city_sel_name)
+    city_sel_detail = Label.new()
+    city_sel_detail.name = "CitySelectedDetail"
+    city_sel_detail.add_theme_color_override("font_color", _color("parchment_200"))
+    city_sel_detail.add_theme_font_size_override("font_size", 13)
+    sel_col.add_child(city_sel_detail)
+    city_sel_prod = Label.new()
+    city_sel_prod.name = "CitySelectedProd"
+    city_sel_prod.add_theme_color_override("font_color", _color("sandstone_400"))
+    city_sel_prod.add_theme_font_size_override("font_size", 13)
+    sel_col.add_child(city_sel_prod)
+    city_sel_bar = _make_progress_bar(_color("gold_500"))
+    city_sel_bar.custom_minimum_size = Vector2(0, 10)
+    sel_col.add_child(city_sel_bar)
+    city_hint = Label.new()
+    city_hint.name = "CityHint"
+    city_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    city_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    city_hint.add_theme_color_override("font_color", _color("text_muted"))
+    city_hint.add_theme_font_size_override("font_size", 13)
+    bottom_row.add_child(city_hint)
+    _wire_button_motion(city_overlay)
+
+
+func _on_city_building_selected(kind: String) -> void:
+    city_selected_kind = kind
+    _update_city_selected()
+
+
+func _update_city_selected() -> void:
+    if city_view == null or city_sel_name == null:
+        return
+    var kind := city_selected_kind
+    if not city_view.building_states.has(kind):
+        kind = "keep"
+        city_selected_kind = "keep"
+    var st: Dictionary = city_view.building_states.get(kind, {})
+    city_sel_name.text = t("sim.building_" + kind)
+    var level := int(st.get("level", 1))
+    var upgrading := bool(st.get("upgrading", false))
+    var status_txt := t("sim.upgrading") if upgrading else t("sim.idle")
+    var detail := "%s %s • %s" % [t("sim.level"), _fmt_int(level), status_txt]
+    if upgrading:
+        detail += " • %s: %s" % [t("sim.remaining"), _fmt_seconds(int(st.get("remaining_ms", 0)))]
+    city_sel_detail.text = detail
+    var per_sec := int(st.get("production_per_sec", 0))
+    if per_sec > 0:
+        city_sel_prod.text = "%s: +%s %s" % [t("city.production"), _fmt_int(per_sec), t("sim.per_sec")]
+    else:
+        city_sel_prod.text = t("city.no_production")
+    if upgrading:
+        var total := maxf(1.0, float(st.get("total_ms", 1)))
+        var frac := clampf(1.0 - float(st.get("remaining_ms", 0)) / total, 0.0, 1.0)
+        city_sel_bar.visible = true
+        city_sel_bar.value = frac
+    else:
+        city_sel_bar.visible = false
+
+
+func _update_city_counters(instant: bool = false) -> void:
+    var resources: Array = sim_data.get("resources", [])
+    for kind in ["food", "wood", "stone", "gold"]:
+        var entry := _find_entry(resources, "kind", kind)
+        var target := int(entry.get("amount", 0))
+        var lbl: Label = city_res_amount[kind]
+        if instant:
+            if city_counter_tweens.has(kind):
+                var old: Tween = city_counter_tweens[kind]
+                if old != null and old.is_valid():
+                    old.kill()
+            lbl.text = _fmt_int(target)
+        else:
+            var tw := create_tween()
+            tw.tween_method(func(v: float) -> void:
+                lbl.text = _fmt_int(int(v))
+            , 0.0, float(target), 0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+            city_counter_tweens[kind] = tw
+
+
+func _apply_city_copy() -> void:
+    if city_overlay == null:
+        return
+    city_title.text = t("city.title")
+    city_subtitle.text = t("city.subtitle")
+    city_close_button.text = t("shell.close")
+    city_resources_title.text = t("city.resources_title")
+    city_button.text = t("nav.city")
+    city_hint.text = t("city.hint")
+    for kind in ["food", "wood", "stone", "gold"]:
+        city_res_name[kind].text = t("sim.resource_" + kind)
+    if city_view != null:
+        city_view.set_locale_data(strings, _font("fa_ui" if _is_rtl() else "en_ui"), _font("fa_ui_semibold" if _is_rtl() else "en_ui"), _is_rtl())
+    _apply_direction(city_overlay)
+    _update_city_counters(true)
+    _update_city_selected()
+
+
+func open_city(duration: float = 0.22) -> void:
+    if city_view == null:
+        return
+    city_overlay.visible = true
+    _apply_city_copy()
+    _update_city_counters(duration <= 0.0)
+    city_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        city_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(city_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func close_city() -> void:
+    city_overlay.visible = false
 
 
 func _build_gate_overlay() -> void:
@@ -2313,6 +2598,7 @@ func _apply_copy() -> void:
     _apply_sim_copy()
     _apply_gate_copy()
     _apply_map_copy()
+    _apply_city_copy()
 
 
 func _toggle_language() -> void:

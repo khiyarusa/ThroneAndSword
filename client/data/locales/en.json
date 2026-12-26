@@ -8,7 +8,7 @@
   "shell.settings": "Settings",
   "shell.about": "About",
   "shell.close": "Close",
-  "shell.stage_badge": "Stage 03 preview",
+  "shell.stage_badge": "Stage 04 preview",
   "shell.version_line": "Protocol version 1 • authoritative server and secure session",
   "shell.settings_title": "Kingdom Settings",
   "shell.language_title": "Interface language",
@@ -26,7 +26,7 @@
   "shell.creator_text": "Built in honour of Amin's childhood dream.",
   "shell.server_label": "Server status",
   "shell.server_ready": "Ready for orders",
-  "shell.footer_note": "The kingdom map opens on the authoritative server; the living city arrives in stage 04.",
+  "shell.footer_note": "Map and living city open on the authoritative server; economy and building upgrades arrive in stage 05.",
   "nav.chronicle": "Chronicle",
   "sim.title": "Kingdom Chronicle",
   "sim.subtitle": "Live output from the server simulation core",
@@ -130,5 +130,12 @@
   "map.feature.barbarian_camp": "Barbarian camp",
   "map.feature.pass_watchtower": "Pass watchtower",
   "map.feature.merchant_village": "Merchant village",
-  "map.feature.scout_camp": "Scout camp"
+  "map.feature.scout_camp": "Scout camp",
+  "nav.city": "City",
+  "city.title": "Royal City",
+  "city.subtitle": "Palace, barracks and royal workshops beneath the banners",
+  "city.resources_title": "City stores",
+  "city.production": "Production",
+  "city.no_production": "This building produces nothing.",
+  "city.hint": "Click a building to inspect its level, state and output. Banners, smoke, torches and guards are alive."
 }

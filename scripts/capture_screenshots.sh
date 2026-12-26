@@ -29,6 +29,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [ "$SCREEN_MODE" = "city" ]; then
+  for lang in fa en; do
+    target="$OUT_DIR/${lang}_city.png"
+    set +e
+    output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
+      "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+      -- --lang="$lang" --screen=city --shot="$target" 2>&1)"
+    status=$?
+    set -e
+    echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
+    if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
+      echo "city screenshot capture failed lang=$lang" >&2
+      echo "$output" | tail -20 >&2
+      exit 1
+    fi
+    test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
+  done
+  exit 0
+fi
+
 if [ "$SCREEN_MODE" = "map" ]; then
   for lang in fa en; do
     for zoom in 1.0 0.66; do
