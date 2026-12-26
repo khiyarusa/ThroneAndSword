@@ -1,7 +1,7 @@
-# Shahanshah (شاهنشاه)
+# Throne and Sword (تخت و شمشیر)
 Royal, serious MMO strategy game inspired by the genre of Rise of Kingdoms — original world, art, names and code. Persian-first, weak-phone friendly, authoritative Rust server, Godot 4 client.
 ## Locked rules (verbatim in every prompt)
-- Name: **Shahanshah** (شاهنشاه), no suffix, provisional until Amin confirms.
+- Name: **Throne and Sword** (تخت و شمشیر), no suffix, provisional until Amin confirms.
 - Genre inspiration only: NO copied Lilith/Rise of Kingdoms assets, names, art, text, music, commander likenesses or UI trade dress. Original art/names/world only; genre mechanics (city, march, alliance) are fine.
 - Royal, serious, masculine art direction: deep navy/charcoal, antique gold, crimson, stone, parchment; NEVER cute/chibi/cartoon-goofy, never emoji icons, never mockup shapes.
 - Persian (fa, RTL) first-class + English (en) in client and all player-facing text; human copy, no AI-sounding filler, no vertical letter-under-letter text bug.
