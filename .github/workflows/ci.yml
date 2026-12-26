@@ -57,6 +57,8 @@ jobs:
         run: python3 -c "import json; fa=json.load(open('client/data/locales/fa.json')); en=json.load(open('client/data/locales/en.json')); assert fa.keys()==en.keys() and all(v.strip() for v in fa.values()) and all(v.strip() for v in en.values()); print('locale parity OK', len(fa), 'keys')"
       - name: Capture screenshots fa/en (real client)
         run: bash scripts/capture_screenshots.sh screenshots/stage-00
+      - name: Weak-tier performance report (frame time, memory, draw calls)
+        run: bash scripts/perf_report.sh docs/perf/stage-00-weak.json && cat docs/perf/stage-00-weak.json
       - name: Golden screenshot regression
         run: python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
       - name: Upload screenshots

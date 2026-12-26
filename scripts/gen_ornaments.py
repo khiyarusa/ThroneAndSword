@@ -108,7 +108,69 @@ def divider():
     return "\n".join(parts)
 
 
+def backdrop():
+    return "\n".join([
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">',
+        "<defs>",
+        '<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">',
+        '<stop offset="0" stop-color="#0B1A2A"/>',
+        '<stop offset="0.55" stop-color="#081523"/>',
+        '<stop offset="1" stop-color="#040B12"/>',
+        "</linearGradient>",
+        '<radialGradient id="warm" cx="0.5" cy="0.46" r="0.55">',
+        '<stop offset="0" stop-color="#4A3416" stop-opacity="0.55"/>',
+        '<stop offset="0.45" stop-color="#2A1E0D" stop-opacity="0.25"/>',
+        '<stop offset="1" stop-color="#000000" stop-opacity="0"/>',
+        "</radialGradient>",
+        '<radialGradient id="vig" cx="0.5" cy="0.5" r="0.75">',
+        '<stop offset="0.45" stop-color="#000000" stop-opacity="0"/>',
+        '<stop offset="1" stop-color="#000000" stop-opacity="0.65"/>',
+        "</radialGradient>",
+        "</defs>",
+        '<rect width="1280" height="720" fill="url(#bg)"/>',
+        '<ellipse cx="640" cy="331" rx="560" ry="420" fill="url(#warm)"/>',
+        '<rect width="1280" height="720" fill="url(#vig)"/>',
+        "</svg>",
+    ])
+
+
+def pattern():
+    # 144x144 girih tile: octagram + square lattice, gold strokes.
+    s = 144
+    cx = cy = s / 2
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{s}" height="{s}" viewBox="0 0 {s} {s}">',
+        f'<rect x="0" y="0" width="{s}" height="{s}" fill="none"/>',
+        # two squares forming octagram (overlapping lattice across tile bounds)
+        f'<polygon points="{star_points(cx, cy, 62, 50, 8, 0)}" fill="none" stroke="{GOLD}" stroke-width="1.4"/>',
+        f'<polygon points="{star_points(cx, cy, 44, 36, 8, math.pi / 8)}" fill="none" stroke="{GOLD_DARK}" stroke-width="1.0"/>',
+        f'<rect x="0.7" y="0.7" width="{s-1.4}" height="{s-1.4}" fill="none" stroke="{GOLD_DARK}" stroke-width="1.0" opacity="0.75"/>',
+    ]
+    for x, y in [(0, 0), (s, 0), (0, s), (s, s)]:
+        parts.append(f'<circle cx="{x}" cy="{y}" r="3" fill="{GOLD}" opacity="0.8"/>')
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+def ember():
+    return "\n".join([
+        '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">',
+        "<defs>",
+        '<radialGradient id="e" cx="0.5" cy="0.5" r="0.5">',
+        '<stop offset="0" stop-color="#FFE9A8" stop-opacity="1"/>',
+        '<stop offset="0.35" stop-color="#E3C15C" stop-opacity="0.75"/>',
+        '<stop offset="1" stop-color="#C9A227" stop-opacity="0"/>',
+        "</radialGradient>",
+        "</defs>",
+        '<circle cx="16" cy="16" r="15" fill="url(#e)"/>',
+        "</svg>",
+    ])
+
+
 if __name__ == "__main__":
     (OUT / "emblem.svg").write_text(emblem(), encoding="utf-8")
     (OUT / "divider.svg").write_text(divider(), encoding="utf-8")
-    print("wrote emblem.svg and divider.svg")
+    (OUT / "backdrop.svg").write_text(backdrop(), encoding="utf-8")
+    (OUT / "pattern.svg").write_text(pattern(), encoding="utf-8")
+    (OUT / "ember.svg").write_text(ember(), encoding="utf-8")
+    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg")

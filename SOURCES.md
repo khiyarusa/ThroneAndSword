@@ -24,6 +24,8 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 
 | Asset | Licence | Generator / source | Date | SHA-256 |
 |---|---|---|---|---|
-| `client/assets/theme/emblem.svg` (royal star/sword/crown emblem) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry) | 2026-12-26 | `0b915857ab77ffea976d59715c974b22164cacc32b4ac911472b9211eceeed3d` |
+| `client/assets/theme/emblem.svg` (royal star/sword/crown emblem) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry, sha256 `a46e51ae6d38870033d4c3572a49b283da02c51c8fa019e92c4ac50178e0b58c`) | 2026-12-26 | `0b915857ab77ffea976d59715c974b22164cacc32b4ac911472b9211eceeed3d` |
 | `client/assets/theme/divider.svg` (gold divider) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `749cf66a815646106b67964f6d9cefcd5ba4687ea5df25503710dd559a5c6b0c` |
-| `client/assets/theme/backdrop.gdshader` (navy/girih/gold-dust backdrop) | Original, project-owned | Hand-written Godot shader in repo | 2026-12-26 | recorded in git history |
+| `client/assets/theme/backdrop.svg` (navy depth, warm glow, vignette 1280x720) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `1cc54f67b9f72a174269037050609b34ca21e1f8364d24fe44215c74d0eda5eb` |
+| `client/assets/theme/pattern.svg` (girih 144x144 tile) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `a7e8494206c9414274d65942b7415f33cf9de748cd8ced5ee84e7bf18b34d9f9` |
+| `client/assets/theme/ember.svg` (gold dust particle sprite) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `2b465d6b14bb994cf2d5abfbf1a159f04be0291e5a66df669eb3738416fddc16` |

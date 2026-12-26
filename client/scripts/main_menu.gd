@@ -68,16 +68,75 @@ func _parse_cli() -> void:
 
 func _handle_cli() -> void:
     var shot_path := ""
+    var perf_path := ""
     var open_settings_flag := false
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--shot="):
             shot_path = arg.trim_prefix("--shot=")
+        elif arg.begins_with("--perf="):
+            perf_path = arg.trim_prefix("--perf=")
         elif arg == "--settings":
             open_settings_flag = true
     if open_settings_flag:
         open_settings(0.0)
     if shot_path != "":
         _capture_screenshot(shot_path)
+    elif perf_path != "":
+        _run_perf_report(perf_path)
+
+
+func _percentile(sorted_values: Array, pct: float) -> float:
+    if sorted_values.is_empty():
+        return 0.0
+    var idx := int(clampf(pct, 0.0, 1.0) * float(sorted_values.size() - 1))
+    return float(sorted_values[idx])
+
+
+func _run_perf_report(path: String) -> void:
+    var samples: Array = []
+    for i in 12:
+        await get_tree().process_frame
+    var started := Time.get_ticks_usec()
+    for i in 120:
+        await get_tree().process_frame
+        samples.append(get_process_delta_time() * 1000.0)
+    var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
+    samples.sort()
+    var sum := 0.0
+    for s in samples:
+        sum += float(s)
+    var avg := sum / maxf(1.0, float(samples.size()))
+    var report := {
+        "stage": "stage-00",
+        "profile": "weak",
+        "renderer": ProjectSettings.get_setting("rendering/renderer/rendering_method"),
+        "resolution": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y],
+        "locale": locale_code,
+        "samples": samples.size(),
+        "elapsed_ms": elapsed_ms,
+        "frame_time_ms_avg": avg,
+        "frame_time_ms_p50": _percentile(samples, 0.50),
+        "frame_time_ms_p95": _percentile(samples, 0.95),
+        "fps_avg": 1000.0 / maxf(avg, 0.001),
+        "static_memory_mb": float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0,
+        "static_memory_max_mb": float(Performance.get_monitor(Performance.MEMORY_STATIC_MAX)) / 1048576.0,
+        "texture_memory_mb": float(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1048576.0,
+        "video_memory_mb": float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0,
+        "draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+        "object_count": Performance.get_monitor(Performance.OBJECT_COUNT),
+        "node_count": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+    }
+    var file := FileAccess.open(path, FileAccess.WRITE)
+    if file == null:
+        push_error("perf report write failed: " + path)
+        get_tree().quit(1)
+        return
+    file.store_string(JSON.stringify(report, "  "))
+    file.close()
+    print("PERF_REPORT %s fps=%.1f p95=%.2fms mem=%.1fMB draw_calls=%d" % [
+        path, report["fps_avg"], report["frame_time_ms_p95"], report["static_memory_mb"], int(report["draw_calls"])
+    ])
+    get_tree().quit(0)
 
 
 func _capture_screenshot(path: String) -> void:
@@ -165,15 +224,48 @@ func _build_theme(rtl: bool) -> Theme:
 func _build_ui() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-    # Procedural royal backdrop
-    backdrop = ColorRect.new()
+    # Pre-rasterised royal backdrop (single quad, weak-phone friendly)
+    var backdrop := TextureRect.new()
     backdrop.name = "Backdrop"
+    backdrop.texture = load("res://assets/theme/backdrop.svg")
     backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    backdrop.stretch_mode = TextureRect.STRETCH_SCALE
     backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var mat := ShaderMaterial.new()
-    mat.shader = load("res://assets/theme/backdrop.gdshader")
-    backdrop.material = mat
     add_child(backdrop)
+
+    var pattern := TextureRect.new()
+    pattern.name = "Pattern"
+    pattern.texture = load("res://assets/theme/pattern.svg")
+    pattern.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    pattern.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    pattern.stretch_mode = TextureRect.STRETCH_TILE
+    pattern.modulate = Color(1, 1, 1, 0.16)
+    pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(pattern)
+
+    # Drifting gold dust motes (engine particles, 28 max on weak tier)
+    var dust := CPUParticles2D.new()
+    dust.name = "GoldDust"
+    dust.texture = load("res://assets/theme/ember.svg")
+    dust.amount = 28
+    dust.lifetime = 16.0
+    dust.preprocess = 12.0
+    dust.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+    dust.emission_rect_extents = Vector2(680, 390)
+    dust.position = Vector2(640, 360)
+    dust.direction = Vector2(0.3, -1.0)
+    dust.spread = 70.0
+    dust.gravity = Vector2(0, -3.0)
+    dust.initial_velocity_min = 4.0
+    dust.initial_velocity_max = 14.0
+    dust.scale_amount_min = 0.07
+    dust.scale_amount_max = 0.28
+    dust.color = Color(1.0, 0.88, 0.55, 0.55)
+    var dust_mat := CanvasItemMaterial.new()
+    dust_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+    dust.material = dust_mat
+    add_child(dust)
 
     # Top bar
     var top_margin := MarginContainer.new()

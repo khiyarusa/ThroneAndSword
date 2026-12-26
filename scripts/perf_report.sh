@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Measure weak-tier frame time, memory and draw calls from the real client.
+# Usage: scripts/perf_report.sh <out_json>
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_JSON="${1:-$ROOT/docs/perf/stage-00-weak.json}"
+mkdir -p "$(dirname "$OUT_JSON")"
+OUT_JSON="$(cd "$(dirname "$OUT_JSON")" && pwd)/$(basename "$OUT_JSON")"
+GODOT_BIN="${GODOT_BIN:-/root/tools/godot/Godot_v4.8-stable_linux.x86_64}"
+if [ ! -x "$GODOT_BIN" ]; then
+  GODOT_BIN="$(command -v godot || true)"
+fi
+export GODOT_SILENCE_ROOT_WARNING=1
+export LIBGL_ALWAYS_SOFTWARE=1
+xvfb-run -a -s "-screen 0 1280x720x24" \
+  "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+  -- --lang=fa --quality=weak --perf="$OUT_JSON" 2>&1 | grep -E "PERF_REPORT|SCRIPT ERROR" || true
+test -s "$OUT_JSON"
