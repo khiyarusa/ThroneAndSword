@@ -3,7 +3,7 @@ Stage done only: pushed commit + green CI + evidence below.
 
 | Stage | Commit | CI | Evidence | Screenshots |
 |---|---|---|---|---|
-| 00 Skeleton, CI, fa/en shell | | | | |
+| 00 Skeleton, CI, fa/en shell | `1b81c4d` | [green](https://github.com/khiyarusa/ThroneAndSword/actions/runs/52003186764) | Plan: workspace (`shared` + `server` Rust, `client` Godot 4.8), CI, royal theme tokens, fa/en shell, screenshot harness. Delivered: `cargo fmt/clippy -D warnings/test` 12 tests incl. proptest (resource stock non-negative/capped, idempotency keys, protocol version); `tns-server` health report; Godot headless `SHELL_TEST_PASS` (fa RTL, en, settings, creator corner, locale parity 28 keys); real-client capture + golden regression + weak-tier perf report. Perf on Moz3 weak preset 1280x720 (`docs/perf/stage-00-weak.json`): 19 draw calls, static RAM 56.7 MB, texture 15.7 MB, p50 46.9 ms / p95 71.1 ms — **software llvmpipe CPU floor (no GPU on Moz3), not representative of 2 GB Android GPU; 60 fps device gate still to be measured on Android hardware**. | `screenshots/stage-00/{fa,en,fa_settings,en_settings}.png` (golden copy in `screenshots/golden/`) |
 | 01 Shared simulation core (Rust) | | | | |
 | 02 Authoritative server skeleton | | | | |
 | 03 Isometric world map renderer | | | | |
