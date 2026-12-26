@@ -13,6 +13,7 @@ if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
   exit 1
 fi
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 export GODOT_SILENCE_ROOT_WARNING=1
 export LIBGL_ALWAYS_SOFTWARE=1
 
