@@ -67,6 +67,27 @@ func _initialize() -> void:
     menu.close_settings()
     check(not menu.settings_overlay.visible, "settings overlay closes")
 
+    # Stage 01: deterministic Rust snapshot rendered in the Kingdom Chronicle
+    menu.set_locale("fa", 0.0)
+    menu.open_chronicle(0.0)
+    check(menu.sim_overlay.visible, "chronicle overlay opens")
+    check(int(menu.sim_data.get("tick", -1)) == 40, "sim demo snapshot tick is 40")
+    check(menu.sim_resource_amount["food"].text == "۱۲۰۰", "fa food amount localized")
+    check(menu.sim_building_name["keep"].text == "کاخ شاهی", "fa keep name")
+    check(menu.sim_building_bar["keep"].visible, "keep upgrade progress visible")
+    check(not menu.sim_building_bar["farm"].visible, "farm upgrade finished")
+    check(menu.sim_marches_box.get_child_count() == 2, "two marches rendered")
+    check(menu.sim_garrison_label.text.find("پیاده") >= 0, "fa garrison copy")
+    check(menu.sim_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa chronicle RTL")
+    menu.set_locale("en", 0.0)
+    check(menu.sim_title.text == "Kingdom Chronicle", "en chronicle title")
+    check(menu.sim_resource_amount["food"].text == "1200", "en food amount")
+    check(menu.sim_building_name["keep"].text == "Royal Keep", "en keep name")
+    check(menu.sim_title.text_direction == Control.TEXT_DIRECTION_LTR, "en chronicle LTR")
+    check(menu.sim_marches_box.get_child_count() == 2, "en marches rendered")
+    menu.close_chronicle()
+    check(not menu.sim_overlay.visible, "chronicle overlay closes")
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

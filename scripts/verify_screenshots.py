@@ -125,12 +125,15 @@ def verify(actual_dir: Path, golden_dir: Path, names):
 
 
 def main():
-    if len(sys.argv) != 3:
+    if len(sys.argv) < 3:
         print(__doc__, file=sys.stderr)
         return 2
     actual_dir = Path(sys.argv[1])
     golden_dir = Path(sys.argv[2])
-    names = ["fa.png", "en.png", "fa_settings.png", "en_settings.png"]
+    if len(sys.argv) > 3:
+        names = sys.argv[3:]
+    else:
+        names = ["fa.png", "en.png", "fa_settings.png", "en_settings.png"]
     return verify(actual_dir, golden_dir, names)
 
 

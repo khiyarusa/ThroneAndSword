@@ -31,6 +31,10 @@ jobs:
           grep -q '"protocol_version": 1' health.json
           grep -q '"fa"' health.json
           grep -q '"en"' health.json
+      - name: Deterministic sim demo matches committed client snapshot
+        run: |
+          cargo run -q -p tns-server -- demo --out=sim_demo_ci.json --ticks=40
+          diff -u client/data/sim_demo.json sim_demo_ci.json
 
   client:
     name: Godot client shell + screenshots
@@ -57,12 +61,21 @@ jobs:
         run: python3 -c "import json; fa=json.load(open('client/data/locales/fa.json')); en=json.load(open('client/data/locales/en.json')); assert fa.keys()==en.keys() and all(v.strip() for v in fa.values()) and all(v.strip() for v in en.values()); print('locale parity OK', len(fa), 'keys')"
       - name: Capture screenshots fa/en (real client)
         run: bash scripts/capture_screenshots.sh screenshots/stage-00
+      - name: Capture stage-01 chronicle screenshots fa/en
+        run: bash scripts/capture_screenshots.sh screenshots/stage-01 sim
       - name: Weak-tier performance report (frame time, memory, draw calls)
-        run: bash scripts/perf_report.sh docs/perf/stage-00-weak.json && cat docs/perf/stage-00-weak.json
+        run: |
+          bash scripts/perf_report.sh docs/perf/stage-00-weak.json
+          bash scripts/perf_report.sh docs/perf/stage-01-weak.json sim
+          cat docs/perf/stage-00-weak.json docs/perf/stage-01-weak.json
       - name: Golden screenshot regression
-        run: python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
+        run: |
+          python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
+          python3 scripts/verify_screenshots.py screenshots/stage-01 screenshots/golden fa_chronicle.png en_chronicle.png
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: stage-00-screenshots
-          path: screenshots/stage-00/*.png
+          name: stage-00-01-screenshots
+          path: |
+            screenshots/stage-00/*.png
+            screenshots/stage-01/*.png

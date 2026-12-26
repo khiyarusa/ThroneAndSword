@@ -1,7 +1,11 @@
-//! Throne and Sword authoritative server skeleton (stage 00).
+//! Throne and Sword authoritative server skeleton (stage 00-01).
 //!
-//! Stage 02 adds the real network skeleton. For now the binary exposes a
-//! deterministic health report and validates incoming intent envelopes.
+//! Stage 01 adds the authoritative session wrapper (idempotency, audit log,
+//! shared deterministic simulation). Stage 02 adds the real network skeleton.
+
+pub mod session;
+
+pub use session::{run_demo, AuditEntry, GameSession};
 
 use serde::{Deserialize, Serialize};
 use tns_shared::{IntentEnvelope, Locale, LocalizationCatalog, TnsError, PROTOCOL_VERSION};
@@ -36,6 +40,9 @@ pub fn accept_intent(envelope: &IntentEnvelope) -> Result<&'static str, TnsError
 pub fn locale_catalog(locale: Locale) -> Result<LocalizationCatalog, TnsError> {
     LocalizationCatalog::bundled(locale)
 }
+
+#[cfg(test)]
+mod session_tests;
 
 #[cfg(test)]
 mod tests {

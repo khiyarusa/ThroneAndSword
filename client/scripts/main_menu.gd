@@ -41,6 +41,31 @@ var close_button: Button
 var quality_tier: String = "weak"
 var _emblem_tween: Tween
 
+var chronicle_button: Button
+var sim_overlay: Control
+var sim_panel: PanelContainer
+var sim_title: Label
+var sim_subtitle: Label
+var sim_tick_label: Label
+var sim_resources_title: Label
+var sim_buildings_title: Label
+var sim_marches_title: Label
+var sim_garrison_title: Label
+var sim_hash_label: Label
+var sim_footer: Label
+var sim_close_button: Button
+var sim_data: Dictionary = {}
+var sim_resource_name: Dictionary = {}
+var sim_resource_amount: Dictionary = {}
+var sim_resource_cap: Dictionary = {}
+var sim_building_name: Dictionary = {}
+var sim_building_level: Dictionary = {}
+var sim_building_status: Dictionary = {}
+var sim_building_bar: Dictionary = {}
+var sim_building_remaining: Dictionary = {}
+var sim_marches_box: VBoxContainer
+var sim_garrison_label: Label
+
 var _palette: Dictionary = {}
 
 
@@ -56,6 +81,9 @@ func _load_theme_data() -> void:
     var raw := FileAccess.get_file_as_string(TOKENS_PATH)
     tokens = JSON.parse_string(raw) if raw != "" else {}
     _palette = tokens.get("palette", {})
+    var sim_raw := FileAccess.get_file_as_string("res://data/sim_demo.json")
+    var parsed = JSON.parse_string(sim_raw) if sim_raw != "" else null
+    sim_data = parsed if parsed is Dictionary else {}
 
 
 func _parse_cli() -> void:
@@ -70,6 +98,7 @@ func _handle_cli() -> void:
     var shot_path := ""
     var perf_path := ""
     var open_settings_flag := false
+    var open_sim_flag := false
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--shot="):
             shot_path = arg.trim_prefix("--shot=")
@@ -77,8 +106,12 @@ func _handle_cli() -> void:
             perf_path = arg.trim_prefix("--perf=")
         elif arg == "--settings":
             open_settings_flag = true
+        elif arg == "--screen=sim":
+            open_sim_flag = true
     if open_settings_flag:
         open_settings(0.0)
+    if open_sim_flag:
+        open_chronicle(0.0)
     if shot_path != "":
         _capture_screenshot(shot_path)
     elif perf_path != "":
@@ -294,6 +327,12 @@ func _build_ui() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_bar.add_child(spacer)
 
+    chronicle_button = Button.new()
+    chronicle_button.name = "ChronicleButton"
+    chronicle_button.focus_mode = Control.FOCUS_NONE
+    chronicle_button.pressed.connect(open_chronicle)
+    top_bar.add_child(chronicle_button)
+
     language_button_top = Button.new()
     language_button_top.name = "LanguageButtonTop"
     language_button_top.focus_mode = Control.FOCUS_NONE
@@ -416,6 +455,7 @@ func _build_ui() -> void:
     bottom_bar.add_child(version_label)
 
     _build_settings_overlay()
+    _build_sim_overlay()
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
     _emblem_tween = create_tween().set_loops()
@@ -588,13 +628,473 @@ func _build_settings_overlay() -> void:
     creator_col.add_child(creator_text)
 
 
+func _make_progress_bar(fill: Color) -> ProgressBar:
+    var bar := ProgressBar.new()
+    bar.min_value = 0.0
+    bar.max_value = 1.0
+    bar.value = 0.0
+    bar.show_percentage = false
+    bar.custom_minimum_size = Vector2(0, 8)
+    var bg := StyleBoxFlat.new()
+    bg.bg_color = Color(0.03, 0.06, 0.10, 0.95)
+    bg.set_corner_radius_all(4)
+    var fg := StyleBoxFlat.new()
+    fg.bg_color = fill
+    fg.set_corner_radius_all(4)
+    bar.add_theme_stylebox_override("background", bg)
+    bar.add_theme_stylebox_override("fill", fg)
+    return bar
+
+
+func _small_panel_style(border: Color) -> StyleBoxFlat:
+    var box := StyleBoxFlat.new()
+    box.bg_color = Color(0.07, 0.13, 0.20, 0.72)
+    box.border_color = border
+    box.set_border_width_all(1)
+    box.set_corner_radius_all(5)
+    box.content_margin_left = 12
+    box.content_margin_right = 12
+    box.content_margin_top = 8
+    box.content_margin_bottom = 8
+    return box
+
+
+func _build_sim_overlay() -> void:
+    sim_overlay = Control.new()
+    sim_overlay.name = "SimOverlay"
+    sim_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    sim_overlay.visible = false
+    add_child(sim_overlay)
+
+    var dim := ColorRect.new()
+    dim.name = "SimDim"
+    dim.color = Color(0.01, 0.02, 0.04, 0.76)
+    dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    sim_overlay.add_child(dim)
+
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    sim_overlay.add_child(center)
+
+    sim_panel = PanelContainer.new()
+    sim_panel.name = "SimPanel"
+    sim_panel.custom_minimum_size = Vector2(1200, 0)
+    var panel_box := StyleBoxFlat.new()
+    panel_box.bg_color = Color(0.043, 0.086, 0.133, 0.98)
+    panel_box.border_color = _color("gold_500")
+    panel_box.set_border_width_all(2)
+    panel_box.set_corner_radius_all(10)
+    panel_box.shadow_color = Color(0, 0, 0, 0.6)
+    panel_box.shadow_size = 18
+    panel_box.content_margin_left = 26
+    panel_box.content_margin_right = 26
+    panel_box.content_margin_top = 20
+    panel_box.content_margin_bottom = 18
+    sim_panel.add_theme_stylebox_override("panel", panel_box)
+    center.add_child(sim_panel)
+
+    var root_box := VBoxContainer.new()
+    root_box.name = "SimRoot"
+    root_box.add_theme_constant_override("separation", 8)
+    sim_panel.add_child(root_box)
+
+    var header := HBoxContainer.new()
+    header.add_theme_constant_override("separation", 14)
+    root_box.add_child(header)
+
+    var title_col := VBoxContainer.new()
+    title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title_col.add_theme_constant_override("separation", 0)
+    header.add_child(title_col)
+
+    sim_title = Label.new()
+    sim_title.name = "SimTitle"
+    sim_title.add_theme_color_override("font_color", _color("gold_400"))
+    sim_title.add_theme_font_size_override("font_size", 29)
+    title_col.add_child(sim_title)
+
+    sim_subtitle = Label.new()
+    sim_subtitle.name = "SimSubtitle"
+    sim_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    sim_subtitle.add_theme_font_size_override("font_size", 15)
+    title_col.add_child(sim_subtitle)
+
+    sim_tick_label = Label.new()
+    sim_tick_label.name = "SimTickLabel"
+    sim_tick_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    sim_tick_label.add_theme_color_override("font_color", _color("gold_400"))
+    sim_tick_label.add_theme_font_size_override("font_size", 17)
+    header.add_child(sim_tick_label)
+
+    sim_close_button = Button.new()
+    sim_close_button.name = "SimCloseButton"
+    sim_close_button.focus_mode = Control.FOCUS_NONE
+    sim_close_button.pressed.connect(close_chronicle)
+    header.add_child(sim_close_button)
+
+    root_box.add_child(HSeparator.new())
+
+    sim_resources_title = Label.new()
+    sim_resources_title.name = "SimResourcesTitle"
+    sim_resources_title.add_theme_color_override("font_color", _color("gold_500"))
+    sim_resources_title.add_theme_font_size_override("font_size", 16)
+    root_box.add_child(sim_resources_title)
+
+    var resources_row := HBoxContainer.new()
+    resources_row.name = "SimResourcesRow"
+    resources_row.add_theme_constant_override("separation", 10)
+    root_box.add_child(resources_row)
+    for kind in ["food", "wood", "stone", "gold"]:
+        var card := PanelContainer.new()
+        card.name = "Resource_" + kind
+        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        card.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        resources_row.add_child(card)
+        var col := VBoxContainer.new()
+        col.add_theme_constant_override("separation", 0)
+        card.add_child(col)
+        var name_lbl := Label.new()
+        name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        name_lbl.set_meta("align_center", true)
+        name_lbl.add_theme_color_override("font_color", _color("text_muted"))
+        name_lbl.add_theme_font_size_override("font_size", 14)
+        col.add_child(name_lbl)
+        var amount_lbl := Label.new()
+        amount_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        amount_lbl.set_meta("align_center", true)
+        amount_lbl.add_theme_color_override("font_color", _color("gold_400"))
+        amount_lbl.add_theme_font_size_override("font_size", 24)
+        col.add_child(amount_lbl)
+        var cap_lbl := Label.new()
+        cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        cap_lbl.set_meta("align_center", true)
+        cap_lbl.add_theme_color_override("font_color", _color("text_muted"))
+        cap_lbl.add_theme_font_size_override("font_size", 12)
+        col.add_child(cap_lbl)
+        sim_resource_name[kind] = name_lbl
+        sim_resource_amount[kind] = amount_lbl
+        sim_resource_cap[kind] = cap_lbl
+
+    root_box.add_child(HSeparator.new())
+
+    var middle := HBoxContainer.new()
+    middle.name = "SimMiddle"
+    middle.add_theme_constant_override("separation", 16)
+    middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    root_box.add_child(middle)
+
+    var buildings_col := VBoxContainer.new()
+    buildings_col.name = "SimBuildingsCol"
+    buildings_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    buildings_col.size_flags_stretch_ratio = 1.15
+    buildings_col.add_theme_constant_override("separation", 5)
+    middle.add_child(buildings_col)
+
+    sim_buildings_title = Label.new()
+    sim_buildings_title.name = "SimBuildingsTitle"
+    sim_buildings_title.add_theme_color_override("font_color", _color("gold_500"))
+    sim_buildings_title.add_theme_font_size_override("font_size", 16)
+    buildings_col.add_child(sim_buildings_title)
+
+    for kind in ["keep", "farm", "lumber_mill", "quarry", "gold_mine", "barracks"]:
+        var row_panel := PanelContainer.new()
+        row_panel.name = "Building_" + kind
+        row_panel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        buildings_col.add_child(row_panel)
+        var row_box := VBoxContainer.new()
+        row_box.add_theme_constant_override("separation", 3)
+        row_panel.add_child(row_box)
+        var top := HBoxContainer.new()
+        top.add_theme_constant_override("separation", 10)
+        row_box.add_child(top)
+        var bname := Label.new()
+        bname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        bname.add_theme_color_override("font_color", _color("parchment_200"))
+        bname.add_theme_font_size_override("font_size", 15)
+        top.add_child(bname)
+        var blevel := Label.new()
+        blevel.add_theme_color_override("font_color", _color("gold_400"))
+        blevel.add_theme_font_size_override("font_size", 14)
+        top.add_child(blevel)
+        var bstatus := Label.new()
+        bstatus.add_theme_color_override("font_color", _color("text_muted"))
+        bstatus.add_theme_font_size_override("font_size", 12)
+        top.add_child(bstatus)
+        var bremaining := Label.new()
+        bremaining.add_theme_color_override("font_color", _color("sandstone_400"))
+        bremaining.add_theme_font_size_override("font_size", 12)
+        top.add_child(bremaining)
+        var bar := _make_progress_bar(_color("gold_500"))
+        bar.visible = false
+        row_box.add_child(bar)
+        sim_building_name[kind] = bname
+        sim_building_level[kind] = blevel
+        sim_building_status[kind] = bstatus
+        sim_building_remaining[kind] = bremaining
+        sim_building_bar[kind] = bar
+
+    var marches_col := VBoxContainer.new()
+    marches_col.name = "SimMarchesCol"
+    marches_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    marches_col.add_theme_constant_override("separation", 6)
+    middle.add_child(marches_col)
+
+    sim_marches_title = Label.new()
+    sim_marches_title.name = "SimMarchesTitle"
+    sim_marches_title.add_theme_color_override("font_color", _color("gold_500"))
+    sim_marches_title.add_theme_font_size_override("font_size", 16)
+    marches_col.add_child(sim_marches_title)
+
+    sim_marches_box = VBoxContainer.new()
+    sim_marches_box.name = "SimMarchesBox"
+    sim_marches_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    sim_marches_box.add_theme_constant_override("separation", 8)
+    marches_col.add_child(sim_marches_box)
+
+    sim_garrison_title = Label.new()
+    sim_garrison_title.name = "SimGarrisonTitle"
+    sim_garrison_title.add_theme_color_override("font_color", _color("gold_500"))
+    sim_garrison_title.add_theme_font_size_override("font_size", 14)
+    marches_col.add_child(sim_garrison_title)
+
+    sim_garrison_label = Label.new()
+    sim_garrison_label.name = "SimGarrisonLabel"
+    sim_garrison_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    sim_garrison_label.add_theme_color_override("font_color", _color("text_muted"))
+    sim_garrison_label.add_theme_font_size_override("font_size", 13)
+    marches_col.add_child(sim_garrison_label)
+
+    root_box.add_child(HSeparator.new())
+
+    var footer := HBoxContainer.new()
+    footer.name = "SimFooterRow"
+    root_box.add_child(footer)
+    sim_footer = Label.new()
+    sim_footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sim_footer.add_theme_color_override("font_color", _color("stone_500"))
+    sim_footer.add_theme_font_size_override("font_size", 12)
+    footer.add_child(sim_footer)
+    sim_hash_label = Label.new()
+    sim_hash_label.add_theme_color_override("font_color", _color("stone_500"))
+    sim_hash_label.add_theme_font_size_override("font_size", 12)
+    sim_hash_label.set_meta("ltr_always", true)
+    footer.add_child(sim_hash_label)
+
+
+func _to_fa_digits(text: String) -> String:
+    if not _is_rtl():
+        return text
+    var out := ""
+    for i in text.length():
+        var code := text.unicode_at(i)
+        if code >= 48 and code <= 57:
+            out += char(0x06F0 + code - 48)
+        elif text[i] == ".":
+            out += "٫"
+        else:
+            out += text[i]
+    return out
+
+
+func _fmt_int(value: int) -> String:
+    return _to_fa_digits(str(value))
+
+
+func _fmt_seconds(ms: int) -> String:
+    return _to_fa_digits("%.1f" % (float(ms) / 1000.0)) + " " + t("sim.seconds")
+
+
+func _find_entry(entries: Array, key: String, value: String) -> Dictionary:
+    for item in entries:
+        if item is Dictionary and str(item.get(key, "")) == value:
+            return item
+    return {}
+
+
+func _apply_sim_copy() -> void:
+    if sim_panel == null:
+        return
+    sim_title.text = t("sim.title")
+    sim_subtitle.text = t("sim.subtitle")
+    sim_resources_title.text = t("sim.resources_title")
+    sim_buildings_title.text = t("sim.buildings_title")
+    sim_marches_title.text = t("sim.marches_title")
+    sim_garrison_title.text = t("sim.garrison_title")
+    sim_footer.text = t("sim.footer")
+    sim_close_button.text = t("shell.close")
+    chronicle_button.text = t("nav.chronicle")
+    if sim_data.is_empty():
+        return
+
+    var tick := int(sim_data.get("tick", 0))
+    var elapsed := int(sim_data.get("elapsed_ms", 0))
+    sim_tick_label.text = "%s %s • %s" % [
+        t("sim.tick"), _fmt_int(tick), _fmt_seconds(elapsed)
+    ]
+    sim_hash_label.text = "%s: %s" % [t("sim.hash"), str(sim_data.get("state_hash", ""))]
+
+    var resources: Array = sim_data.get("resources", [])
+    for kind in ["food", "wood", "stone", "gold"]:
+        var entry := _find_entry(resources, "kind", kind)
+        sim_resource_name[kind].text = t("sim.resource_" + kind)
+        sim_resource_amount[kind].text = _fmt_int(int(entry.get("amount", 0)))
+        sim_resource_cap[kind].text = "/ %s %s" % [
+            _fmt_int(int(entry.get("cap", 0))), t("sim.capacity")
+        ]
+
+    var buildings: Array = sim_data.get("buildings", [])
+    for kind in ["keep", "farm", "lumber_mill", "quarry", "gold_mine", "barracks"]:
+        var entry := _find_entry(buildings, "kind", kind)
+        sim_building_name[kind].text = t("sim.building_" + kind)
+        sim_building_level[kind].text = "%s %s" % [
+            t("sim.level"), _fmt_int(int(entry.get("level", 1)))
+        ]
+        var upgrading := bool(entry.get("upgrading", false))
+        var per_sec := int(entry.get("production_per_tick", 0)) * 4
+        var bar: ProgressBar = sim_building_bar[kind]
+        if upgrading:
+            var remaining := int(entry.get("upgrade_remaining_ticks", 0)) * 250
+            var total := maxf(1.0, float(entry.get("upgrade_total_ticks", 1)) * 250.0)
+            sim_building_status[kind].text = t("sim.upgrading")
+            sim_building_remaining[kind].text = "%s: %s" % [
+                t("sim.remaining"), _fmt_seconds(remaining)
+            ]
+            bar.value = clampf(1.0 - float(remaining) / total, 0.0, 1.0)
+            bar.visible = true
+        else:
+            sim_building_status[kind].text = t("sim.idle")
+            sim_building_remaining[kind].text = ""
+            bar.visible = false
+        if per_sec > 0 and not upgrading:
+            sim_building_remaining[kind].text = "+%s %s" % [
+                _fmt_int(per_sec), t("sim.per_sec")
+            ]
+
+    for child in sim_marches_box.get_children():
+        sim_marches_box.remove_child(child)
+        child.queue_free()
+    var marches: Array = sim_data.get("marches", [])
+    if marches.is_empty():
+        var empty_lbl := Label.new()
+        empty_lbl.text = t("sim.no_marches")
+        empty_lbl.add_theme_color_override("font_color", _color("text_muted"))
+        sim_marches_box.add_child(empty_lbl)
+    else:
+        for i in marches.size():
+            var march: Dictionary = marches[i]
+            var card := PanelContainer.new()
+            card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+            card.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+            sim_marches_box.add_child(card)
+            var col := VBoxContainer.new()
+            col.add_theme_constant_override("separation", 4)
+            card.add_child(col)
+            var top := HBoxContainer.new()
+            col.add_child(top)
+            var mname := Label.new()
+            mname.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            mname.add_theme_color_override("font_color", _color("gold_400"))
+            mname.add_theme_font_size_override("font_size", 16)
+            mname.text = "%s %s" % [t("sim.march_label"), _fmt_int(i + 1)]
+            top.add_child(mname)
+            var mstate := Label.new()
+            mstate.add_theme_font_size_override("font_size", 14)
+            var arrived := str(march.get("state", "outbound")) == "arrived"
+            mstate.text = t("sim.march_arrived") if arrived else t("sim.march_outbound")
+            mstate.add_theme_color_override(
+                "font_color", _color("gold_400") if arrived else _color("sandstone_400")
+            )
+            top.add_child(mstate)
+            var from: Dictionary = march.get("from", {})
+            var to: Dictionary = march.get("to", {})
+            var route := Label.new()
+            route.add_theme_color_override("font_color", _color("text_muted"))
+            route.add_theme_font_size_override("font_size", 13)
+            if _is_rtl():
+                route.text = "%s: %s %s %s %s %s %s %s %s %s %s" % [
+                    t("sim.route"),
+                    t("sim.from"),
+                    t("sim.col"),
+                    _fmt_int(int(from.get("x", 0))),
+                    t("sim.row"),
+                    _fmt_int(int(from.get("y", 0))),
+                    t("sim.to"),
+                    t("sim.col"),
+                    _fmt_int(int(to.get("x", 0))),
+                    t("sim.row"),
+                    _fmt_int(int(to.get("y", 0)))
+                ]
+            else:
+                route.set_meta("ltr_always", true)
+                route.text = "%s: (%s, %s) → (%s, %s)" % [
+                    t("sim.route"),
+                    _fmt_int(int(from.get("x", 0))),
+                    _fmt_int(int(from.get("y", 0))),
+                    _fmt_int(int(to.get("x", 0))),
+                    _fmt_int(int(to.get("y", 0)))
+                ]
+            col.add_child(route)
+            var progress := int(march.get("progress_milli", 0))
+            var bar_row := HBoxContainer.new()
+            bar_row.add_theme_constant_override("separation", 8)
+            col.add_child(bar_row)
+            var bar := _make_progress_bar(_color("crimson_500") if not arrived else _color("gold_500"))
+            bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+            bar.value = clampf(float(progress) / 1000.0, 0.0, 1.0)
+            bar_row.add_child(bar)
+            var pct := Label.new()
+            pct.add_theme_color_override("font_color", _color("gold_400"))
+            pct.add_theme_font_size_override("font_size", 13)
+            pct.text = "%s%%" % _fmt_int(int(round(progress / 10.0)))
+            bar_row.add_child(pct)
+            var troops: Dictionary = march.get("troops", {})
+            var parts: Array[String] = []
+            for key in ["infantry", "archer", "cavalry", "siege"]:
+                var count := int(troops.get(key, 0))
+                if count > 0:
+                    parts.append("%s %s" % [_fmt_int(count), t("sim.troop_" + key)])
+            var troops_lbl := Label.new()
+            troops_lbl.add_theme_color_override("font_color", _color("text_muted"))
+            troops_lbl.add_theme_font_size_override("font_size", 13)
+            troops_lbl.text = "%s: %s" % [t("sim.troops"), " • ".join(parts)]
+            col.add_child(troops_lbl)
+
+    var garrison: Dictionary = sim_data.get("garrison", {})
+    var gparts: Array[String] = []
+    for key in ["infantry", "archer", "cavalry", "siege"]:
+        gparts.append("%s %s" % [_fmt_int(int(garrison.get(key, 0))), t("sim.troop_" + key)])
+    sim_garrison_label.text = " • ".join(gparts)
+
+
+func open_chronicle(duration: float = 0.2) -> void:
+    sim_overlay.visible = true
+    sim_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        sim_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(sim_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func close_chronicle() -> void:
+    sim_overlay.visible = false
+
+
 func _apply_direction(node: Node) -> void:
     if node is Control:
         var ctrl := node as Control
         ctrl.layout_direction = _layout_dir()
         if ctrl is Label:
-            (ctrl as Label).text_direction = _direction()
-            (ctrl as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if ctrl in [title_label, subtitle_label, tagline_label, enter_note] else (HORIZONTAL_ALIGNMENT_RIGHT if _is_rtl() else HORIZONTAL_ALIGNMENT_LEFT)
+            var lbl := ctrl as Label
+            if lbl.has_meta("ltr_always"):
+                lbl.text_direction = Control.TEXT_DIRECTION_LTR
+            else:
+                lbl.text_direction = _direction()
+            if lbl.has_meta("align_center") or lbl in [title_label, subtitle_label, tagline_label, enter_note]:
+                lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            elif not lbl.has_meta("ltr_always"):
+                lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
         elif ctrl is Button:
             (ctrl as Button).text_direction = _direction()
     for child in node.get_children():
@@ -621,6 +1121,9 @@ func _apply_fonts() -> void:
     stage_badge.add_theme_font_size_override("font_size", 15)
     settings_title.add_theme_font_override("font", display_font if _is_rtl() else semi_font)
     settings_title.add_theme_font_size_override("font_size", 28)
+    sim_title.add_theme_font_override("font", display_font if _is_rtl() else semi_font)
+    sim_title.add_theme_font_size_override("font_size", 29)
+    sim_tick_label.add_theme_font_override("font", semi_font)
     about_title.add_theme_font_override("font", semi_font)
     about_title.add_theme_font_size_override("font_size", 20)
     creator_label.add_theme_font_override("font", semi_font)
@@ -708,6 +1211,7 @@ func _apply_copy() -> void:
     creator_label.text = t("shell.creator_label")
     creator_text.text = t("shell.creator_text")
     close_button.text = t("shell.close")
+    _apply_sim_copy()
 
 
 func _toggle_language() -> void:

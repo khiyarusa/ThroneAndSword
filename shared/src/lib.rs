@@ -8,6 +8,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod sim;
+
+pub use sim::*;
+
 /// Current wire protocol version. Breaking changes bump this value.
 pub const PROTOCOL_VERSION: u16 = 1;
 
@@ -80,6 +84,22 @@ pub enum TnsError {
     UnknownLocale(String),
     #[error("missing localization key: {0}")]
     MissingLocalizationKey(String),
+    #[error("building is already upgrading")]
+    BuildingBusy,
+    #[error("building is at maximum level")]
+    MaxBuildingLevel,
+    #[error("unknown building")]
+    UnknownBuilding,
+    #[error("unknown player: {0}")]
+    UnknownPlayer(u64),
+    #[error("invalid troops for march")]
+    InvalidTroops,
+    #[error("invalid march target")]
+    InvalidMarchTarget,
+    #[error("march limit reached")]
+    MarchLimitReached,
+    #[error("insufficient troops: requested {requested}, available {available}")]
+    InsufficientTroops { available: u64, requested: u64 },
 }
 
 impl TnsError {
@@ -93,6 +113,14 @@ impl TnsError {
             Self::ResourceCapExceeded { .. } => "E_RESOURCE_CAP",
             Self::UnknownLocale(_) => "E_UNKNOWN_LOCALE",
             Self::MissingLocalizationKey(_) => "E_MISSING_LOCALE_KEY",
+            Self::BuildingBusy => "E_BUILDING_BUSY",
+            Self::MaxBuildingLevel => "E_MAX_BUILDING_LEVEL",
+            Self::UnknownBuilding => "E_UNKNOWN_BUILDING",
+            Self::UnknownPlayer(_) => "E_UNKNOWN_PLAYER",
+            Self::InvalidTroops => "E_INVALID_TROOPS",
+            Self::InvalidMarchTarget => "E_INVALID_MARCH_TARGET",
+            Self::MarchLimitReached => "E_MARCH_LIMIT",
+            Self::InsufficientTroops { .. } => "E_INSUFFICIENT_TROOPS",
         }
     }
 
@@ -124,12 +152,46 @@ impl TnsError {
             (Self::MissingLocalizationKey(_), Locale::En) => {
                 "Required text could not be found.".to_owned()
             }
+            (Self::BuildingBusy, Locale::Fa) => "این ساختمان هم‌اکنون در حال ارتقا است.".to_owned(),
+            (Self::BuildingBusy, Locale::En) => {
+                "This building is already being upgraded.".to_owned()
+            }
+            (Self::MaxBuildingLevel, Locale::Fa) => {
+                "این ساختمان به بالاترین سطح رسیده است.".to_owned()
+            }
+            (Self::MaxBuildingLevel, Locale::En) => {
+                "This building is already at its maximum level.".to_owned()
+            }
+            (Self::UnknownBuilding, Locale::Fa) => "ساختمان شناخته نشد.".to_owned(),
+            (Self::UnknownBuilding, Locale::En) => "Unknown building.".to_owned(),
+            (Self::UnknownPlayer(_), Locale::Fa) => "فرمانروا شناخته نشد.".to_owned(),
+            (Self::UnknownPlayer(_), Locale::En) => "Unknown governor.".to_owned(),
+            (Self::InvalidTroops, Locale::Fa) => {
+                "دست‌کم یک دسته از سپاه را برای لشکرکشی بفرستید.".to_owned()
+            }
+            (Self::InvalidTroops, Locale::En) => "Send at least one troop to march.".to_owned(),
+            (Self::InvalidMarchTarget, Locale::Fa) => {
+                "مقصد لشکرکشی خارج از مرزهای نقشه است.".to_owned()
+            }
+            (Self::InvalidMarchTarget, Locale::En) => {
+                "The march target is outside the map borders.".to_owned()
+            }
+            (Self::MarchLimitReached, Locale::Fa) => "همهٔ لشکرهای شما در راه هستند.".to_owned(),
+            (Self::MarchLimitReached, Locale::En) => {
+                "All of your march slots are in use.".to_owned()
+            }
+            (Self::InsufficientTroops { .. }, Locale::Fa) => {
+                "سپاه کافی در شهر باقی نمانده است.".to_owned()
+            }
+            (Self::InsufficientTroops { .. }, Locale::En) => {
+                "Not enough troops remain in the city.".to_owned()
+            }
         }
     }
 }
 
 /// Idempotency key rules: 8..=64 ASCII chars from `[A-Za-z0-9_-]`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct IdempotencyKey(String);
 
@@ -306,5 +368,7 @@ pub fn validate_locale_parity(
     Ok(())
 }
 
+#[cfg(test)]
+mod sim_tests;
 #[cfg(test)]
 mod tests;

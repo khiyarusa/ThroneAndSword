@@ -1,0 +1,129 @@
+{
+  "protocol_version": 1,
+  "tick": 40,
+  "elapsed_ms": 10000,
+  "player_id": 1,
+  "resources": [
+    {
+      "kind": "food",
+      "amount": 1200,
+      "cap": 5000
+    },
+    {
+      "kind": "wood",
+      "amount": 1340,
+      "cap": 5000
+    },
+    {
+      "kind": "stone",
+      "amount": 780,
+      "cap": 5000
+    },
+    {
+      "kind": "gold",
+      "amount": 720,
+      "cap": 5000
+    }
+  ],
+  "buildings": [
+    {
+      "kind": "keep",
+      "level": 1,
+      "upgrading": true,
+      "upgrade_remaining_ticks": 20,
+      "upgrade_total_ticks": 60,
+      "production_per_tick": 0
+    },
+    {
+      "kind": "farm",
+      "level": 2,
+      "upgrading": false,
+      "upgrade_remaining_ticks": 0,
+      "upgrade_total_ticks": 0,
+      "production_per_tick": 6
+    },
+    {
+      "kind": "lumber_mill",
+      "level": 1,
+      "upgrading": false,
+      "upgrade_remaining_ticks": 0,
+      "upgrade_total_ticks": 0,
+      "production_per_tick": 3
+    },
+    {
+      "kind": "quarry",
+      "level": 1,
+      "upgrading": false,
+      "upgrade_remaining_ticks": 0,
+      "upgrade_total_ticks": 0,
+      "production_per_tick": 2
+    },
+    {
+      "kind": "gold_mine",
+      "level": 1,
+      "upgrading": false,
+      "upgrade_remaining_ticks": 0,
+      "upgrade_total_ticks": 0,
+      "production_per_tick": 1
+    },
+    {
+      "kind": "barracks",
+      "level": 1,
+      "upgrading": false,
+      "upgrade_remaining_ticks": 0,
+      "upgrade_total_ticks": 0,
+      "production_per_tick": 0
+    }
+  ],
+  "marches": [
+    {
+      "id": 1,
+      "from": {
+        "x": 10,
+        "y": 12
+      },
+      "to": {
+        "x": 22,
+        "y": 12
+      },
+      "state": "arrived",
+      "depart_tick": 0,
+      "arrive_tick": 24,
+      "progress_milli": 1000,
+      "troops": {
+        "infantry": 30,
+        "archer": 10,
+        "cavalry": 5,
+        "siege": 0
+      }
+    },
+    {
+      "id": 2,
+      "from": {
+        "x": 10,
+        "y": 12
+      },
+      "to": {
+        "x": 40,
+        "y": 12
+      },
+      "state": "outbound",
+      "depart_tick": 0,
+      "arrive_tick": 60,
+      "progress_milli": 666,
+      "troops": {
+        "infantry": 20,
+        "archer": 15,
+        "cavalry": 10,
+        "siege": 0
+      }
+    }
+  ],
+  "garrison": {
+    "infantry": 70,
+    "archer": 55,
+    "cavalry": 35,
+    "siege": 10
+  },
+  "state_hash": "b579d967f1a9082d"
+}
