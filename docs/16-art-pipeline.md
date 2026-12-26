@@ -68,3 +68,10 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
 - Screenshot parity vs Amin reference bar: density, lighting, palette, readability, life/motion — side-by-side notes every visual stage.
 - Golden screenshots fa/en + visual regression in CI; frame time/memory/draw calls/texture memory reported on weakest profile.
 - Stage 09 HARD STOP unchanged: Amin judges; cheap/cute/mockup = iterate art, time does not matter.
+
+
+## گیت سخت گرافیک امین (2026-12-26)
+
+دستور عیناً: «به تو میسپرم تا به اون عکسایی که نزدیک نشده گرافیکش و زنده بودن و پویا بودنش نباید تایید کنیشا»
+
+موز نباید برش را تأیید کند تا گرافیک، زنده بودن و پویایی بازی به اسکرین‌شات‌های مرجع امین (نسخه فارسی Rise of Kingdoms که فرستاد) نزدیک نشده باشد. تا آن نقطه فقط روی آرت تکرار شود؛ زمان مهم نیست. وقتی نزدیک شد، توقف سخت اسکرین‌شات برای تأیید خود امین.
