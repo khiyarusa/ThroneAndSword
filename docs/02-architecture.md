@@ -3,7 +3,7 @@
 Godot client + Rust authoritative server + shared sim crate; protocol, tick, persistence, scaling, deployment on Amin servers, offline/online boundaries.
 
 ## Locked rules (verbatim in every prompt)
-- Name: **Shahanshah** (شاهنشاه), no suffix, provisional until Amin confirms.
+- Name: **Throne and Sword** (تخت و شمشیر), no suffix, provisional until Amin confirms.
 - Genre inspiration only: NO copied Lilith/Rise of Kingdoms assets, names, art, text, music, commander likenesses or UI trade dress. Original art/names/world only; genre mechanics (city, march, alliance) are fine.
 - Royal, serious, masculine art direction: deep navy/charcoal, antique gold, crimson, stone, parchment; NEVER cute/chibi/cartoon-goofy, never emoji icons, never mockup shapes.
 - Persian (fa, RTL) first-class + English (en) in client and all player-facing text; human copy, no AI-sounding filler, no vertical letter-under-letter text bug.
