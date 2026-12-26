@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="48" viewBox="0 0 720 48">
+<defs>
+<linearGradient id="fade" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#C9A227" stop-opacity="0"/>
+<stop offset="0.25" stop-color="#C9A227" stop-opacity="0.9"/>
+<stop offset="0.75" stop-color="#C9A227" stop-opacity="0.9"/>
+<stop offset="1" stop-color="#C9A227" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<line x1="20" y1="24.0" x2="316.0" y2="24.0" stroke="url(#fade)" stroke-width="2"/>
+<line x1="404.0" y1="24.0" x2="700" y2="24.0" stroke="url(#fade)" stroke-width="2"/>
+<polygon points="360.00,7.00 362.68,17.53 372.02,11.98 366.47,21.32 377.00,24.00 366.47,26.68 372.02,36.02 362.68,30.47 360.00,41.00 357.32,30.47 347.98,36.02 353.53,26.68 343.00,24.00 353.53,21.32 347.98,11.98 357.32,17.53" fill="#C9A227" stroke="#8A6A17" stroke-width="1"/>
+<circle cx="326.0" cy="24.0" r="3" fill="#E3C15C"/>
+<circle cx="394.0" cy="24.0" r="3" fill="#E3C15C"/>
+<path d="M300.0 24.0 q-8 -10 -18 -4 q8 2 10 8" fill="none" stroke="#C9A227" stroke-width="1.6"/>
+<path d="M420.0 24.0 q8 -10 18 -4 q-8 2 -10 8" fill="none" stroke="#C9A227" stroke-width="1.6"/>
+</svg>

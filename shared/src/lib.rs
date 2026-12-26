@@ -1,0 +1,310 @@
+//! Shared core types for Throne and Sword (تخت و شمشیر).
+//!
+//! Stage 00 provides the protocol envelope, locale model, typed errors and a
+//! small non-negative resource stock used by shell and server health checks.
+//! The full deterministic simulation lands in stage 01.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// Current wire protocol version. Breaking changes bump this value.
+pub const PROTOCOL_VERSION: u16 = 1;
+
+/// Supported player-facing locales. Persian is first-class and RTL.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Locale {
+    Fa,
+    En,
+}
+
+impl Locale {
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Fa => "fa",
+            Self::En => "en",
+        }
+    }
+
+    #[must_use]
+    pub const fn is_rtl(self) -> bool {
+        matches!(self, Self::Fa)
+    }
+
+    /// Parse a locale code, case-insensitively accepting region suffixes (`fa-IR`).
+    #[must_use]
+    pub fn parse(raw: &str) -> Option<Self> {
+        let base = raw.trim().split(['-', '_']).next()?.to_ascii_lowercase();
+        match base.as_str() {
+            "fa" => Some(Self::Fa),
+            "en" => Some(Self::En),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn other(self) -> Self {
+        match self {
+            Self::Fa => Self::En,
+            Self::En => Self::Fa,
+        }
+    }
+}
+
+impl fmt::Display for Locale {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())
+    }
+}
+
+/// Named, typed errors with user-visible fa/en messages.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum TnsError {
+    #[error("protocol version mismatch: client {client}, server {server}")]
+    ProtocolVersionMismatch { client: u16, server: u16 },
+    #[error("invalid idempotency key")]
+    InvalidIdempotencyKey,
+    #[error(
+        "resource {resource} cannot go negative (requested {requested}, available {available})"
+    )]
+    InsufficientResource {
+        resource: String,
+        requested: i64,
+        available: i64,
+    },
+    #[error("resource {resource} would exceed cap {cap}")]
+    ResourceCapExceeded { resource: String, cap: u64 },
+    #[error("unknown locale: {0}")]
+    UnknownLocale(String),
+    #[error("missing localization key: {0}")]
+    MissingLocalizationKey(String),
+}
+
+impl TnsError {
+    /// Stable machine-readable error code for telemetry and audit logs.
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::ProtocolVersionMismatch { .. } => "E_PROTOCOL_VERSION",
+            Self::InvalidIdempotencyKey => "E_IDEMPOTENCY_KEY",
+            Self::InsufficientResource { .. } => "E_INSUFFICIENT_RESOURCE",
+            Self::ResourceCapExceeded { .. } => "E_RESOURCE_CAP",
+            Self::UnknownLocale(_) => "E_UNKNOWN_LOCALE",
+            Self::MissingLocalizationKey(_) => "E_MISSING_LOCALE_KEY",
+        }
+    }
+
+    /// User-visible message in the requested locale.
+    #[must_use]
+    pub fn user_message(&self, locale: Locale) -> String {
+        match (self, locale) {
+            (Self::ProtocolVersionMismatch { .. }, Locale::Fa) => {
+                "نسخهٔ ارتباط کلاینت با سرور هم‌خوان نیست. لطفاً بازی را به‌روزرسانی کنید.".to_owned()
+            }
+            (Self::ProtocolVersionMismatch { .. }, Locale::En) => {
+                "The client and server versions do not match. Please update the game.".to_owned()
+            }
+            (Self::InvalidIdempotencyKey, Locale::Fa) => "شناسهٔ درخواست نامعتبر است.".to_owned(),
+            (Self::InvalidIdempotencyKey, Locale::En) => {
+                "The request identifier is invalid.".to_owned()
+            }
+            (Self::InsufficientResource { .. }, Locale::Fa) => "منابع کافی ندارید.".to_owned(),
+            (Self::InsufficientResource { .. }, Locale::En) => {
+                "You do not have enough resources.".to_owned()
+            }
+            (Self::ResourceCapExceeded { .. }, Locale::Fa) => "ظرفیت انبار تکمیل است.".to_owned(),
+            (Self::ResourceCapExceeded { .. }, Locale::En) => {
+                "Storage capacity is full.".to_owned()
+            }
+            (Self::UnknownLocale(_), Locale::Fa) => "زبان پشتیبانی نمی‌شود.".to_owned(),
+            (Self::UnknownLocale(_), Locale::En) => "Unsupported language.".to_owned(),
+            (Self::MissingLocalizationKey(_), Locale::Fa) => "متن موردنیاز پیدا نشد.".to_owned(),
+            (Self::MissingLocalizationKey(_), Locale::En) => {
+                "Required text could not be found.".to_owned()
+            }
+        }
+    }
+}
+
+/// Idempotency key rules: 8..=64 ASCII chars from `[A-Za-z0-9_-]`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct IdempotencyKey(String);
+
+impl IdempotencyKey {
+    /// Validate and build a key.
+    pub fn new(raw: impl Into<String>) -> Result<Self, TnsError> {
+        let raw = raw.into();
+        let ok_len = (8..=64).contains(&raw.len());
+        let ok_chars = raw
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+        if ok_len && ok_chars {
+            Ok(Self(raw))
+        } else {
+            Err(TnsError::InvalidIdempotencyKey)
+        }
+    }
+
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for IdempotencyKey {
+    type Error = TnsError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<IdempotencyKey> for String {
+    fn from(value: IdempotencyKey) -> Self {
+        value.0
+    }
+}
+
+/// Client intent envelope. Clients send intents; the server owns all state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IntentEnvelope {
+    pub protocol_version: u16,
+    pub request_id: IdempotencyKey,
+    pub kind: String,
+    pub payload: serde_json::Value,
+    pub sent_at_ms: u64,
+}
+
+impl IntentEnvelope {
+    /// Validate version and non-empty intent kind.
+    pub fn validate(&self) -> Result<(), TnsError> {
+        if self.protocol_version != PROTOCOL_VERSION {
+            return Err(TnsError::ProtocolVersionMismatch {
+                client: self.protocol_version,
+                server: PROTOCOL_VERSION,
+            });
+        }
+        if self.kind.trim().is_empty() {
+            return Err(TnsError::InvalidIdempotencyKey);
+        }
+        Ok(())
+    }
+}
+
+/// A single resource stock that is never negative and respects a cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceStock {
+    amount: u64,
+    cap: u64,
+}
+
+impl ResourceStock {
+    #[must_use]
+    pub const fn new(amount: u64, cap: u64) -> Self {
+        let amount = if amount > cap { cap } else { amount };
+        Self { amount, cap }
+    }
+
+    #[must_use]
+    pub const fn amount(&self) -> u64 {
+        self.amount
+    }
+
+    #[must_use]
+    pub const fn cap(&self) -> u64 {
+        self.cap
+    }
+
+    /// Apply a signed delta, rejecting underflow and overflow above cap.
+    pub fn apply(&mut self, delta: i64, resource: &str) -> Result<(), TnsError> {
+        if delta >= 0 {
+            let d = delta.unsigned_abs();
+            let next = self
+                .amount
+                .checked_add(d)
+                .ok_or_else(|| TnsError::ResourceCapExceeded {
+                    resource: resource.to_owned(),
+                    cap: self.cap,
+                })?;
+            if next > self.cap {
+                return Err(TnsError::ResourceCapExceeded {
+                    resource: resource.to_owned(),
+                    cap: self.cap,
+                });
+            }
+            self.amount = next;
+            Ok(())
+        } else {
+            let d = delta.unsigned_abs();
+            if d > self.amount {
+                return Err(TnsError::InsufficientResource {
+                    resource: resource.to_owned(),
+                    requested: delta,
+                    available: self.amount as i64,
+                });
+            }
+            self.amount -= d;
+            Ok(())
+        }
+    }
+}
+
+/// In-memory localization catalog loaded from the shared JSON files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LocalizationCatalog {
+    pub locale: Locale,
+    pub strings: BTreeMap<String, String>,
+}
+
+const FA_JSON: &str = include_str!("../../client/data/locales/fa.json");
+const EN_JSON: &str = include_str!("../../client/data/locales/en.json");
+
+impl LocalizationCatalog {
+    /// Load a locale shipped with the client data directory.
+    pub fn bundled(locale: Locale) -> Result<Self, TnsError> {
+        let raw = match locale {
+            Locale::Fa => FA_JSON,
+            Locale::En => EN_JSON,
+        };
+        let strings: BTreeMap<String, String> = serde_json::from_str(raw)
+            .map_err(|_| TnsError::MissingLocalizationKey("<file>".into()))?;
+        Ok(Self { locale, strings })
+    }
+
+    pub fn get(&self, key: &str) -> Result<&str, TnsError> {
+        self.strings
+            .get(key)
+            .map(String::as_str)
+            .ok_or_else(|| TnsError::MissingLocalizationKey(key.to_owned()))
+    }
+}
+
+/// Verify that fa and en catalogs have identical key sets and no blank values.
+pub fn validate_locale_parity(
+    fa: &LocalizationCatalog,
+    en: &LocalizationCatalog,
+) -> Result<(), TnsError> {
+    for (key, value) in &fa.strings {
+        if value.trim().is_empty() {
+            return Err(TnsError::MissingLocalizationKey(key.clone()));
+        }
+        if !en.strings.contains_key(key) {
+            return Err(TnsError::MissingLocalizationKey(format!("en:{key}")));
+        }
+    }
+    for (key, value) in &en.strings {
+        if value.trim().is_empty() {
+            return Err(TnsError::MissingLocalizationKey(key.clone()));
+        }
+        if !fa.strings.contains_key(key) {
+            return Err(TnsError::MissingLocalizationKey(format!("fa:{key}")));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

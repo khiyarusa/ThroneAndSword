@@ -1,2 +1,29 @@
 # SOURCES
-Every tool/asset: name, version, URL, licence, date verified, SHA-256. Stage 00 pins Godot 4.x, Rust toolchain, crates. Assets CC0/original only; record per-asset rows here before use. No Lilith assets ever.
+
+Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC0/original only; record per-asset rows here before use. No Lilith assets ever.
+
+## Tools (pinned at stage 00, verified 2026-12-26)
+
+| Tool | Version | Licence | Source / URL | SHA-256 | Notes |
+|---|---|---|---|---|---|
+| Godot Engine (Linux x86_64 editor) | 4.8-stable (official.6b1d9928d) | MIT | https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip | `df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893` (zip) | Downloaded and hash verified on Moz3; digest matches GitHub release asset digest. |
+| Godot export templates | 4.8-stable | MIT | https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz | `b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78` | Downloaded (1.3 GB) and hash verified; matches GitHub release asset digest. Stored outside repo (`/root/tools/godot/templates.tpz`). |
+| Rust toolchain | 1.101.0 | MIT / Apache-2.0 | https://static.rust-lang.org/ | n/a (rustup component manifest) | Preinstalled on Moz3 (`rustc 1.101.0 4fe83d837 2026-12-22`); pinned in CI via `dtolnay/rust-toolchain`. |
+| Cargo crates | pinned in `Cargo.lock` | MIT / Apache-2.0 (per crate) | https://crates.io/ | checksums in `Cargo.lock` | `serde`, `serde_json`, `thiserror`, dev `proptest`. Exact versions and checksums locked in committed `Cargo.lock`. |
+
+## Fonts (OFL 1.1, verified 2026-12-26)
+
+| Asset | Version | Licence | Source / URL | SHA-256 | Path |
+|---|---|---|---|---|---|
+| Vazirmatn Regular | v33.003 | SIL Open Font License 1.1 (`client/licenses/Vazirmatn-OFL.txt`, sha256 `17e355067c8284f47743a1ee3b1ef7ff684ff0601eda357f9353b10b3016ab31`) | https://github.com/rastikerdar/vazirmatn/releases/download/v33.003/vazirmatn-v33.003.zip | `b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56` | `client/assets/fonts/Vazirmatn-Regular.ttf` |
+| Vazirmatn SemiBold | v33.003 | SIL OFL 1.1 | same archive | `3f239d8364c14ee32c46b6839fa197c28958358b82a9673d2c6acc8506d78bc5` | `client/assets/fonts/Vazirmatn-SemiBold.ttf` |
+| Vazirmatn Bold | v33.003 | SIL OFL 1.1 | same archive | `f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723` | `client/assets/fonts/Vazirmatn-Bold.ttf` |
+| Cinzel variable | main branch (Google Fonts, downloaded 2026-12-26) | SIL OFL 1.1 (`client/licenses/Cinzel-OFL.txt`, sha256 `f2b3029aba64c378bf0963b62945eee15e564fe4330b934c8f2eb058282b5e83`) | https://raw.githubusercontent.com/google/fonts/main/ofl/cinzel/Cinzel%5Bwght%5D.ttf | `f4d83d34d1f6c741193e4acf4b3dff9531e5a67b6aa65228d00a7db72a4e0f34` | `client/assets/fonts/Cinzel.ttf` |
+
+## Original procedural assets (generated in-repo, no third-party art)
+
+| Asset | Licence | Generator / source | Date | SHA-256 |
+|---|---|---|---|---|
+| `client/assets/theme/emblem.svg` (royal star/sword/crown emblem) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry) | 2026-12-26 | `0b915857ab77ffea976d59715c974b22164cacc32b4ac911472b9211eceeed3d` |
+| `client/assets/theme/divider.svg` (gold divider) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `749cf66a815646106b67964f6d9cefcd5ba4687ea5df25503710dd559a5c6b0c` |
+| `client/assets/theme/backdrop.gdshader` (navy/girih/gold-dust backdrop) | Original, project-owned | Hand-written Godot shader in repo | 2026-12-26 | recorded in git history |

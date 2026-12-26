@@ -1,0 +1,77 @@
+extends SceneTree
+## Headless shell verification: fa RTL / en copy, settings overlay and creator
+## corner, language/quality switching. Run with:
+##   godot --headless --path client -s res://tests/shell_test.gd
+
+var failures: Array[String] = []
+
+
+func check(condition: bool, message: String) -> void:
+    if not condition:
+        failures.append(message)
+        printerr("FAIL: " + message)
+
+
+func _initialize() -> void:
+    var scene: PackedScene = load("res://scenes/main_menu.tscn")
+    check(scene != null, "main menu scene loads")
+    var menu := scene.instantiate()
+    root.add_child(menu)
+    await process_frame
+    await process_frame
+
+    # Persian default, RTL, real title and font shaping direction
+    check(menu.locale_code == "fa", "default locale is fa")
+    check(menu.title_label.text == "تخت و شمشیر", "fa title copy")
+    check(menu.title_label.text_direction == Control.TEXT_DIRECTION_RTL, "fa title is RTL")
+    check(menu.layout_direction == Control.LAYOUT_DIRECTION_RTL, "fa root layout is RTL")
+    check(menu.title_label.get_theme_font("font") != null, "fa display font loaded")
+    check(menu.footer_note.text.find("مراحل") >= 0, "fa footer copy")
+    check(not menu.settings_overlay.visible, "settings overlay starts closed")
+
+    # Settings overlay: language, quality, about, creator corner
+    menu.open_settings(0.0)
+    check(menu.settings_overlay.visible, "settings overlay opens")
+    check(menu.settings_overlay.layout_direction == Control.LAYOUT_DIRECTION_RTL, "settings overlay is RTL in fa")
+    check(menu.creator_text.text.find("امین") >= 0, "fa creator corner mentions Amin discreetly")
+    check(menu.about_body.text.length() > 40, "fa about copy present")
+    check(menu.quality_buttons.size() == 3, "three quality tiers present")
+    menu.set_quality("balanced")
+    check(menu.quality_tier == "balanced", "quality tier switches")
+
+    # Switch to English
+    menu.set_locale("en", 0.0)
+    check(menu.locale_code == "en", "locale switches to en")
+    check(menu.title_label.text == "Throne and Sword", "en title copy")
+    check(menu.title_label.text_direction == Control.TEXT_DIRECTION_LTR, "en title is LTR")
+    check(menu.layout_direction == Control.LAYOUT_DIRECTION_LTR, "en root layout is LTR")
+    check(menu.creator_text.text.find("Amin") >= 0, "en creator corner mentions Amin discreetly")
+    check(menu.footer_note.text.find("stages") >= 0, "en footer copy")
+    check(menu.enter_button.text == "Open the Kingdom Gate", "en enter button copy")
+
+    # Enter button shows the honest stage note
+    menu._on_enter_pressed()
+    check(menu.enter_note.modulate.a > 0.9, "enter note becomes visible")
+
+    # Every localization key in fa must exist in en and vice versa
+    var fa_text := FileAccess.get_file_as_string("res://data/locales/fa.json")
+    var en_text := FileAccess.get_file_as_string("res://data/locales/en.json")
+    var fa: Dictionary = JSON.parse_string(fa_text)
+    var en: Dictionary = JSON.parse_string(en_text)
+    check(fa.size() == en.size() and fa.size() >= 25, "fa/en locale key parity")
+    for key in fa.keys():
+        check(en.has(key), "en has key: " + str(key))
+        check(str(fa[key]).strip_edges() != "", "fa copy not empty: " + str(key))
+        check(str(en[key]).strip_edges() != "", "en copy not empty: " + str(key))
+
+    menu.close_settings()
+    check(not menu.settings_overlay.visible, "settings overlay closes")
+
+    menu.queue_free()
+    await process_frame
+    if failures.is_empty():
+        print("SHELL_TEST_PASS")
+        quit(0)
+    else:
+        printerr("SHELL_TEST_FAIL %d" % failures.size())
+        quit(1)

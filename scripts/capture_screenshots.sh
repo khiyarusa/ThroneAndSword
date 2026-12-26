@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Capture real fa/en shell screenshots from the running Godot client.
+# Usage: scripts/capture_screenshots.sh [out_dir]
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT_DIR="${1:-$ROOT/screenshots/stage-00}"
+GODOT_BIN="${GODOT_BIN:-/root/tools/godot/Godot_v4.8-stable_linux.x86_64}"
+if [ ! -x "$GODOT_BIN" ]; then
+  GODOT_BIN="$(command -v godot || true)"
+fi
+if [ -z "$GODOT_BIN" ] || [ ! -x "$GODOT_BIN" ]; then
+  echo "Godot 4.8 binary not found; set GODOT_BIN" >&2
+  exit 1
+fi
+mkdir -p "$OUT_DIR"
+export GODOT_SILENCE_ROOT_WARNING=1
+export LIBGL_ALWAYS_SOFTWARE=1
+
+for lang in fa en; do
+  for mode in "" "--settings"; do
+    suffix=""
+    [ -n "$mode" ] && suffix="_settings"
+    target="$OUT_DIR/${lang}${suffix}.png"
+    xvfb-run -a -s "-screen 0 1280x720x24" \
+      "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+      -- --lang="$lang" --shot="$target" $mode 2>&1 | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load"
+  done
+done
