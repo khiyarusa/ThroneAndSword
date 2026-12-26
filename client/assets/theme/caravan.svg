@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96">
+<line x1="150" y1="14" x2="150" y2="92" stroke="#8A6A17" stroke-width="2.6"/>
+<polygon points="150,10 162,22 150,20 138,22" fill="#C9A227"/>
+<path d="M150 22 L186 28 L178 40 L188 52 L150 50 Z" fill="#8E1B2A" stroke="#5C101B" stroke-width="1"/>
+<polygon points="163,31 167,38 163,45 159,38" fill="#E3C15C"/>
+<path d="M140 70 L151 70 L153 92 L138 92 Z" fill="#0D1A28"/><circle cx="145.5" cy="62" r="6" fill="#0D1A28"/><polygon points="142,58 145.5,44 149,58" fill="#162738"/><line x1="154" y1="22" x2="154" y2="90" stroke="#8A6A17" stroke-width="2.2"/><polygon points="154,16 158.5,28 154,25 149.5,28" fill="#C9A227"/><path d="M139 70 Q131 84 137 92 L142 78 Z" fill="#5C101B"/>
+<path d="M78 70 L89 70 L91 92 L76 92 Z" fill="#0D1A28"/><circle cx="83.5" cy="62" r="6" fill="#0D1A28"/><polygon points="80,58 83.5,44 87,58" fill="#162738"/><line x1="92" y1="22" x2="92" y2="90" stroke="#8A6A17" stroke-width="2.2"/><polygon points="92,16 96.5,28 92,25 87.5,28" fill="#C9A227"/><path d="M77 70 Q69 84 75 92 L80 78 Z" fill="#5C101B"/>
+<path d="M34 70 L45 70 L47 92 L32 92 Z" fill="#0D1A28"/><circle cx="39.5" cy="62" r="6" fill="#0D1A28"/><polygon points="36,58 39.5,44 43,58" fill="#162738"/><line x1="48" y1="22" x2="48" y2="90" stroke="#8A6A17" stroke-width="2.2"/><polygon points="48,16 52.5,28 48,25 43.5,28" fill="#C9A227"/>
+<path d="M226 70 L237 70 L239 92 L224 92 Z" fill="#0D1A28"/><circle cx="231.5" cy="62" r="6" fill="#0D1A28"/><polygon points="228,58 231.5,44 235,58" fill="#162738"/><line x1="240" y1="22" x2="240" y2="90" stroke="#8A6A17" stroke-width="2.2"/><polygon points="240,16 244.5,28 240,25 235.5,28" fill="#C9A227"/><path d="M225 70 Q217 84 223 92 L228 78 Z" fill="#5C101B"/>
+<path d="M258 58 Q266 44 278 46 Q286 34 296 44 Q306 48 312 58 L310 70 L302 70 L300 90 L294 90 L294 72 L274 72 L272 90 L266 90 L266 70 L256 70 Z" fill="#0D1A28"/>
+<path d="M276 46 Q286 36 294 46 L290 56 L280 56 Z" fill="#8E1B2A"/>
+<circle cx="310" cy="58" r="3.6" fill="#0D1A28"/>
+</svg>

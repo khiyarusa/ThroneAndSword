@@ -9,7 +9,7 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 | Godot Engine (Linux x86_64 editor) | 4.8-stable (official.6b1d9928d) | MIT | https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip | `df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893` (zip) | Downloaded and hash verified on Moz3; digest matches GitHub release asset digest. |
 | Godot export templates | 4.8-stable | MIT | https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz | `b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78` | Downloaded (1.3 GB) and hash verified; matches GitHub release asset digest. Stored outside repo (`/root/tools/godot/templates.tpz`). |
 | Rust toolchain | 1.101.0 | MIT / Apache-2.0 | https://static.rust-lang.org/ | n/a (rustup component manifest) | Preinstalled on Moz3 (`rustc 1.101.0 4fe83d837 2026-12-22`); pinned in CI via `dtolnay/rust-toolchain`. |
-| Cargo crates | pinned in `Cargo.lock` | MIT / Apache-2.0 (per crate) | https://crates.io/ | checksums in `Cargo.lock` | `serde`, `serde_json`, `thiserror`, dev `proptest`. Exact versions and checksums locked in committed `Cargo.lock`. |
+| Cargo crates | pinned in `Cargo.lock` | MIT / Apache-2.0 (per crate) | https://crates.io/ | checksums in `Cargo.lock` | `serde`, `serde_json`, `thiserror`, dev `proptest`; stage 02 added `argon2` (MIT/Apache-2.0), `sha2` (MIT/Apache-2.0), `getrandom` (MIT/Apache-2.0), `rusqlite` (MIT, bundled SQLite public domain), optional `postgres` (MIT/Apache-2.0), dev `tempfile`. Exact versions and checksums locked in committed `Cargo.lock`. |
 
 ## Fonts (OFL 1.1, verified 2026-12-26)
 
@@ -29,3 +29,9 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 | `client/assets/theme/backdrop.svg` (navy depth, warm glow, vignette 1280x720) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `1cc54f67b9f72a174269037050609b34ca21e1f8364d24fe44215c74d0eda5eb` |
 | `client/assets/theme/pattern.svg` (girih 144x144 tile) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `a7e8494206c9414274d65942b7415f33cf9de748cd8ced5ee84e7bf18b34d9f9` |
 | `client/assets/theme/ember.svg` (gold dust particle sprite) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `2b465d6b14bb994cf2d5abfbf1a159f04be0291e5a66df669eb3738416fddc16` |
+| `client/assets/theme/banner.svg` (crimson royal banner, 140x240) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry; script sha256 `6b2f5211203c95d579501d0fc554e44feb6bb8fd6134ca5ebf0cc92f0ba88b9e`) | 2026-12-26 | `75cc074e031f3a18475c7ad489f75326faa60b3d58d070125716e37d8e6928a2` |
+| `client/assets/theme/torch.svg` (wall sconce fire, 120x210) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `c7868f1d743fd218f6ec8aea23e7e27e46afd73dd3548ed8cbdb6814f3255038` |
+| `client/assets/theme/caravan.svg` (marching column silhouette, 320x96) | Original, project-owned | `scripts/gen_ornaments.py` | 2026-12-26 | `60194964b45699b9f0639ba445529b6a5675ce126fc8a22eab895a38e5a6dd28` |
+| `client/assets/theme/royal_living.gdshader` (living backdrop: clouds, river, torch glow, gold dust) | Original, project-owned | Hand-written GLSL in repo; weak tier uses 2 noise octaves | 2026-12-26 | `d6a285f17ff77472a3298dd45604c810bc298985277ffb6420cfad9be8972d2c` |
+| `scripts/gif_from_pngs.py` (stdlib PNG-frame to GIF encoder for motion evidence) | Original, project-owned | Pure Python stdlib (LZW GIF89a); no third-party tools | 2026-12-26 | `5f7ee75c0b7ce69e07ebc8b49b2c17147d6d01966320a5f9834a41fd5eb5f63c` |
+

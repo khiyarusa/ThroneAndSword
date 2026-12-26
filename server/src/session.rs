@@ -58,6 +58,49 @@ impl GameSession {
         &self.audit
     }
 
+    /// Snapshot of the processed request cache (for persistence).
+    #[must_use]
+    pub fn processed(&self) -> &BTreeMap<IdempotencyKey, ServerResponse> {
+        &self.processed
+    }
+
+    /// Restore cached idempotent responses loaded from durable storage.
+    pub fn restore_processed(&mut self, entries: BTreeMap<IdempotencyKey, ServerResponse>) {
+        self.processed = entries;
+    }
+
+    /// Restore persisted audit entries.
+    pub fn restore_audit(&mut self, entries: Vec<AuditEntry>) {
+        self.audit = entries;
+    }
+
+    /// Reject a request that could not reach the simulation (e.g. rate limit)
+    /// without consuming its idempotency key. Always records an audit entry.
+    pub fn reject_external(
+        &mut self,
+        player_id: PlayerId,
+        request_id: IdempotencyKey,
+        intent_kind: &str,
+        err: &TnsError,
+    ) -> ServerResponse {
+        self.audit.push(AuditEntry {
+            tick: self.sim.tick,
+            player_id,
+            request_id: request_id.clone(),
+            intent_kind: intent_kind.to_owned(),
+            outcome: "rejected".to_owned(),
+            error_code: Some(err.code().to_owned()),
+        });
+        ServerResponse {
+            protocol_version: PROTOCOL_VERSION,
+            request_id,
+            ok: false,
+            replayed: false,
+            error: Some(ErrorPayload::from(err)),
+            snapshot: None,
+        }
+    }
+
     /// Submit a versioned request. Idempotent by `request_id`: repeats return
     /// the original response marked `replayed` without re-applying the intent.
     pub fn submit(&mut self, request: ClientRequest) -> ServerResponse {

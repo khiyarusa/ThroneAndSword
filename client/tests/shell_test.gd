@@ -26,7 +26,7 @@ func _initialize() -> void:
     check(menu.title_label.text_direction == Control.TEXT_DIRECTION_RTL, "fa title is RTL")
     check(menu.layout_direction == Control.LAYOUT_DIRECTION_RTL, "fa root layout is RTL")
     check(menu.title_label.get_theme_font("font") != null, "fa display font loaded")
-    check(menu.footer_note.text.find("مراحل") >= 0, "fa footer copy")
+    check(menu.footer_note.text.find("سرور اختیار") >= 0, "fa footer copy")
     check(not menu.settings_overlay.visible, "settings overlay starts closed")
 
     # Settings overlay: language, quality, about, creator corner
@@ -46,12 +46,18 @@ func _initialize() -> void:
     check(menu.title_label.text_direction == Control.TEXT_DIRECTION_LTR, "en title is LTR")
     check(menu.layout_direction == Control.LAYOUT_DIRECTION_LTR, "en root layout is LTR")
     check(menu.creator_text.text.find("Amin") >= 0, "en creator corner mentions Amin discreetly")
-    check(menu.footer_note.text.find("stages") >= 0, "en footer copy")
+    check(menu.footer_note.text.find("authoritative server") >= 0, "en footer copy")
     check(menu.enter_button.text == "Open the Kingdom Gate", "en enter button copy")
 
-    # Enter button shows the honest stage note
+    # Enter button opens the real server gate overlay (stage 02)
     menu._on_enter_pressed()
     check(menu.enter_note.modulate.a > 0.9, "enter note becomes visible")
+    check(menu.gate_overlay.visible, "kingdom gate overlay opens")
+    check(menu.gate_title.text == "Kingdom Gate", "en gate title on enter")
+    check(menu.gate_title.text_direction == Control.TEXT_DIRECTION_LTR, "en gate LTR")
+    check(menu.gate_register_button.text == "Create commander", "en register copy")
+    menu.close_gate()
+    check(not menu.gate_overlay.visible, "kingdom gate closes")
 
     # Every localization key in fa must exist in en and vice versa
     var fa_text := FileAccess.get_file_as_string("res://data/locales/fa.json")
@@ -87,6 +93,16 @@ func _initialize() -> void:
     check(menu.sim_marches_box.get_child_count() == 2, "en marches rendered")
     menu.close_chronicle()
     check(not menu.sim_overlay.visible, "chronicle overlay closes")
+
+    # Stage 02 gate copy in English + motion layers exist
+    menu.open_gate(0.0)
+    check(menu.gate_title.text == "Kingdom Gate", "en gate title")
+    check(menu.gate_title.text_direction == Control.TEXT_DIRECTION_LTR, "en gate LTR")
+    check(menu.gate_login_button.text == "Enter the kingdom", "en login copy")
+    check(menu.gate_order_button.text == "Send farm upgrade order", "en order copy")
+    check(menu.living_layer != null and menu.living_layer.material != null, "living backdrop shader active")
+    check(menu.banner_left != null and menu.torch_left != null and menu.caravan_a != null, "motion sprites present")
+    menu.close_gate()
 
     menu.queue_free()
     await process_frame

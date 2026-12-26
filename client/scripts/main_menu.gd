@@ -67,6 +67,56 @@ var sim_marches_box: VBoxContainer
 var sim_garrison_label: Label
 
 var _palette: Dictionary = {}
+var living_layer: ColorRect
+var living_shader: ShaderMaterial
+var banner_left: TextureRect
+var banner_right: TextureRect
+var torch_left: TextureRect
+var torch_right: TextureRect
+var emblem_glow: TextureRect
+var caravan_a: TextureRect
+var caravan_b: TextureRect
+var _motion_time: float = 0.0
+
+# Stage 02: authoritative server gate (real TCP JSON-lines client)
+var gate_overlay: Control
+var gate_panel: PanelContainer
+var gate_title: Label
+var gate_subtitle: Label
+var gate_server_label: Label
+var gate_username_edit: LineEdit
+var gate_password_edit: LineEdit
+var gate_register_button: Button
+var gate_login_button: Button
+var gate_close_button: Button
+var gate_status_label: Label
+var gate_session_panel: PanelContainer
+var gate_player_label: Label
+var gate_token_label: Label
+var gate_tick_label: Label
+var gate_hash_label: Label
+var gate_order_button: Button
+var gate_replay_button: Button
+var gate_log_label: Label
+var gate_button_row: HBoxContainer
+var gate_cred_row: HBoxContainer
+var gate_session_title: Label
+var gate_session_hint: Label
+var gate_intent_kind: String = "upgrade"
+var server_addr: String = "127.0.0.1:7777"
+var _tcp: StreamPeerTCP = null
+var _tcp_buffer: String = ""
+var _tcp_replies: Array = []
+var _gate_token: String = ""
+var _gate_player_id: int = 0
+var _last_request_id: String = ""
+var _last_snapshot: Dictionary = {}
+var _last_replayed: bool = false
+var _replay_hash_stable: bool = false
+var _counter_target: Dictionary = {}
+var _counter_shown: Dictionary = {}
+var _counter_tweens: Dictionary = {}
+var _overlay_tweens: Dictionary = {}
 
 
 func _ready() -> void:
@@ -74,7 +124,17 @@ func _ready() -> void:
     _parse_cli()
     _build_ui()
     set_locale(locale_code, 0.0)
-    _handle_cli()
+    await _handle_cli()
+
+
+func _process(delta: float) -> void:
+    _motion_time += delta
+    if living_shader != null:
+        # Shader uses TIME; quality uniform drives octave count for weak phones.
+        living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+    _animate_motion(delta)
+    if _tcp != null:
+        _tcp.poll()
 
 
 func _load_theme_data() -> void:
@@ -92,6 +152,10 @@ func _parse_cli() -> void:
             locale_code = arg.trim_prefix("--lang=").to_lower()
         elif arg.begins_with("--quality="):
             quality_tier = arg.trim_prefix("--quality=").to_lower()
+        elif arg.begins_with("--server="):
+            server_addr = arg.trim_prefix("--server=")
+        elif arg.begins_with("--gate-intent="):
+            gate_intent_kind = arg.trim_prefix("--gate-intent=")
 
 
 func _handle_cli() -> void:
@@ -99,6 +163,14 @@ func _handle_cli() -> void:
     var perf_path := ""
     var open_settings_flag := false
     var open_sim_flag := false
+    var open_gate_flag := false
+    var gate_user := ""
+    var gate_pass := ""
+    var gate_action := "register"
+    var gate_order := false
+    var playtest := false
+    var motion_dir := ""
+    var motion_frames := 14
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--shot="):
             shot_path = arg.trim_prefix("--shot=")
@@ -108,14 +180,56 @@ func _handle_cli() -> void:
             open_settings_flag = true
         elif arg == "--screen=sim":
             open_sim_flag = true
+        elif arg == "--screen=gate":
+            open_gate_flag = true
+        elif arg.begins_with("--gate-user="):
+            gate_user = arg.trim_prefix("--gate-user=")
+        elif arg.begins_with("--gate-pass="):
+            gate_pass = arg.trim_prefix("--gate-pass=")
+        elif arg.begins_with("--gate-action="):
+            gate_action = arg.trim_prefix("--gate-action=")
+        elif arg == "--gate-order":
+            gate_order = true
+        elif arg == "--playtest":
+            playtest = true
+        elif arg.begins_with("--motion-dir="):
+            motion_dir = arg.trim_prefix("--motion-dir=")
+        elif arg.begins_with("--motion-frames="):
+            motion_frames = int(arg.trim_prefix("--motion-frames="))
     if open_settings_flag:
         open_settings(0.0)
     if open_sim_flag:
         open_chronicle(0.0)
+    if open_gate_flag:
+        open_gate(0.0)
+    if gate_user != "":
+        if not open_gate_flag:
+            open_gate(0.0)
+        gate_username_edit.text = gate_user
+        gate_password_edit.text = gate_pass
+        if gate_action == "login":
+            await gate_login(gate_user, gate_pass)
+        else:
+            await gate_register(gate_user, gate_pass)
+        if gate_order:
+            await gate_send_order(false)
+            await gate_send_order(true)
+    if playtest:
+        var ok := _gate_token != "" and not _last_snapshot.is_empty() and _last_replayed and _replay_hash_stable
+        print("GATE_PLAYTEST_%s tick=%d replayed=%s hash_stable=%s" % [
+            "PASS" if ok else "FAIL", int(_last_snapshot.get("tick", -1)), str(_last_replayed), str(_replay_hash_stable)
+        ])
+        get_tree().quit(0 if ok else 1)
+        return
+    if motion_dir != "":
+        await _run_motion_capture(motion_dir, motion_frames)
+        return
     if shot_path != "":
-        _capture_screenshot(shot_path)
+        await _capture_screenshot(shot_path)
     elif perf_path != "":
-        _run_perf_report(perf_path)
+        await _run_perf_report(perf_path)
+    elif open_gate_flag and gate_user != "":
+        get_tree().quit(0)
 
 
 func _percentile(sorted_values: Array, pct: float) -> float:
@@ -140,7 +254,7 @@ func _run_perf_report(path: String) -> void:
         sum += float(s)
     var avg := sum / maxf(1.0, float(samples.size()))
     var report := {
-        "stage": "stage-00",
+        "stage": "stage-02",
         "profile": "weak",
         "renderer": ProjectSettings.get_setting("rendering/renderer/rendering_method"),
         "resolution": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y],
@@ -169,6 +283,24 @@ func _run_perf_report(path: String) -> void:
     print("PERF_REPORT %s fps=%.1f p95=%.2fms mem=%.1fMB draw_calls=%d" % [
         path, report["fps_avg"], report["frame_time_ms_p95"], report["static_memory_mb"], int(report["draw_calls"])
     ])
+    get_tree().quit(0)
+
+
+func _run_motion_capture(dir: String, frame_count: int) -> void:
+    DirAccess.make_dir_recursive_absolute(dir)
+    for i in 12:
+        await get_tree().process_frame
+    for i in frame_count:
+        await RenderingServer.frame_post_draw
+        var image := get_viewport().get_texture().get_image()
+        var target := dir.path_join("frame_%02d.png" % i)
+        var err := image.save_png(target)
+        if err != OK:
+            push_error("motion frame save failed: %s (%d)" % [target, err])
+            get_tree().quit(1)
+            return
+        await get_tree().create_timer(0.09).timeout
+    print("MOTION_FRAMES_SAVED %s count=%d" % [dir, frame_count])
     get_tree().quit(0)
 
 
@@ -251,6 +383,13 @@ func _build_theme(rtl: bool) -> Theme:
     th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
     th.set_color("font_color", "Button", _color("text_primary"))
     th.set_color("font_hover_color", "Button", _color("gold_400"))
+    var edit_normal := _style_box(Color(0.03, 0.06, 0.10, 0.96), _color("gold_700"), 1, 6)
+    var edit_focus := _style_box(Color(0.05, 0.09, 0.15, 0.98), _color("gold_400"), 2, 6)
+    th.set_stylebox("normal", "LineEdit", edit_normal)
+    th.set_stylebox("focus", "LineEdit", edit_focus)
+    th.set_color("font_color", "LineEdit", _color("parchment_200"))
+    th.set_color("font_placeholder_color", "LineEdit", _color("stone_500"))
+    th.set_color("caret_color", "LineEdit", _color("gold_400"))
     return th
 
 
@@ -277,6 +416,35 @@ func _build_ui() -> void:
     pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(pattern)
 
+    # Living backdrop shader: drifting clouds, flowing river, pulsing torches (1 draw call)
+    living_layer = ColorRect.new()
+    living_layer.name = "LivingBackdrop"
+    living_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    living_layer.color = Color.WHITE
+    living_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    living_shader = ShaderMaterial.new()
+    living_shader.shader = load("res://assets/theme/royal_living.gdshader")
+    living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+    living_shader.set_shader_parameter("intensity", 1.0)
+    living_layer.material = living_shader
+    add_child(living_layer)
+
+    # Golden aura behind the crest (gentle pulse)
+    emblem_glow = TextureRect.new()
+    emblem_glow.name = "EmblemGlow"
+    emblem_glow.texture = load("res://assets/theme/ember.svg")
+    emblem_glow.position = Vector2(400, 86)
+    emblem_glow.size = Vector2(480, 420)
+    emblem_glow.pivot_offset = Vector2(240, 210)
+    emblem_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    emblem_glow.stretch_mode = TextureRect.STRETCH_SCALE
+    emblem_glow.modulate = Color(1.0, 0.82, 0.42, 0.34)
+    emblem_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var glow_mat := CanvasItemMaterial.new()
+    glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+    emblem_glow.material = glow_mat
+    add_child(emblem_glow)
+
     # Drifting gold dust motes (engine particles, 28 max on weak tier)
     var dust := CPUParticles2D.new()
     dust.name = "GoldDust"
@@ -299,6 +467,77 @@ func _build_ui() -> void:
     dust_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
     dust.material = dust_mat
     add_child(dust)
+
+    # Royal banners in the wind (sway + cloth flutter tween)
+    banner_left = TextureRect.new()
+    banner_left.name = "BannerLeft"
+    banner_left.texture = load("res://assets/theme/banner.svg")
+    banner_left.position = Vector2(26, 92)
+    banner_left.size = Vector2(112, 192)
+    banner_left.pivot_offset = Vector2(56, 8)
+    banner_left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    banner_left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    banner_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(banner_left)
+
+    banner_right = TextureRect.new()
+    banner_right.name = "BannerRight"
+    banner_right.texture = load("res://assets/theme/banner.svg")
+    banner_right.position = Vector2(1142, 92)
+    banner_right.size = Vector2(112, 192)
+    banner_right.pivot_offset = Vector2(56, 8)
+    banner_right.flip_h = true
+    banner_right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    banner_right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    banner_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(banner_right)
+
+    # Wall torches flanking the composition (flicker + glow)
+    torch_left = TextureRect.new()
+    torch_left.name = "TorchLeft"
+    torch_left.texture = load("res://assets/theme/torch.svg")
+    torch_left.position = Vector2(22, 384)
+    torch_left.size = Vector2(84, 148)
+    torch_left.pivot_offset = Vector2(42, 118)
+    torch_left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    torch_left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    torch_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(torch_left)
+
+    torch_right = TextureRect.new()
+    torch_right.name = "TorchRight"
+    torch_right.texture = load("res://assets/theme/torch.svg")
+    torch_right.position = Vector2(1174, 384)
+    torch_right.size = Vector2(84, 148)
+    torch_right.pivot_offset = Vector2(42, 118)
+    torch_right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    torch_right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    torch_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(torch_right)
+
+    # Marching royal column along the river road (loop, background layer)
+    caravan_a = TextureRect.new()
+    caravan_a.name = "CaravanA"
+    caravan_a.texture = load("res://assets/theme/caravan.svg")
+    caravan_a.position = Vector2(180, 574)
+    caravan_a.size = Vector2(260, 78)
+    caravan_a.modulate = Color(1, 1, 1, 0.82)
+    caravan_a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    caravan_a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    caravan_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(caravan_a)
+
+    caravan_b = TextureRect.new()
+    caravan_b.name = "CaravanB"
+    caravan_b.texture = load("res://assets/theme/caravan.svg")
+    caravan_b.position = Vector2(920, 600)
+    caravan_b.size = Vector2(180, 54)
+    caravan_b.modulate = Color(0.85, 0.9, 1.0, 0.55)
+    caravan_b.flip_h = true
+    caravan_b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    caravan_b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    caravan_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(caravan_b)
 
     # Top bar
     var top_margin := MarginContainer.new()
@@ -430,10 +669,10 @@ func _build_ui() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -52
+    bottom_margin.offset_top = -62
     bottom_margin.add_theme_constant_override("margin_left", 36)
     bottom_margin.add_theme_constant_override("margin_right", 36)
-    bottom_margin.add_theme_constant_override("margin_bottom", 14)
+    bottom_margin.add_theme_constant_override("margin_bottom", 16)
     add_child(bottom_margin)
 
     var bottom_bar := HBoxContainer.new()
@@ -456,11 +695,87 @@ func _build_ui() -> void:
 
     _build_settings_overlay()
     _build_sim_overlay()
+    _build_gate_overlay()
+    _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
     _emblem_tween = create_tween().set_loops()
     _emblem_tween.tween_property(emblem, "position:y", -5.0, 1.9).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     _emblem_tween.tween_property(emblem, "position:y", 5.0, 1.9).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _animate_motion(_delta: float) -> void:
+    var t := _motion_time
+    if banner_left != null:
+        banner_left.rotation = sin(t * 1.35) * 0.055 + sin(t * 2.9) * 0.018
+        banner_left.scale = Vector2(1.0 + sin(t * 2.2) * 0.02, 1.0 - absf(sin(t * 2.2)) * 0.012)
+    if banner_right != null:
+        banner_right.rotation = -sin(t * 1.25 + 0.8) * 0.055 - sin(t * 3.0) * 0.018
+        banner_right.scale = Vector2(1.0 + sin(t * 2.0 + 1.0) * 0.02, 1.0 - absf(sin(t * 2.0 + 1.0)) * 0.012)
+    if torch_left != null:
+        var fl := 1.0 + sin(t * 9.1) * 0.05 + sin(t * 15.7) * 0.025
+        torch_left.scale = Vector2(fl, 1.0 + sin(t * 11.3) * 0.04)
+        torch_left.modulate = Color(1.0, 0.94 + 0.06 * sin(t * 12.0), 0.86 + 0.08 * sin(t * 8.0), 1.0)
+    if torch_right != null:
+        var fr := 1.0 + sin(t * 8.3 + 1.4) * 0.05 + sin(t * 14.9 + 0.6) * 0.025
+        torch_right.scale = Vector2(fr, 1.0 + sin(t * 10.7 + 1.1) * 0.04)
+        torch_right.modulate = Color(1.0, 0.94 + 0.06 * sin(t * 11.0 + 1.0), 0.86 + 0.08 * sin(t * 7.0 + 2.0), 1.0)
+    if emblem_glow != null:
+        var gs := 1.0 + sin(t * 1.9) * 0.035
+        emblem_glow.scale = Vector2(gs, gs)
+        emblem_glow.modulate.a = 0.30 + 0.08 * sin(t * 1.9)
+    if caravan_a != null:
+        var span := 1700.0
+        caravan_a.position.x = -360.0 + fposmod(t * 46.0 + 540.0, span)
+        caravan_a.position.y = 574.0 + sin(t * 5.0) * 2.5
+    if caravan_b != null:
+        var span2 := 1580.0
+        caravan_b.position.x = 1280.0 - fposmod(t * 28.0 + 360.0, span2)
+        caravan_b.position.y = 600.0 + sin(t * 4.2 + 1.0) * 2.0
+    if gate_overlay != null and gate_overlay.visible and gate_session_panel != null:
+        # Gentle pulse on an open live session panel.
+        gate_session_panel.modulate = Color(1, 1, 1, 0.94 + 0.06 * sin(t * 2.4))
+
+
+func _wire_button_motion(node: Node) -> void:
+    if node is Button:
+        var btn := node as Button
+        if not btn.has_meta("motion_wired"):
+            btn.set_meta("motion_wired", true)
+            btn.mouse_entered.connect(_on_button_hover.bind(btn, true))
+            btn.mouse_exited.connect(_on_button_hover.bind(btn, false))
+            btn.button_down.connect(_on_button_down.bind(btn))
+            btn.button_up.connect(_on_button_up.bind(btn))
+    for child in node.get_children():
+        _wire_button_motion(child)
+
+
+func _on_button_hover(btn: Button, entered: bool) -> void:
+    if not is_inside_tree() or btn.disabled:
+        return
+    btn.pivot_offset = btn.size * 0.5
+    var tw: Tween = btn.get_meta("hover_tween") if btn.has_meta("hover_tween") else null
+    if tw != null and tw.is_valid():
+        tw.kill()
+    tw = create_tween()
+    tw.set_parallel(true)
+    tw.tween_property(btn, "scale", Vector2.ONE * (1.04 if entered else 1.0), 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    tw.tween_property(btn, "modulate", Color(1.12, 1.1, 1.04, 1.0) if entered else Color.WHITE, 0.12)
+    btn.set_meta("hover_tween", tw)
+
+
+func _on_button_down(btn: Button) -> void:
+    if not is_inside_tree():
+        return
+    btn.pivot_offset = btn.size * 0.5
+    btn.scale = Vector2.ONE * 0.97
+
+
+func _on_button_up(btn: Button) -> void:
+    if not is_inside_tree():
+        return
+    var tw := create_tween()
+    tw.tween_property(btn, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_settings_overlay() -> void:
@@ -881,6 +1196,445 @@ func _build_sim_overlay() -> void:
     footer.add_child(sim_hash_label)
 
 
+func _build_gate_overlay() -> void:
+    gate_overlay = Control.new()
+    gate_overlay.name = "GateOverlay"
+    gate_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    gate_overlay.visible = false
+    add_child(gate_overlay)
+
+    var dim := ColorRect.new()
+    dim.name = "GateDim"
+    dim.color = Color(0.01, 0.02, 0.04, 0.80)
+    dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    gate_overlay.add_child(dim)
+
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    gate_overlay.add_child(center)
+
+    gate_panel = PanelContainer.new()
+    gate_panel.name = "GatePanel"
+    gate_panel.custom_minimum_size = Vector2(860, 0)
+    var panel_box := StyleBoxFlat.new()
+    panel_box.bg_color = Color(0.043, 0.086, 0.133, 0.98)
+    panel_box.border_color = _color("gold_500")
+    panel_box.set_border_width_all(2)
+    panel_box.set_corner_radius_all(10)
+    panel_box.shadow_color = Color(0, 0, 0, 0.6)
+    panel_box.shadow_size = 18
+    panel_box.content_margin_left = 28
+    panel_box.content_margin_right = 28
+    panel_box.content_margin_top = 16
+    panel_box.content_margin_bottom = 16
+    gate_panel.add_theme_stylebox_override("panel", panel_box)
+    center.add_child(gate_panel)
+
+    var box := VBoxContainer.new()
+    box.name = "GateBox"
+    box.add_theme_constant_override("separation", 7)
+    gate_panel.add_child(box)
+
+    var header := HBoxContainer.new()
+    header.add_theme_constant_override("separation", 12)
+    box.add_child(header)
+
+    var title_col := VBoxContainer.new()
+    title_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title_col.add_theme_constant_override("separation", 0)
+    header.add_child(title_col)
+
+    gate_title = Label.new()
+    gate_title.name = "GateTitle"
+    gate_title.add_theme_color_override("font_color", _color("gold_400"))
+    gate_title.add_theme_font_size_override("font_size", 29)
+    title_col.add_child(gate_title)
+
+    gate_subtitle = Label.new()
+    gate_subtitle.name = "GateSubtitle"
+    gate_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    gate_subtitle.add_theme_font_size_override("font_size", 15)
+    title_col.add_child(gate_subtitle)
+
+    gate_close_button = Button.new()
+    gate_close_button.name = "GateCloseButton"
+    gate_close_button.focus_mode = Control.FOCUS_NONE
+    gate_close_button.pressed.connect(close_gate)
+    header.add_child(gate_close_button)
+
+    box.add_child(HSeparator.new())
+
+    gate_server_label = Label.new()
+    gate_server_label.name = "GateServerLabel"
+    gate_server_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    gate_server_label.add_theme_font_size_override("font_size", 15)
+    gate_server_label.set_meta("ltr_always", true)
+    box.add_child(gate_server_label)
+
+    gate_status_label = Label.new()
+    gate_status_label.name = "GateStatusLabel"
+    gate_status_label.add_theme_color_override("font_color", _color("gold_400"))
+    gate_status_label.add_theme_font_size_override("font_size", 16)
+    gate_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    box.add_child(gate_status_label)
+
+    gate_cred_row = HBoxContainer.new()
+    gate_cred_row.name = "GateCredRow"
+    gate_cred_row.add_theme_constant_override("separation", 12)
+    box.add_child(gate_cred_row)
+
+    gate_username_edit = LineEdit.new()
+    gate_username_edit.name = "GateUsername"
+    gate_username_edit.custom_minimum_size = Vector2(320, 44)
+    gate_username_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    gate_username_edit.max_length = 24
+    gate_cred_row.add_child(gate_username_edit)
+
+    gate_password_edit = LineEdit.new()
+    gate_password_edit.name = "GatePassword"
+    gate_password_edit.custom_minimum_size = Vector2(320, 44)
+    gate_password_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    gate_password_edit.secret = true
+    gate_password_edit.max_length = 128
+    gate_cred_row.add_child(gate_password_edit)
+
+    gate_button_row = HBoxContainer.new()
+    gate_button_row.name = "GateButtonRow"
+    gate_button_row.add_theme_constant_override("separation", 12)
+    box.add_child(gate_button_row)
+
+    gate_register_button = Button.new()
+    gate_register_button.name = "GateRegisterButton"
+    gate_register_button.custom_minimum_size = Vector2(190, 46)
+    gate_register_button.focus_mode = Control.FOCUS_NONE
+    gate_register_button.pressed.connect(func() -> void:
+        if gate_username_edit.text != "" and gate_password_edit.text != "":
+            gate_register(gate_username_edit.text, gate_password_edit.text)
+    )
+    gate_button_row.add_child(gate_register_button)
+
+    gate_login_button = Button.new()
+    gate_login_button.name = "GateLoginButton"
+    gate_login_button.custom_minimum_size = Vector2(190, 46)
+    gate_login_button.focus_mode = Control.FOCUS_NONE
+    gate_login_button.pressed.connect(func() -> void:
+        if gate_username_edit.text != "" and gate_password_edit.text != "":
+            gate_login(gate_username_edit.text, gate_password_edit.text)
+    )
+    gate_button_row.add_child(gate_login_button)
+
+    box.add_child(HSeparator.new())
+
+    gate_session_panel = PanelContainer.new()
+    gate_session_panel.name = "GateSessionPanel"
+    gate_session_panel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+    box.add_child(gate_session_panel)
+    var session_col := VBoxContainer.new()
+    session_col.add_theme_constant_override("separation", 6)
+    gate_session_panel.add_child(session_col)
+
+    gate_session_title = Label.new()
+    gate_session_title.name = "GateSessionTitle"
+    gate_session_title.add_theme_color_override("font_color", _color("gold_400"))
+    gate_session_title.add_theme_font_size_override("font_size", 17)
+    session_col.add_child(gate_session_title)
+
+    gate_session_hint = Label.new()
+    gate_session_hint.name = "GateSessionHint"
+    gate_session_hint.add_theme_color_override("font_color", _color("text_muted"))
+    gate_session_hint.add_theme_font_size_override("font_size", 13)
+    gate_session_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    session_col.add_child(gate_session_hint)
+
+    var info_row := HBoxContainer.new()
+    info_row.add_theme_constant_override("separation", 18)
+    session_col.add_child(info_row)
+
+    gate_player_label = Label.new()
+    gate_player_label.name = "GatePlayerLabel"
+    gate_player_label.add_theme_color_override("font_color", _color("parchment_200"))
+    gate_player_label.add_theme_font_size_override("font_size", 14)
+    info_row.add_child(gate_player_label)
+
+    gate_token_label = Label.new()
+    gate_token_label.name = "GateTokenLabel"
+    gate_token_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    gate_token_label.add_theme_font_size_override("font_size", 14)
+    gate_token_label.set_meta("ltr_always", true)
+    info_row.add_child(gate_token_label)
+
+    var snap_row := HBoxContainer.new()
+    snap_row.add_theme_constant_override("separation", 18)
+    session_col.add_child(snap_row)
+
+    gate_tick_label = Label.new()
+    gate_tick_label.name = "GateTickLabel"
+    gate_tick_label.add_theme_color_override("font_color", _color("gold_400"))
+    gate_tick_label.add_theme_font_size_override("font_size", 14)
+    snap_row.add_child(gate_tick_label)
+
+    gate_hash_label = Label.new()
+    gate_hash_label.name = "GateHashLabel"
+    gate_hash_label.add_theme_color_override("font_color", _color("stone_500"))
+    gate_hash_label.add_theme_font_size_override("font_size", 13)
+    snap_row.add_child(gate_hash_label)
+
+    var order_row := HBoxContainer.new()
+    order_row.add_theme_constant_override("separation", 10)
+    session_col.add_child(order_row)
+
+    gate_order_button = Button.new()
+    gate_order_button.name = "GateOrderButton"
+    gate_order_button.custom_minimum_size = Vector2(230, 38)
+    gate_order_button.focus_mode = Control.FOCUS_NONE
+    gate_order_button.pressed.connect(func() -> void: gate_send_order(false))
+    order_row.add_child(gate_order_button)
+
+    gate_replay_button = Button.new()
+    gate_replay_button.name = "GateReplayButton"
+    gate_replay_button.custom_minimum_size = Vector2(230, 38)
+    gate_replay_button.focus_mode = Control.FOCUS_NONE
+    gate_replay_button.pressed.connect(func() -> void: gate_send_order(true))
+    order_row.add_child(gate_replay_button)
+
+    gate_log_label = Label.new()
+    gate_log_label.name = "GateLogLabel"
+    gate_log_label.add_theme_color_override("font_color", _color("text_muted"))
+    gate_log_label.add_theme_font_size_override("font_size", 13)
+    gate_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    gate_log_label.custom_minimum_size = Vector2(0, 24)
+    session_col.add_child(gate_log_label)
+    _wire_button_motion(gate_overlay)
+
+
+func _parse_server_addr() -> Array:
+    var parts := server_addr.split(":")
+    var host := parts[0] if parts.size() > 0 and parts[0] != "" else "127.0.0.1"
+    var port := 7777
+    if parts.size() > 1 and parts[1].is_valid_int():
+        port = int(parts[1])
+    return [host, port]
+
+
+func _ensure_tcp() -> bool:
+    if _tcp != null and _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+        return true
+    var hp := _parse_server_addr()
+    _tcp = StreamPeerTCP.new()
+    _tcp_buffer = ""
+    _tcp_replies.clear()
+    var err := _tcp.connect_to_host(str(hp[0]), int(hp[1]))
+    return err == OK
+
+
+func _poll_tcp_read() -> void:
+    if _tcp == null:
+        return
+    _tcp.poll()
+    var avail := _tcp.get_available_bytes()
+    while avail > 0:
+        var chunk = _tcp.get_data(avail)
+        if int(chunk[0]) != OK:
+            break
+        var bytes: PackedByteArray = chunk[1]
+        if bytes.size() == 0:
+            break
+        _tcp_buffer += bytes.get_string_from_utf8()
+        avail = _tcp.get_available_bytes()
+    while _tcp_buffer.find("\n") >= 0:
+        var nl := _tcp_buffer.find("\n")
+        var line := _tcp_buffer.substr(0, nl).strip_edges()
+        _tcp_buffer = _tcp_buffer.substr(nl + 1)
+        if line != "":
+            var parsed = JSON.parse_string(line)
+            if parsed is Dictionary:
+                _tcp_replies.append(parsed)
+
+
+func _tcp_send(msg: Dictionary) -> bool:
+    if not _ensure_tcp():
+        return false
+    _tcp.poll()
+    if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+        return false
+    var line := JSON.stringify(msg) + "\n"
+    return int(_tcp.put_data(line.to_utf8_buffer())) == OK
+
+
+func gate_connect(timeout_ms: int = 4000) -> bool:
+    if _tcp != null and _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+        return true
+    if not _ensure_tcp():
+        return false
+    var started := Time.get_ticks_msec()
+    while Time.get_ticks_msec() - started < timeout_ms:
+        _tcp.poll()
+        var status := _tcp.get_status()
+        if status == StreamPeerTCP.STATUS_CONNECTED:
+            return true
+        if status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE:
+            return false
+        await get_tree().process_frame
+    return false
+
+
+func _await_reply(timeout_ms: int = 5000) -> Dictionary:
+    var started := Time.get_ticks_msec()
+    while Time.get_ticks_msec() - started < timeout_ms:
+        _poll_tcp_read()
+        if not _tcp_replies.is_empty():
+            return _tcp_replies.pop_front()
+        await get_tree().process_frame
+    return {}
+
+
+func _apply_auth_reply(reply: Dictionary) -> bool:
+    if str(reply.get("type", "")) == "auth_ok":
+        _gate_token = str(reply.get("token", ""))
+        _gate_player_id = int(reply.get("player_id", 0))
+        gate_status_label.text = t("gate.auth_ok")
+        gate_status_label.add_theme_color_override("font_color", _color("gold_400"))
+        gate_player_label.text = "%s: %s" % [t("gate.player_id"), _fmt_int(_gate_player_id)]
+        gate_token_label.text = "%s: %s…" % [t("gate.token"), _gate_token.substr(0, 8)]
+        gate_log_label.text = t("gate.session_live")
+        return true
+    var err: Dictionary = reply.get("error", {}) if reply.get("error") is Dictionary else {}
+    var code := str(err.get("code", "E_UNKNOWN"))
+    var msg := str(err.get("fa" if _is_rtl() else "en", t("gate.failed")))
+    gate_status_label.text = "%s (%s)" % [msg, code]
+    gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
+    gate_log_label.text = code
+    return false
+
+
+func gate_register(username: String, password: String) -> bool:
+    gate_status_label.text = t("gate.connecting")
+    gate_status_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    if not await gate_connect():
+        gate_status_label.text = t("gate.offline")
+        gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
+        return false
+    if not _tcp_send({"type": "register", "username": username, "password": password}):
+        return false
+    var reply: Dictionary = await _await_reply()
+    return _apply_auth_reply(reply)
+
+
+func gate_login(username: String, password: String) -> bool:
+    gate_status_label.text = t("gate.connecting")
+    gate_status_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    if not await gate_connect():
+        gate_status_label.text = t("gate.offline")
+        gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
+        return false
+    if not _tcp_send({"type": "login", "username": username, "password": password}):
+        return false
+    var reply: Dictionary = await _await_reply()
+    return _apply_auth_reply(reply)
+
+
+func gate_send_order(replay_previous: bool = false) -> bool:
+    if _gate_token == "":
+        gate_status_label.text = t("gate.login_first")
+        gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
+        return false
+    if not replay_previous or _last_request_id == "":
+        var stamp := Time.get_ticks_usec()
+        _last_request_id = "cli_order_%d_%d" % [int(_gate_player_id), int(stamp % 100000000)]
+    var intent_payload: Dictionary = {"type": "ping"}
+    if gate_intent_kind == "upgrade":
+        intent_payload = {"type": "start_upgrade", "building": "farm"}
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": _last_request_id,
+        "intent": intent_payload
+    }
+    if not _tcp_send(msg):
+        gate_log_label.text = t("gate.offline")
+        return false
+    var reply: Dictionary = await _await_reply()
+    if not reply.has("response"):
+        gate_log_label.text = t("gate.failed")
+        return false
+    var resp: Dictionary = reply["response"]
+    var ok := bool(resp.get("ok", false))
+    _last_replayed = bool(resp.get("replayed", false))
+    if ok:
+        var snap: Dictionary = resp.get("snapshot", {}) if resp.get("snapshot") is Dictionary else {}
+        if replay_previous:
+            _replay_hash_stable = (not _last_snapshot.is_empty())
+            _replay_hash_stable = _replay_hash_stable and str(snap.get("state_hash", "")) == str(_last_snapshot.get("state_hash", ""))
+        _last_snapshot = snap
+        _update_gate_snapshot()
+        gate_status_label.text = t("gate.order_replayed") if _last_replayed else t("gate.order_accepted")
+        gate_status_label.add_theme_color_override("font_color", _color("gold_400"))
+        gate_log_label.text = "%s — %s" % [t("gate.request_id"), _last_request_id]
+        return true
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    gate_status_label.text = str(err.get("fa" if _is_rtl() else "en", t("gate.failed")))
+    gate_status_label.add_theme_color_override("font_color", _color("crimson_500"))
+    gate_log_label.text = str(err.get("code", "E_UNKNOWN"))
+    return false
+
+
+func _update_gate_snapshot() -> void:
+    if _last_snapshot.is_empty():
+        return
+    gate_tick_label.text = "%s %s" % [t("gate.tick"), _fmt_int(int(_last_snapshot.get("tick", 0)))]
+    gate_hash_label.text = "%s: %s" % [t("gate.hash"), str(_last_snapshot.get("state_hash", ""))]
+
+
+func _apply_gate_copy() -> void:
+    if gate_panel == null:
+        return
+    gate_title.text = t("gate.title")
+    gate_subtitle.text = t("gate.subtitle")
+    gate_server_label.text = "%s: %s" % [t("gate.server"), server_addr]
+    gate_close_button.text = t("shell.close")
+    gate_register_button.text = t("gate.register")
+    gate_login_button.text = t("gate.login")
+    gate_username_edit.placeholder_text = t("gate.username")
+    gate_password_edit.placeholder_text = t("gate.password")
+    gate_session_title.text = t("gate.session_title")
+    gate_session_hint.text = t("gate.session_hint")
+    gate_order_button.text = t("gate.order_upgrade")
+    gate_replay_button.text = t("gate.order_replay")
+    if _gate_token == "":
+        gate_status_label.text = t("gate.status_idle")
+        gate_player_label.text = "%s: —" % t("gate.player_id")
+        gate_token_label.text = "%s: —" % t("gate.token")
+        gate_log_label.text = t("gate.session_empty")
+        gate_tick_label.text = "%s —" % t("gate.tick")
+        gate_hash_label.text = "%s: —" % t("gate.hash")
+    else:
+        gate_status_label.text = t("gate.auth_ok")
+        gate_player_label.text = "%s: %s" % [t("gate.player_id"), _fmt_int(_gate_player_id)]
+        gate_token_label.text = "%s: %s…" % [t("gate.token"), _gate_token.substr(0, 8)]
+        gate_log_label.text = t("gate.session_live")
+        _update_gate_snapshot()
+
+
+func open_gate(duration: float = 0.22) -> void:
+    gate_overlay.visible = true
+    _apply_gate_copy()
+    gate_overlay.modulate.a = 0.0
+    gate_panel.position.y += 14.0
+    if duration <= 0.0 or not is_inside_tree():
+        gate_overlay.modulate.a = 1.0
+        gate_panel.position.y -= 14.0
+    else:
+        var start_y := gate_panel.position.y
+        var tw := create_tween().set_parallel(true)
+        tw.tween_property(gate_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        tw.tween_property(gate_panel, "position:y", start_y - 14.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func close_gate() -> void:
+    gate_overlay.visible = false
+
+
 func _to_fa_digits(text: String) -> String:
     if not _is_rtl():
         return text
@@ -936,8 +1690,11 @@ func _apply_sim_copy() -> void:
     var resources: Array = sim_data.get("resources", [])
     for kind in ["food", "wood", "stone", "gold"]:
         var entry := _find_entry(resources, "kind", kind)
+        var target := int(entry.get("amount", 0))
+        _counter_target[kind] = target
+        _counter_shown[kind] = target
         sim_resource_name[kind].text = t("sim.resource_" + kind)
-        sim_resource_amount[kind].text = _fmt_int(int(entry.get("amount", 0)))
+        sim_resource_amount[kind].text = _fmt_int(target)
         sim_resource_cap[kind].text = "/ %s %s" % [
             _fmt_int(int(entry.get("cap", 0))), t("sim.capacity")
         ]
@@ -1067,14 +1824,45 @@ func _apply_sim_copy() -> void:
     sim_garrison_label.text = " • ".join(gparts)
 
 
+func _play_chronicle_intro() -> void:
+    for kind in ["food", "wood", "stone", "gold"]:
+        if not _counter_target.has(kind):
+            continue
+        var target := int(_counter_target[kind])
+        var lbl: Label = sim_resource_amount[kind]
+        if _counter_tweens.has(kind):
+            var old: Tween = _counter_tweens[kind]
+            if old != null and old.is_valid():
+                old.kill()
+        var tw := create_tween()
+        tw.tween_method(func(v: float) -> void:
+            _counter_shown[kind] = int(v)
+            lbl.text = _fmt_int(int(v))
+        , 0.0, float(target), 0.75).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+        _counter_tweens[kind] = tw
+    for kind in sim_building_bar.keys():
+        var bar: ProgressBar = sim_building_bar[kind]
+        if not bar.visible:
+            continue
+        var target_v := bar.value
+        bar.value = 0.0
+        var twb := create_tween()
+        twb.tween_property(bar, "value", target_v, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
 func open_chronicle(duration: float = 0.2) -> void:
     sim_overlay.visible = true
     sim_overlay.modulate.a = 0.0
+    sim_panel.position.y += 14.0
     if duration <= 0.0 or not is_inside_tree():
         sim_overlay.modulate.a = 1.0
+        sim_panel.position.y -= 14.0
     else:
-        var tw := create_tween()
+        var start_y := sim_panel.position.y
+        var tw := create_tween().set_parallel(true)
         tw.tween_property(sim_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        tw.tween_property(sim_panel, "position:y", start_y - 14.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+        _play_chronicle_intro()
 
 
 func close_chronicle() -> void:
@@ -1097,6 +1885,8 @@ func _apply_direction(node: Node) -> void:
                 lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
         elif ctrl is Button:
             (ctrl as Button).text_direction = _direction()
+        elif ctrl is LineEdit:
+            (ctrl as LineEdit).text_direction = Control.TEXT_DIRECTION_LTR
     for child in node.get_children():
         _apply_direction(child)
 
@@ -1212,6 +2002,7 @@ func _apply_copy() -> void:
     creator_text.text = t("shell.creator_text")
     close_button.text = t("shell.close")
     _apply_sim_copy()
+    _apply_gate_copy()
 
 
 func _toggle_language() -> void:
@@ -1225,6 +2016,7 @@ func set_quality(tier: String) -> void:
 
 
 func _on_enter_pressed() -> void:
+    open_gate()
     enter_note.modulate.a = 1.0
     var tw := create_tween()
     tw.tween_interval(2.4)
@@ -1233,13 +2025,17 @@ func _on_enter_pressed() -> void:
 
 func open_settings(duration: float = 0.2) -> void:
     settings_overlay.visible = true
+    _apply_direction(settings_overlay)
     settings_overlay.modulate.a = 0.0
     settings_panel.position.y += 12.0
     if duration <= 0.0 or not is_inside_tree():
         settings_overlay.modulate.a = 1.0
+        settings_panel.position.y -= 12.0
     else:
+        var start_y := settings_panel.position.y
         var tw := create_tween().set_parallel(true)
         tw.tween_property(settings_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+        tw.tween_property(settings_panel, "position:y", start_y - 12.0, duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
     _paint_buttons()
 
 

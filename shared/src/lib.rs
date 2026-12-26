@@ -100,6 +100,18 @@ pub enum TnsError {
     MarchLimitReached,
     #[error("insufficient troops: requested {requested}, available {available}")]
     InsufficientTroops { available: u64, requested: u64 },
+    #[error("invalid input: {0}")]
+    InvalidInput(&'static str),
+    #[error("unauthorized session")]
+    Unauthorized,
+    #[error("invalid credentials")]
+    InvalidCredentials,
+    #[error("username already taken")]
+    UsernameTaken,
+    #[error("rate limit exceeded")]
+    RateLimited,
+    #[error("storage error: {0}")]
+    Storage(String),
 }
 
 impl TnsError {
@@ -121,6 +133,12 @@ impl TnsError {
             Self::InvalidMarchTarget => "E_INVALID_MARCH_TARGET",
             Self::MarchLimitReached => "E_MARCH_LIMIT",
             Self::InsufficientTroops { .. } => "E_INSUFFICIENT_TROOPS",
+            Self::InvalidInput(_) => "E_INVALID_INPUT",
+            Self::Unauthorized => "E_UNAUTHORIZED",
+            Self::InvalidCredentials => "E_INVALID_CREDENTIALS",
+            Self::UsernameTaken => "E_USERNAME_TAKEN",
+            Self::RateLimited => "E_RATE_LIMITED",
+            Self::Storage(_) => "E_STORAGE",
         }
     }
 
@@ -186,6 +204,24 @@ impl TnsError {
             (Self::InsufficientTroops { .. }, Locale::En) => {
                 "Not enough troops remain in the city.".to_owned()
             }
+            (Self::InvalidInput(_), Locale::Fa) => "ورودی نامعتبر است.".to_owned(),
+            (Self::InvalidInput(_), Locale::En) => "Invalid input.".to_owned(),
+            (Self::Unauthorized, Locale::Fa) => "نشست شما معتبر نیست. دوباره وارد شوید.".to_owned(),
+            (Self::Unauthorized, Locale::En) => {
+                "Your session is not valid. Please sign in again.".to_owned()
+            }
+            (Self::InvalidCredentials, Locale::Fa) => {
+                "نام کاربری یا گذرواژه نادرست است.".to_owned()
+            }
+            (Self::InvalidCredentials, Locale::En) => "Incorrect username or password.".to_owned(),
+            (Self::UsernameTaken, Locale::Fa) => "این نام کاربری قبلاً ثبت شده است.".to_owned(),
+            (Self::UsernameTaken, Locale::En) => "That username is already taken.".to_owned(),
+            (Self::RateLimited, Locale::Fa) => {
+                "درخواست‌ها بیش از حد سریع‌اند. کمی بعد دوباره تلاش کنید.".to_owned()
+            }
+            (Self::RateLimited, Locale::En) => "Too many requests. Please slow down.".to_owned(),
+            (Self::Storage(_), Locale::Fa) => "خطای ذخیره‌سازی سرور.".to_owned(),
+            (Self::Storage(_), Locale::En) => "Server storage error.".to_owned(),
         }
     }
 }

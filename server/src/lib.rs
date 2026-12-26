@@ -1,11 +1,20 @@
-//! Throne and Sword authoritative server skeleton (stage 00-01).
+//! Throne and Sword authoritative server (stages 00-02).
 //!
-//! Stage 01 adds the authoritative session wrapper (idempotency, audit log,
-//! shared deterministic simulation). Stage 02 adds the real network skeleton.
+//! Stage 01 added the authoritative session wrapper (idempotency, audit log,
+//! shared deterministic simulation). Stage 02 adds the real TCP server:
+//! auth/session tokens, SQLite dev / PostgreSQL prod persistence, rate
+//! limiting and JSON-lines protocol.
 
+pub mod net;
 pub mod session;
+pub mod store;
 
+pub use net::{
+    process_line, protocol_supported, start_server, ClientMessage, RunningServer, ServerConfig,
+    ServerCore, ServerMessage, TokenBucket,
+};
 pub use session::{run_demo, AuditEntry, GameSession};
+pub use store::{open_sqlite, open_store, SqliteStore, Store, StoreError, UserRecord};
 
 use serde::{Deserialize, Serialize};
 use tns_shared::{IntentEnvelope, Locale, LocalizationCatalog, TnsError, PROTOCOL_VERSION};
@@ -29,8 +38,7 @@ pub fn health_report() -> HealthReport {
     }
 }
 
-/// Authoritative entry point for an incoming intent: validates the envelope
-/// before any state change is allowed. Gameplay handlers arrive in later stages.
+/// Authoritative entry point for an incoming intent envelope.
 pub fn accept_intent(envelope: &IntentEnvelope) -> Result<&'static str, TnsError> {
     envelope.validate()?;
     Ok("accepted")
@@ -41,6 +49,8 @@ pub fn locale_catalog(locale: Locale) -> Result<LocalizationCatalog, TnsError> {
     LocalizationCatalog::bundled(locale)
 }
 
+#[cfg(test)]
+mod net_tests;
 #[cfg(test)]
 mod session_tests;
 

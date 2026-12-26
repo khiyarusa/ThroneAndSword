@@ -167,10 +167,122 @@ def ember():
     ])
 
 
+def banner():
+    # Royal crimson banner on a gold pole; original geometry for UI life.
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="240" viewBox="0 0 140 240">',
+        "<defs>",
+        '<linearGradient id="cloth" x1="0" y1="0" x2="1" y2="1">',
+        '<stop offset="0" stop-color="#B32738"/>',
+        '<stop offset="0.55" stop-color="#8E1B2A"/>',
+        '<stop offset="1" stop-color="#5C101B"/>',
+        "</linearGradient>",
+        '<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">',
+        f'<stop offset="0" stop-color="{GOLD_LIGHT}"/>',
+        f'<stop offset="1" stop-color="{GOLD_DARK}"/>',
+        "</linearGradient>",
+        "</defs>",
+        # pole and finials
+        f'<rect x="8" y="14" width="124" height="6" rx="3" fill="url(#gold)"/>',
+        f'<circle cx="8" cy="17" r="7" fill="{GOLD_LIGHT}" stroke="{GOLD_DARK}" stroke-width="1.4"/>',
+        f'<polygon points="8,4 12,12 8,14 4,12" fill="{GOLD}"/>',
+        # cloth with swallowtail
+        '<path d="M18 22 L122 22 L122 206 Q108 196 96 208 Q84 220 70 210 Q56 200 44 212 Q32 224 18 208 Z" fill="url(#cloth)" stroke="#4A0D16" stroke-width="1.6"/>',
+        # folds
+        '<path d="M40 26 Q44 110 36 196" fill="none" stroke="#4A0D16" stroke-width="1.2" opacity="0.55"/>',
+        '<path d="M70 26 Q66 116 74 204" fill="none" stroke="#D14A58" stroke-width="1.1" opacity="0.4"/>',
+        '<path d="M100 26 Q94 108 102 194" fill="none" stroke="#4A0D16" stroke-width="1.2" opacity="0.55"/>',
+        # gold trim bands and emblem
+        f'<rect x="18" y="30" width="104" height="5" fill="{GOLD}"/>',
+        f'<rect x="18" y="184" width="104" height="4" fill="{GOLD_DARK}" opacity="0.9"/>',
+        f'<polygon points="{star_points(70, 98, 30, 13, 8)}" fill="{GOLD}" stroke="{GOLD_DARK}" stroke-width="1"/>',
+        f'<circle cx="70" cy="98" r="7" fill="#5C101B" stroke="{GOLD_LIGHT}" stroke-width="1.4"/>',
+        # tassels
+        f'<path d="M18 208 L14 232" stroke="{GOLD}" stroke-width="2"/>',
+        f'<path d="M122 206 L126 230" stroke="{GOLD}" stroke-width="2"/>',
+        "</svg>",
+    ]
+    return "\n".join(parts)
+
+
+def torch():
+    # Stone-and-iron wall sconce with layered flame.
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="210" viewBox="0 0 120 210">',
+        "<defs>",
+        '<radialGradient id="flame" cx="0.5" cy="0.72" r="0.55">',
+        '<stop offset="0" stop-color="#FFF3C4"/>',
+        '<stop offset="0.35" stop-color="#F5B63A"/>',
+        '<stop offset="0.72" stop-color="#D0571E"/>',
+        '<stop offset="1" stop-color="#7A1B10" stop-opacity="0.25"/>',
+        "</radialGradient>",
+        '<linearGradient id="iron" x1="0" y1="0" x2="1" y2="0">',
+        '<stop offset="0" stop-color="#2A2F36"/>',
+        '<stop offset="0.5" stop-color="#5A626C"/>',
+        '<stop offset="1" stop-color="#1C2026"/>',
+        "</linearGradient>",
+        "</defs>",
+        # wall plate and bracket
+        '<path d="M44 150 L76 150 L70 200 L50 200 Z" fill="url(#iron)" stroke="#14171B" stroke-width="1.5"/>',
+        f'<circle cx="60" cy="168" r="4" fill="{GOLD}"/>',
+        f'<circle cx="60" cy="188" r="3" fill="{GOLD_DARK}"/>',
+        f'<path d="M30 138 Q60 162 90 138 L84 150 Q60 172 36 150 Z" fill="url(#iron)" stroke="#14171B" stroke-width="1.5"/>',
+        f'<rect x="26" y="130" width="68" height="10" rx="4" fill="url(#iron)" stroke="{GOLD_DARK}" stroke-width="1"/>',
+        # flame body
+        '<path d="M60 16 Q84 56 82 88 Q80 118 60 128 Q40 118 38 88 Q36 58 60 16 Z" fill="url(#flame)"/>',
+        '<path d="M60 42 Q74 72 72 96 Q70 114 60 120 Q50 114 48 96 Q46 70 60 42 Z" fill="#FFE39A" opacity="0.85"/>',
+        '<path d="M56 74 Q62 90 60 108 Q56 104 54 92 Q52 82 56 74 Z" fill="#FFF8DC" opacity="0.9"/>',
+        # sparks
+        '<circle cx="44" cy="34" r="2.4" fill="#FFD77A"/>',
+        '<circle cx="78" cy="44" r="2" fill="#FFB24A"/>',
+        '<circle cx="66" cy="10" r="1.8" fill="#FFE9A8"/>',
+        "</svg>",
+    ]
+    return "\n".join(parts)
+
+
+def caravan():
+    # Marching royal column silhouette: spearmen, banner bearer and pack camel.
+    def soldier(x, spear=True, cloak=True):
+        bits = [
+            f'<path d="M{x} 70 L{x+11} 70 L{x+13} 92 L{x-2} 92 Z" fill="#0D1A28"/>',
+            f'<circle cx="{x+5.5}" cy="62" r="6" fill="#0D1A28"/>',
+            f'<polygon points="{x+2},58 {x+5.5},44 {x+9},58" fill="#162738"/>',
+        ]
+        if spear:
+            bits.append(f'<line x1="{x+14}" y1="22" x2="{x+14}" y2="90" stroke="#8A6A17" stroke-width="2.2"/>')
+            bits.append(f'<polygon points="{x+14},16 {x+18.5},28 {x+14},25 {x+9.5},28" fill="#C9A227"/>')
+        if cloak:
+            bits.append(f'<path d="M{x-1} 70 Q{x-9} 84 {x-3} 92 L{x+2} 78 Z" fill="#5C101B"/>')
+        return "".join(bits)
+
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="96" viewBox="0 0 320 96">',
+        # banner bearer
+        '<line x1="150" y1="14" x2="150" y2="92" stroke="#8A6A17" stroke-width="2.6"/>',
+        '<polygon points="150,10 162,22 150,20 138,22" fill="#C9A227"/>',
+        '<path d="M150 22 L186 28 L178 40 L188 52 L150 50 Z" fill="#8E1B2A" stroke="#5C101B" stroke-width="1"/>',
+        '<polygon points="163,31 167,38 163,45 159,38" fill="#E3C15C"/>',
+        soldier(140, True, True),
+        soldier(78, True, True),
+        soldier(34, True, False),
+        soldier(226, True, True),
+        # pack camel silhouette with saddle
+        '<path d="M258 58 Q266 44 278 46 Q286 34 296 44 Q306 48 312 58 L310 70 L302 70 L300 90 L294 90 L294 72 L274 72 L272 90 L266 90 L266 70 L256 70 Z" fill="#0D1A28"/>',
+        '<path d="M276 46 Q286 36 294 46 L290 56 L280 56 Z" fill="#8E1B2A"/>',
+        '<circle cx="310" cy="58" r="3.6" fill="#0D1A28"/>',
+        '</svg>',
+    ]
+    return "\n".join(parts)
+
+
 if __name__ == "__main__":
     (OUT / "emblem.svg").write_text(emblem(), encoding="utf-8")
     (OUT / "divider.svg").write_text(divider(), encoding="utf-8")
     (OUT / "backdrop.svg").write_text(backdrop(), encoding="utf-8")
     (OUT / "pattern.svg").write_text(pattern(), encoding="utf-8")
     (OUT / "ember.svg").write_text(ember(), encoding="utf-8")
-    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg")
+    (OUT / "banner.svg").write_text(banner(), encoding="utf-8")
+    (OUT / "torch.svg").write_text(torch(), encoding="utf-8")
+    (OUT / "caravan.svg").write_text(caravan(), encoding="utf-8")
+    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg, banner.svg, torch.svg, caravan.svg")
