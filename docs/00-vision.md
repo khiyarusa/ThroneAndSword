@@ -21,3 +21,10 @@ Vision: Amin's childhood dream game, royal serious MMO strategy, Persian-first, 
 - requires: inputs/state preconditions named per system; ensures: postconditions + invariants; errors: named, typed, user-visible fa/en.
 - Property tests for every numeric/economic/combat rule; screenshot evidence fa/en for every visual surface.
 - Acceptance: real artifact demo + CI green + PROGRESS row; no mockups, no invented assets.
+
+
+## معیار برابری گرافیک و سیستم‌ها (دستور سخت امین 2026-12-26)
+
+عیناً: «باید دقیقا مثل اون عکسی بشه که بهت گفتم گرافیکش و سیستماشم دقیقا مثل همون گیمی که فرستادم از گوگل پلی»
+
+گرافیک و سیستم‌ها باید دقیقاً در سطح Rise of Kingdoms (اسکرین‌شات‌های مرجع امین و نسخه گوگل‌پلی) باشد: شهر، منابع، فرمانده با ستاره/مهارت/استعداد، ارتش در حرکت روی نقشه، نبرد real-time روی نقشه، اتحاد، چت، VIP نمایشی، مأموریت‌ها؛ و گرافیک/زنده بودن/پویایی در سطح همان اسکرین‌شات‌ها. آرت و نام‌ها اوریجینال، هیچ دارایی Lilith کپی نمی‌شود. موز تا نزدیک شدن به مرجع‌ها برش را تأیید نمی‌کند.
