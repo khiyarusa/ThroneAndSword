@@ -23,3 +23,10 @@ Work ONLY stages 00-09 (first slice), in order. After stage 09: HARD STOP, scree
 - Model DeepSeek High, no subagents, never print/commit secrets.
 
 - docs/16-art-pipeline.md is mandatory reading; graphics quality gate overrides speed.
+
+
+## گیت سخت گرافیک امین (2026-12-26)
+
+دستور عیناً: «به تو میسپرم تا به اون عکسایی که نزدیک نشده گرافیکش و زنده بودن و پویا بودنش نباید تایید کنیشا»
+
+موز نباید برش را تأیید کند تا گرافیک، زنده بودن و پویایی بازی به اسکرین‌شات‌های مرجع امین (نسخه فارسی Rise of Kingdoms که فرستاد) نزدیک نشده باشد. تا آن نقطه فقط روی آرت تکرار شود؛ زمان مهم نیست. وقتی نزدیک شد، توقف سخت اسکرین‌شات برای تأیید خود امین.
