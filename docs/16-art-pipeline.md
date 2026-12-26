@@ -31,3 +31,40 @@ The agent must NOT invent bare shapes, flat mockups, emoji icons or programmer a
 
 ## Provenance
 Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modifications. Unlicensed or unclear = blocked, hard error. No Lilith assets/names/art/music ever.
+
+## Amin graphics directive (2026-12-26, verbatim)
+«حله فقط خیلی حرفه ای و تمیز و مرتب و با کیفیت بنویس ابزار های مورد نیاز برای ساخت تکستچر سه بعدی و خلاصه گرافیک بالا و نور پردازی و جزعیات گرافیکی فراوان و پویا و خلاصه حرکت و ... رو توجه کن اسکیل و ایناهم فکر کن به همچی خلاصه»
+
+## Named ready tools (pin exact version + licence + SHA-256 in SOURCES.md at stage 00; never fabricate)
+- Godot 4 (MIT): client, PBR materials, DirectionalLight3D + shadows, WorldEnvironment (fog, ambient, tonemap, glow), GPUParticles3D/CPUParticles3D, AnimationPlayer/AnimationTree, MultiMesh instancing, LOD (visibility ranges / mesh LOD), Mobile/Compatibility renderer tiers.
+- Blender (GPL, headless): original royal buildings/props, UV unwrap, Cycles/EEVEE baking (AO, normal, curvature), isometric sprite renders at locked sun angle, Geometry Nodes scatter (trees/rocks/grass).
+- Material Maker (MIT, Godot-based): procedural tileable PBR (stone, sand, glazed turquoise tile, parchment, roof), exports Godot-ready maps.
+- ArmorPaint (zlib source; build from source free): 3D PBR painting of hero assets, ORM channel packing for Godot/glTF.
+- Krita (GPL): hand-painted texture/portrait cleanup, normal-map touch-up.
+- glTF Transform + meshoptimizer + Draco (MIT/Apache): mesh/texture optimization, KTX2/Basis texture compression, validation in CI.
+- Texture sources CC0 only: ambientCG, Poly Haven, Kenney; per-asset source/URL/licence proof/date/SHA-256. No Lilith art ever.
+- Rejected: Quixel Mixer (discontinued), Substance (paid subscription; only if Amin approves purchase).
+
+## Texture pipeline (hard rules)
+- Every surface PBR set: BaseColor + Normal (OpenGL +Y) + ORM (AO/Roughness/Metallic packed) + optional Height/Emissive (torches, windows).
+- Texel-density standard per category; no stretched textures (CI screenshot rubric + UV checker pass).
+- Atlases per category (buildings/troops/terrain/UI), mipmaps, anisotropy, KTX2 compression, atlas memory budget per scene, CI-checked.
+- Trim sheets for architecture (arches, tile bands, gold trim) reused across buildings for density without memory blow-up.
+- Terrain: splat/autotile transitions sand/grass/rock/water, detail normal, macro variation noise to kill tiling repetition.
+
+## Lighting (hard rules)
+- One locked sun angle everywhere (sprites + 3D), directional light with soft shadows, baked AO under buildings, contact shadows under armies.
+- WorldEnvironment: ambient/hemisphere, fog (distance + height), tonemapping, subtle glow for torches/gold; day-cycle tint keyframes (dawn/noon/dusk/night) with torch/window emissive at night.
+- Cloud shadows drifting over world map (shader), water shader (normal scroll, fresnel, shore foam), banner cloth-wave shader.
+- Quality tiers weak/balanced/ultra: shadow resolution, particles, cloud layer, water, resolution scale; weak tier still royal, never ugly; 60fps / 2GB-RAM gate.
+
+## Dynamic detail & movement
+- Particles: torch/fire, dust on marches, battle hit sparks, healing/skill effects, smoke from chimneys, birds, falling leaves/petals in city.
+- Animation: march cycles per troop type, idle city life, flag/banner wave, commander skill effects, building upgrade/construction animation, UI panel transitions; AnimationTree state machines, frame budgets for weak phones.
+- World life: caravans on roads, boats on rivers, scout movement, alliance territory borders pulsing, resource-node sparkle.
+- Instancing (MultiMesh) for trees/rocks/troops; LOD + distance culling + object pooling; no per-frame allocations.
+
+## Stage acceptance additions (visual stages 03-09 and later)
+- Screenshot parity vs Amin reference bar: density, lighting, palette, readability, life/motion — side-by-side notes every visual stage.
+- Golden screenshots fa/en + visual regression in CI; frame time/memory/draw calls/texture memory reported on weakest profile.
+- Stage 09 HARD STOP unchanged: Amin judges; cheap/cute/mockup = iterate art, time does not matter.
