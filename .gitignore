@@ -9,3 +9,4 @@
 
 # Local scratch
 *.log
+__pycache__/\n*.pyc

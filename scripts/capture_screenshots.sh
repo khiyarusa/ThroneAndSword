@@ -25,7 +25,7 @@ cleanup() {
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
-  [ -n "$DB_PATH" ] && rm -f "$DB_PATH"
+  if [ -n "$DB_PATH" ]; then rm -f "$DB_PATH"; fi
 }
 trap cleanup EXIT
 
@@ -71,8 +71,8 @@ for lang in fa en; do
   fi
   for mode in "${modes[@]}"; do
     suffix=""
-    [ -n "$mode" ] && suffix="_settings"
-    [ "$mode" = "--screen=sim" ] && suffix="_chronicle"
+    if [ -n "$mode" ]; then suffix="_settings"; fi
+    if [ "$mode" = "--screen=sim" ]; then suffix="_chronicle"; fi
     target="$OUT_DIR/${lang}${suffix}.png"
     set +e
     output="$(xvfb-run -a -s "-screen 0 1280x720x24" \

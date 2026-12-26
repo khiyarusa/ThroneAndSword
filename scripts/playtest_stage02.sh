@@ -13,7 +13,7 @@ PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); p
 DB_PATH="$(mktemp /tmp/tns_playtest_XXXXXX.sqlite)"
 SERVER_PID=""
 cleanup() {
-  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null || true
+  if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
   wait 2>/dev/null || true
   rm -f "$DB_PATH"
 }

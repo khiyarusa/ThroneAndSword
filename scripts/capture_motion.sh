@@ -24,7 +24,7 @@ cleanup() {
     kill "$SERVER_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   fi
-  [ -n "$DB_PATH" ] && rm -f "$DB_PATH"
+  if [ -n "$DB_PATH" ]; then rm -f "$DB_PATH"; fi
   rm -rf "$FRAME_DIR"
 }
 trap cleanup EXIT
