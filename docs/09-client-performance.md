@@ -21,3 +21,10 @@ Weak-phone budgets: fps, frame time, memory, APK size, texture atlas, pooling, p
 - requires: inputs/state preconditions named per system; ensures: postconditions + invariants; errors: named, typed, user-visible fa/en.
 - Property tests for every numeric/economic/combat rule; screenshot evidence fa/en for every visual surface.
 - Acceptance: real artifact demo + CI green + PROGRESS row; no mockups, no invented assets.
+
+
+## دستور امین: خیلی سبک + گرافیک و انیمیشن خفن (2026-12-26)
+
+عیناً: «فقط باید خیلی سبک و با گرافیک و انیمشن های خیلی خفن بسازیمش»
+
+بودجه‌های عددی سخت و معیار پذیرش انیمیشن در `docs/16-art-pipeline.md` (بخش «سبک + گرافیک و انیمیشن خفن») قفل شده‌اند: 60fps هدف روی اندروید 2GB RAM، RAM کلاینت weak ≤ 600MB، دانلود اولیه هدف ≤ 150MB و سقف 250MB، شروع سرد ≤ 3 ثانیه، draw call صحنه‌ی شلوغ weak ≤ 150، گزارش عددی هر مرحله‌ی بصری در PROGRESS، و شواهد حرکت (ویدیو/GIF مارش، زندگی شهر، نبرد) علاوه بر اسکرین‌شات. سبکی و گرافیک/انیمیشن خفن هر دو شرط تأییدند؛ یکی فدای دیگری نمی‌شود.
