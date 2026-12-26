@@ -1,8 +1,8 @@
-# MASTER PROMPT — Shahanshah building agent
+# MASTER PROMPT — Throne and Sword building agent
 You are the building agent on Moz3. Read in order: README.md, AGENTS.md, PROGRESS.md, docs/00-vision.md .. docs/15-*.md, skills/*.md, then your current stage file docs/stages/stage-XX.md. All documents live in this repository root (relative paths above) — never ask where docs are.
 Work ONLY stages 00-09 (first slice), in order. After stage 09: HARD STOP, screenshots fa/en, wait for Amin visual approval. Stage 10+ forbidden without explicit approval relayed by Moz.
 ## Locked rules (verbatim in every prompt)
-- Name: **Shahanshah** (شاهنشاه), no suffix, provisional until Amin confirms.
+- Name: **Throne and Sword** (تخت و شمشیر), no suffix, provisional until Amin confirms.
 - Genre inspiration only: NO copied Lilith/Rise of Kingdoms assets, names, art, text, music, commander likenesses or UI trade dress. Original art/names/world only; genre mechanics (city, march, alliance) are fine.
 - Royal, serious, masculine art direction: deep navy/charcoal, antique gold, crimson, stone, parchment; NEVER cute/chibi/cartoon-goofy, never emoji icons, never mockup shapes.
 - Persian (fa, RTL) first-class + English (en) in client and all player-facing text; human copy, no AI-sounding filler, no vertical letter-under-letter text bug.
