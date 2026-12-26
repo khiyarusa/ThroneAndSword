@@ -104,6 +104,47 @@ func _initialize() -> void:
     check(menu.banner_left != null and menu.torch_left != null and menu.caravan_a != null, "motion sprites present")
     menu.close_gate()
 
+    # Stage 03: isometric world map from the Rust server snapshot
+    menu.set_locale("fa", 0.0)
+    menu.open_map(0.0)
+    await process_frame
+    await process_frame
+    check(menu.map_overlay.visible, "map overlay opens")
+    check(menu.map_title.text == "نقشهٔ پادشاهی", "fa map title")
+    check(menu.map_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa map RTL")
+    check(menu.map_button.text == "نقشه", "fa map top button")
+    check(int(menu.map_data.get("width", 0)) == 40 and int(menu.map_data.get("height", 0)) == 40, "map snapshot dimensions")
+    check(menu.map_data.get("terrain", []).size() == 1600, "map terrain grid loaded")
+    check(menu.map_view.draw_order.size() == 1600, "map draw order precomputed")
+    check(menu.map_view.features.size() >= 10, "map features loaded")
+    var city_info: Dictionary = menu.map_view.get_tile_info(Vector2i(20, 20))
+    check(city_info.has("feature") and str(city_info["feature"].get("kind", "")) == "royal_city", "royal city on map center tile")
+    var terrain_seen: Dictionary = {}
+    for t in menu.map_data.get("terrain", []):
+        terrain_seen[int(t)] = true
+    check(terrain_seen.size() >= 6, "map has multiple terrain kinds")
+    var zm_before: float = menu.map_view.zoom
+    menu.map_view.zoom_by(1.3)
+    check(menu.map_view.zoom > zm_before, "map zoom in works")
+    menu.map_view.zoom_by(0.01)
+    check(absf(menu.map_view.zoom - 0.55) < 0.001, "map zoom clamps to far LOD minimum")
+    menu.map_view.focus_on_city()
+    check(absf(menu.map_view.zoom - 0.55) < 0.02, "zoom persists after centering")
+    menu.map_view.zoom = 1.0
+    menu.map_view.queue_redraw()
+    menu.close_map()
+    check(not menu.map_overlay.visible, "map overlay closes")
+    menu.set_locale("en", 0.0)
+    menu.open_map(0.0)
+    await process_frame
+    check(menu.map_title.text == "Kingdom Map", "en map title")
+    check(menu.map_title.text_direction == Control.TEXT_DIRECTION_LTR, "en map LTR")
+    check(menu.map_button.text == "Map", "en map top button")
+    check(menu.map_view.last_visible_tiles > 0, "map drew visible tiles")
+    check(menu.map_view.last_chunks_visible > 0, "map chunk culling tracked")
+    check(menu.map_view.last_lod == 0, "map full LOD at 100%")
+    menu.close_map()
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

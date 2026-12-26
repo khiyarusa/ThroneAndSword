@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use tns_server::{health_report, open_store, run_demo, start_server, ServerConfig};
+use tns_server::{health_report, open_store, run_demo, run_map_demo, start_server, ServerConfig};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -40,6 +40,34 @@ fn main() {
                 },
                 Err(err) => {
                     eprintln!("demo failed: {err}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        Some("map-demo") => {
+            let mut out = PathBuf::from("map_demo.json");
+            for arg in &args[1..] {
+                if let Some(value) = arg.strip_prefix("--out=") {
+                    out = PathBuf::from(value);
+                }
+            }
+            let snapshot = run_map_demo();
+            match std::fs::write(
+                &out,
+                serde_json::to_string_pretty(&snapshot).unwrap_or_default(),
+            ) {
+                Ok(()) => {
+                    println!(
+                        "map snapshot written to {} ({}x{}, seed {}, hash {})",
+                        out.display(),
+                        snapshot.width,
+                        snapshot.height,
+                        snapshot.seed,
+                        tns_shared::splitmix64(snapshot.seed)
+                    );
+                }
+                Err(err) => {
+                    eprintln!("failed to write {}: {err}", out.display());
                     std::process::exit(1);
                 }
             }

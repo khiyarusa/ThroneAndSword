@@ -256,3 +256,8 @@ pub fn run_demo(ticks: u64) -> Result<SimSnapshot, TnsError> {
     session.advance_ticks(ticks);
     session.snapshot(player)
 }
+
+/// Deterministic stage-03 kingdom map snapshot for the Godot map renderer.
+pub fn run_map_demo() -> tns_shared::MapSnapshot {
+    tns_shared::WorldMap::default_kingdom().snapshot()
+}

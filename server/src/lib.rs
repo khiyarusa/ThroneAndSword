@@ -13,7 +13,7 @@ pub use net::{
     process_line, protocol_supported, start_server, ClientMessage, RunningServer, ServerConfig,
     ServerCore, ServerMessage, TokenBucket,
 };
-pub use session::{run_demo, AuditEntry, GameSession};
+pub use session::{run_demo, run_map_demo, AuditEntry, GameSession};
 pub use store::{open_sqlite, open_store, SqliteStore, Store, StoreError, UserRecord};
 
 use serde::{Deserialize, Serialize};

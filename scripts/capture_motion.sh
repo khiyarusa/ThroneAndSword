@@ -34,6 +34,7 @@ export LIBGL_ALWAYS_SOFTWARE=1
 EXTRA_ARGS=(--lang=fa --quality=weak --motion-dir="$FRAME_DIR" --motion-frames="$FRAMES")
 case "$MODE" in
   sim) EXTRA_ARGS+=(--screen=sim) ;;
+  map) EXTRA_ARGS+=(--screen=map) ;;
   gate)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
     if [ ! -x "$SERVER_BIN" ]; then

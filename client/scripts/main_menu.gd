@@ -117,6 +117,25 @@ var _counter_target: Dictionary = {}
 var _counter_shown: Dictionary = {}
 var _counter_tweens: Dictionary = {}
 var _overlay_tweens: Dictionary = {}
+var map_button: Button
+var map_data: Dictionary = {}
+var map_overlay: Control
+var map_view: Control
+var map_clouds: ColorRect
+var map_clouds_shader: ShaderMaterial
+var map_title: Label
+var map_subtitle: Label
+var map_info_label: Label
+var map_metrics_label: Label
+var map_selected_label: Label
+var map_legend_label: Label
+var map_zoom_in_button: Button
+var map_zoom_out_button: Button
+var map_center_button: Button
+var map_close_button: Button
+var map_hud_accum: float = 0.0
+var map_opened: bool = false
+var stage_label: String = "stage-02"
 
 
 func _ready() -> void:
@@ -133,6 +152,12 @@ func _process(delta: float) -> void:
         # Shader uses TIME; quality uniform drives octave count for weak phones.
         living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
     _animate_motion(delta)
+    if map_overlay != null and map_overlay.visible:
+        map_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+        map_hud_accum += delta
+        if map_hud_accum >= 0.2:
+            map_hud_accum = 0.0
+            _update_map_hud()
     if _tcp != null:
         _tcp.poll()
 
@@ -144,6 +169,9 @@ func _load_theme_data() -> void:
     var sim_raw := FileAccess.get_file_as_string("res://data/sim_demo.json")
     var parsed = JSON.parse_string(sim_raw) if sim_raw != "" else null
     sim_data = parsed if parsed is Dictionary else {}
+    var map_raw := FileAccess.get_file_as_string("res://data/map_demo.json")
+    var parsed_map = JSON.parse_string(map_raw) if map_raw != "" else null
+    map_data = parsed_map if parsed_map is Dictionary else {}
 
 
 func _parse_cli() -> void:
@@ -152,6 +180,8 @@ func _parse_cli() -> void:
             locale_code = arg.trim_prefix("--lang=").to_lower()
         elif arg.begins_with("--quality="):
             quality_tier = arg.trim_prefix("--quality=").to_lower()
+        elif arg.begins_with("--stage-label="):
+            stage_label = arg.trim_prefix("--stage-label=")
         elif arg.begins_with("--server="):
             server_addr = arg.trim_prefix("--server=")
         elif arg.begins_with("--gate-intent="):
@@ -169,6 +199,8 @@ func _handle_cli() -> void:
     var gate_action := "register"
     var gate_order := false
     var playtest := false
+    var open_map_flag := false
+    var map_zoom := 1.0
     var motion_dir := ""
     var motion_frames := 14
     for arg in OS.get_cmdline_user_args():
@@ -182,6 +214,10 @@ func _handle_cli() -> void:
             open_sim_flag = true
         elif arg == "--screen=gate":
             open_gate_flag = true
+        elif arg == "--screen=map":
+            open_map_flag = true
+        elif arg.begins_with("--map-zoom="):
+            map_zoom = float(arg.trim_prefix("--map-zoom="))
         elif arg.begins_with("--gate-user="):
             gate_user = arg.trim_prefix("--gate-user=")
         elif arg.begins_with("--gate-pass="):
@@ -202,6 +238,11 @@ func _handle_cli() -> void:
         open_chronicle(0.0)
     if open_gate_flag:
         open_gate(0.0)
+    if open_map_flag:
+        open_map(0.0)
+        if map_view != null and map_zoom != 1.0:
+            map_view.zoom = clampf(map_zoom, 0.55, 1.85)
+            map_view.queue_redraw()
     if gate_user != "":
         if not open_gate_flag:
             open_gate(0.0)
@@ -254,7 +295,7 @@ func _run_perf_report(path: String) -> void:
         sum += float(s)
     var avg := sum / maxf(1.0, float(samples.size()))
     var report := {
-        "stage": "stage-02",
+        "stage": stage_label,
         "profile": "weak",
         "renderer": ProjectSettings.get_setting("rendering/renderer/rendering_method"),
         "resolution": [get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y],
@@ -566,6 +607,12 @@ func _build_ui() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_bar.add_child(spacer)
 
+    map_button = Button.new()
+    map_button.name = "MapButton"
+    map_button.focus_mode = Control.FOCUS_NONE
+    map_button.pressed.connect(open_map)
+    top_bar.add_child(map_button)
+
     chronicle_button = Button.new()
     chronicle_button.name = "ChronicleButton"
     chronicle_button.focus_mode = Control.FOCUS_NONE
@@ -696,6 +743,7 @@ func _build_ui() -> void:
     _build_settings_overlay()
     _build_sim_overlay()
     _build_gate_overlay()
+    _build_map_overlay()
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -1194,6 +1242,267 @@ func _build_sim_overlay() -> void:
     sim_hash_label.add_theme_font_size_override("font_size", 12)
     sim_hash_label.set_meta("ltr_always", true)
     footer.add_child(sim_hash_label)
+
+
+func _build_map_overlay() -> void:
+    map_overlay = Control.new()
+    map_overlay.name = "MapOverlay"
+    map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_overlay.visible = false
+    add_child(map_overlay)
+
+    map_view = Control.new()
+    map_view.name = "WorldMapView"
+    map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_view.set_script(load("res://scripts/world_map_view.gd"))
+    map_overlay.add_child(map_view)
+    map_view.setup(map_data, strings, _is_rtl())
+    map_view.tile_selected.connect(_on_map_tile_selected)
+
+    map_clouds = ColorRect.new()
+    map_clouds.name = "MapClouds"
+    map_clouds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    map_clouds.color = Color.WHITE
+    map_clouds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    map_clouds_shader = ShaderMaterial.new()
+    map_clouds_shader.shader = load("res://assets/map/map_clouds.gdshader")
+    map_clouds_shader.set_shader_parameter("quality", 0)
+    map_clouds_shader.set_shader_parameter("intensity", 1.0)
+    map_clouds.material = map_clouds_shader
+    map_overlay.add_child(map_clouds)
+
+    # Top HUD bar
+    var top_margin := MarginContainer.new()
+    top_margin.name = "MapTopMargin"
+    top_margin.anchor_left = 0.0
+    top_margin.anchor_right = 1.0
+    top_margin.anchor_top = 0.0
+    top_margin.anchor_bottom = 0.0
+    top_margin.offset_bottom = 92
+    top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_theme_constant_override("margin_left", 24)
+    top_margin.add_theme_constant_override("margin_right", 24)
+    top_margin.add_theme_constant_override("margin_top", 16)
+    map_overlay.add_child(top_margin)
+
+    var top_row := HBoxContainer.new()
+    top_row.name = "MapTopRow"
+    top_row.add_theme_constant_override("separation", 12)
+    top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_child(top_row)
+
+    var title_panel := PanelContainer.new()
+    title_panel.name = "MapTitlePanel"
+    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(title_panel)
+    var title_col := VBoxContainer.new()
+    title_col.add_theme_constant_override("separation", 0)
+    title_panel.add_child(title_col)
+    map_title = Label.new()
+    map_title.name = "MapTitle"
+    map_title.add_theme_color_override("font_color", _color("gold_400"))
+    map_title.add_theme_font_size_override("font_size", 23)
+    title_col.add_child(map_title)
+    map_subtitle = Label.new()
+    map_subtitle.name = "MapSubtitle"
+    map_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    map_subtitle.add_theme_font_size_override("font_size", 12)
+    title_col.add_child(map_subtitle)
+
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_row.add_child(spacer)
+
+    var metrics_panel := PanelContainer.new()
+    metrics_panel.name = "MapMetricsPanel"
+    metrics_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(metrics_panel)
+    var metrics_col := VBoxContainer.new()
+    metrics_col.add_theme_constant_override("separation", 0)
+    metrics_panel.add_child(metrics_col)
+    map_info_label = Label.new()
+    map_info_label.name = "MapInfoLabel"
+    map_info_label.add_theme_color_override("font_color", _color("parchment_200"))
+    map_info_label.add_theme_font_size_override("font_size", 14)
+    metrics_col.add_child(map_info_label)
+    map_metrics_label = Label.new()
+    map_metrics_label.name = "MapMetricsLabel"
+    map_metrics_label.add_theme_color_override("font_color", _color("text_muted"))
+    map_metrics_label.add_theme_font_size_override("font_size", 11)
+    metrics_col.add_child(map_metrics_label)
+
+    var controls_panel := PanelContainer.new()
+    controls_panel.name = "MapControlsPanel"
+    controls_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(controls_panel)
+    var controls_row := HBoxContainer.new()
+    controls_row.name = "MapControlsRow"
+    controls_row.add_theme_constant_override("separation", 6)
+    controls_panel.add_child(controls_row)
+    map_zoom_in_button = Button.new()
+    map_zoom_in_button.name = "MapZoomIn"
+    map_zoom_in_button.custom_minimum_size = Vector2(42, 42)
+    map_zoom_in_button.focus_mode = Control.FOCUS_NONE
+    map_zoom_in_button.pressed.connect(func() -> void: map_view.zoom_by(1.15))
+    controls_row.add_child(map_zoom_in_button)
+    map_zoom_out_button = Button.new()
+    map_zoom_out_button.name = "MapZoomOut"
+    map_zoom_out_button.custom_minimum_size = Vector2(42, 42)
+    map_zoom_out_button.focus_mode = Control.FOCUS_NONE
+    map_zoom_out_button.pressed.connect(func() -> void: map_view.zoom_by(1.0 / 1.15))
+    controls_row.add_child(map_zoom_out_button)
+    map_center_button = Button.new()
+    map_center_button.name = "MapCenterButton"
+    map_center_button.custom_minimum_size = Vector2(86, 42)
+    map_center_button.focus_mode = Control.FOCUS_NONE
+    map_center_button.pressed.connect(func() -> void: map_view.focus_on_city())
+    controls_row.add_child(map_center_button)
+    map_close_button = Button.new()
+    map_close_button.name = "MapCloseButton"
+    map_close_button.custom_minimum_size = Vector2(72, 42)
+    map_close_button.focus_mode = Control.FOCUS_NONE
+    map_close_button.pressed.connect(close_map)
+    controls_row.add_child(map_close_button)
+
+    # Bottom legend/inspection bar
+    var bottom_margin := MarginContainer.new()
+    bottom_margin.name = "MapBottomMargin"
+    bottom_margin.anchor_left = 0.0
+    bottom_margin.anchor_right = 1.0
+    bottom_margin.anchor_top = 1.0
+    bottom_margin.anchor_bottom = 1.0
+    bottom_margin.offset_top = -72
+    bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    bottom_margin.add_theme_constant_override("margin_left", 24)
+    bottom_margin.add_theme_constant_override("margin_right", 24)
+    bottom_margin.add_theme_constant_override("margin_bottom", 14)
+    map_overlay.add_child(bottom_margin)
+
+    var bottom_panel := PanelContainer.new()
+    bottom_panel.name = "MapBottomPanel"
+    bottom_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    bottom_margin.add_child(bottom_panel)
+    var bottom_row := HBoxContainer.new()
+    bottom_row.add_theme_constant_override("separation", 18)
+    bottom_panel.add_child(bottom_row)
+    map_selected_label = Label.new()
+    map_selected_label.name = "MapSelectedLabel"
+    map_selected_label.add_theme_color_override("font_color", _color("gold_400"))
+    map_selected_label.add_theme_font_size_override("font_size", 14)
+    bottom_row.add_child(map_selected_label)
+    map_legend_label = Label.new()
+    map_legend_label.name = "MapLegendLabel"
+    map_legend_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    map_legend_label.add_theme_color_override("font_color", _color("text_muted"))
+    map_legend_label.add_theme_font_size_override("font_size", 13)
+    bottom_row.add_child(map_legend_label)
+    _wire_button_motion(map_overlay)
+
+
+func _map_hud_style() -> StyleBoxFlat:
+    var box := StyleBoxFlat.new()
+    box.bg_color = Color(0.035, 0.072, 0.112, 0.90)
+    box.border_color = _color("gold_700")
+    box.set_border_width_all(1)
+    box.set_corner_radius_all(6)
+    box.shadow_color = Color(0, 0, 0, 0.45)
+    box.shadow_size = 8
+    box.content_margin_left = 14
+    box.content_margin_right = 14
+    box.content_margin_top = 8
+    box.content_margin_bottom = 8
+    return box
+
+
+func _on_map_tile_selected(tile: Vector2i) -> void:
+    _update_map_selection(tile)
+
+
+func _update_map_selection(tile: Vector2i) -> void:
+    if map_view == null:
+        return
+    if tile.x < 0:
+        map_selected_label.text = t("map.no_selection")
+        return
+    var info: Dictionary = map_view.get_tile_info(tile)
+    if info.is_empty():
+        map_selected_label.text = t("map.no_selection")
+        return
+    var terrain_key := str(info.get("terrain_key", "grass"))
+    var parts: Array[String] = [
+        "%s %s, %s %s" % [t("map.coords"), _fmt_int(tile.x), t("map.col"), _fmt_int(tile.y)],
+        t("map.terrain." + terrain_key),
+    ]
+    if info.has("feature"):
+        var feat: Dictionary = info["feature"]
+        var fkind := str(feat.get("kind", ""))
+        var faction := int(feat.get("faction", 1))
+        var faction_key := "neutral"
+        if faction == 0:
+            faction_key = "kingdom"
+        elif faction == 2:
+            faction_key = "barbarian"
+        parts.append("%s (Lv %s • %s)" % [
+            t("map.feature." + fkind), _fmt_int(int(feat.get("level", 1))), t("map.faction." + faction_key)
+        ])
+    map_selected_label.text = " • ".join(parts)
+
+
+func _update_map_hud() -> void:
+    if map_view == null:
+        return
+    var tile: Vector2i = map_view.hover_tile
+    if tile.x < 0 or tile.y < 0 or tile.x >= map_view.map_width or tile.y >= map_view.map_height:
+        tile = Vector2i(map_view.city_x, map_view.city_y)
+    map_info_label.text = "%s %s • %s %s • %s%%" % [
+        t("map.col"), _fmt_int(tile.x), t("map.row"), _fmt_int(tile.y),
+        _fmt_int(int(round(map_view.zoom * 100.0)))
+    ]
+    var lod_key := "map.lod_full" if map_view.last_lod == 0 else ("map.lod_mid" if map_view.last_lod == 1 else "map.lod_far")
+    map_metrics_label.text = "%s • %s: %s • %s: %s" % [
+        t(lod_key),
+        t("map.tiles"), _fmt_int(map_view.last_visible_tiles),
+        t("map.chunks"), _fmt_int(map_view.last_chunks_visible)
+    ]
+
+
+func open_map(duration: float = 0.22) -> void:
+    if map_view == null:
+        return
+    map_overlay.visible = true
+    map_view.set_process(true)
+    map_view.set_locale_data(strings, _is_rtl())
+    _apply_map_copy()
+    map_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        map_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(map_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+    map_opened = true
+    _update_map_hud()
+    _update_map_selection(map_view.selected_tile)
+
+
+func close_map() -> void:
+    map_overlay.visible = false
+
+
+func _apply_map_copy() -> void:
+    if map_overlay == null:
+        return
+    map_title.text = t("map.title")
+    map_subtitle.text = t("map.subtitle")
+    map_zoom_in_button.text = "+"
+    map_zoom_out_button.text = "−"
+    map_center_button.text = t("map.center")
+    map_close_button.text = t("shell.close")
+    map_button.text = t("nav.map")
+    map_legend_label.text = t("map.legend")
+    _apply_direction(map_overlay)
+    _update_map_hud()
+    _update_map_selection(map_view.selected_tile)
 
 
 func _build_gate_overlay() -> void:
@@ -2003,6 +2312,7 @@ func _apply_copy() -> void:
     close_button.text = t("shell.close")
     _apply_sim_copy()
     _apply_gate_copy()
+    _apply_map_copy()
 
 
 func _toggle_language() -> void:

@@ -9,8 +9,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod sim;
+pub mod world;
 
 pub use sim::*;
+pub use world::*;
 
 /// Current wire protocol version. Breaking changes bump this value.
 pub const PROTOCOL_VERSION: u16 = 1;

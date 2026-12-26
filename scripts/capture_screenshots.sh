@@ -29,6 +29,34 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [ "$SCREEN_MODE" = "map" ]; then
+  for lang in fa en; do
+    for zoom in 1.0 0.66; do
+      suffix="_map"
+      extra=""
+      if [ "$zoom" != "1.0" ]; then
+        suffix="_map_overview"
+        extra="--map-zoom=$zoom"
+      fi
+      target="$OUT_DIR/${lang}${suffix}.png"
+      set +e
+      output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
+        "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+        -- --lang="$lang" --screen=map $extra --shot="$target" 2>&1)"
+      status=$?
+      set -e
+      echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
+      if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
+        echo "map screenshot capture failed lang=$lang zoom=$zoom" >&2
+        echo "$output" | tail -20 >&2
+        exit 1
+      fi
+      test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
+    done
+  done
+  exit 0
+fi
+
 if [ "$SCREEN_MODE" = "gate" ]; then
   SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
   if [ ! -x "$SERVER_BIN" ]; then

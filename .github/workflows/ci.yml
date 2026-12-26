@@ -37,6 +37,10 @@ jobs:
         run: |
           cargo run -q -p tns-server -- demo --out=sim_demo_ci.json --ticks=40
           diff -u client/data/sim_demo.json sim_demo_ci.json
+      - name: Deterministic kingdom map matches committed client snapshot
+        run: |
+          cargo run -q -p tns-server -- map-demo --out=map_demo_ci.json
+          diff -u client/data/map_demo.json map_demo_ci.json
 
   client:
     name: Godot client shell + screenshots
@@ -75,28 +79,35 @@ jobs:
         run: bash scripts/capture_screenshots.sh screenshots/stage-01 sim
       - name: Capture stage-02 gate screenshots fa/en (live authoritative server)
         run: bash scripts/capture_screenshots.sh screenshots/stage-02 gate
+      - name: Capture stage-03 map screenshots fa/en (full + fog overview)
+        run: bash scripts/capture_screenshots.sh screenshots/stage-03 map
       - name: Capture motion evidence GIFs (real client frames)
         run: |
           bash scripts/capture_motion.sh screenshots/stage-02/motion/living_shell.gif shell 14
           bash scripts/capture_motion.sh screenshots/stage-02/motion/living_chronicle.gif sim 14
           bash scripts/capture_motion.sh screenshots/stage-02/motion/live_gate.gif gate 14
+          bash scripts/capture_motion.sh screenshots/stage-03/motion/living_map.gif map 14
       - name: Weak-tier performance report (frame time, memory, draw calls)
         run: |
           bash scripts/perf_report.sh docs/perf/stage-00-weak.json
           bash scripts/perf_report.sh docs/perf/stage-01-weak.json sim
           bash scripts/perf_report.sh docs/perf/stage-02-weak.json
-          cat docs/perf/stage-02-weak.json
+          bash scripts/perf_report.sh docs/perf/stage-03-weak.json map
+          cat docs/perf/stage-03-weak.json
       - name: Golden screenshot regression
         run: |
           python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
           python3 scripts/verify_screenshots.py screenshots/stage-01 screenshots/golden fa_chronicle.png en_chronicle.png
           python3 scripts/verify_screenshots.py screenshots/stage-02 screenshots/golden fa_gate.png en_gate.png
+          python3 scripts/verify_screenshots.py screenshots/stage-03 screenshots/golden fa_map.png en_map.png fa_map_overview.png en_map_overview.png
       - name: Upload screenshots and motion evidence
         uses: actions/upload-artifact@v4
         with:
-          name: stage-00-02-screenshots-motion
+          name: stage-00-03-screenshots-motion
           path: |
             screenshots/stage-00/*.png
             screenshots/stage-01/*.png
             screenshots/stage-02/*.png
             screenshots/stage-02/motion/*.gif
+            screenshots/stage-03/*.png
+            screenshots/stage-03/motion/*.gif
