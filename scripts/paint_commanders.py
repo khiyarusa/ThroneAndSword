@@ -93,237 +93,364 @@ def soft_ellipse(base, cx, cy, rx, ry, color, blur=8.0, alpha=1.0):
 
 
 def make_background(pal):
-    """Painted royal backdrop: sky glow, distant citadel, banners, dust."""
+    """Painted royal dusk scene: citadel, banners, cavalry and torchlight."""
     arr = np.zeros((W, W, 4), dtype=np.float32)
     yy, xx = np.mgrid[0:W, 0:W].astype(np.float32) / W
     top = np.array(pal["bg_top"], dtype=np.float32)
     bot = np.array(pal["bg_bot"], dtype=np.float32)
-    t = np.clip(yy * 1.15, 0, 1)[..., None]
+    t = np.clip(yy * 1.25, 0, 1)[..., None]
     col = top * (1 - t) + bot * t
-    # warm sun glow upper-left
-    gx, gy = 0.22, 0.18
-    g = np.exp(-(((xx - gx) * 1.1) ** 2 + ((yy - gy) * 1.4) ** 2) * 7.5)[..., None]
-    col = col + np.array(pal["glow"], dtype=np.float32) * g * 0.95
-    # secondary crimson glow right
-    g2 = np.exp(-(((xx - 0.86) * 1.3) ** 2 + ((yy - 0.55) * 1.5) ** 2) * 6.0)[..., None]
-    col = col + np.array(pal["rim"], dtype=np.float32) * g2 * 0.35
+    gx, gy = 0.20, 0.16
+    g = np.exp(-(((xx - gx) * 1.05) ** 2 + ((yy - gy) * 1.35) ** 2) * 5.0)[..., None]
+    col = col + np.array(pal["glow"], dtype=np.float32) * g * 1.05
+    g2 = np.exp(-(((xx - 0.82) * 1.2) ** 2 + ((yy - 0.55) * 1.5) ** 2) * 5.5)[..., None]
+    col = col + np.array(pal["rim"], dtype=np.float32) * g2 * 0.55
+    band = 0.5 + 0.5 * np.sin(yy * 22.0 + np.sin(xx * 7.0) * 1.7 + pal["seed"])
+    cloud = np.exp(-(((yy - 0.22) * 6.5) ** 2)) * band
+    col = col + np.array([160, 128, 112], dtype=np.float32) * cloud[..., None] * 0.25
     arr[..., :3] = col
     arr[..., 3] = 255
     img = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
 
-    # distant citadel silhouette (domes, minarets, arches)
+    # distant mountain ranges (two hazy layers)
+    for layer_i, (yb, amp, colr, alpha) in enumerate([
+            (0.60, 0.075, (46, 48, 64), 210), (0.68, 0.055, (30, 28, 36), 235)]):
+        m = layer()
+        dm = ImageDraw.Draw(m)
+        rnd = random.Random(pal["seed"] + layer_i * 17)
+        pts = [(0, 512)]
+        x = 0
+        while x <= 512:
+            y = (yb - rnd.uniform(0.0, 1.0) * amp * 3.0 + math.sin(x * 0.03 + layer_i) * amp * 2.2) * 512
+            pts.append((x, y))
+            x += rnd.uniform(14, 34)
+        pts += [(512, 512)]
+        poly(dm, pts, colr + (alpha,))
+        for i in range(1, len(pts) - 2, 2):
+            if pts[i][1] < yb * 512:
+                dm.line([P(pts[i][0], pts[i][1]), P(pts[i][0] - 12, pts[i][1] + 14)], fill=(226, 150, 92, 90), width=int(2.0 * S))
+        composite(img, m, blur=2.2 + layer_i)
+
+    # grand Persian palace / citadel skyline + framing arches
     far = layer()
     d = ImageDraw.Draw(far)
-    sil = (18, 16, 22, 190)
-    # wall
-    poly(d, [(0, 360), (512, 340), (512, 512), (0, 512)], sil)
-    # domes & towers
-    for (bx, by, bw, bh) in [(70, 330, 54, 58), (350, 318, 64, 74), (430, 300, 36, 96), (150, 320, 34, 84)]:
-        d.rectangle([P(bx - bw / 2, by - bh * 0.3), P(bx + bw / 2, by + bh)], fill=sil)
-        ellipse(d, bx, by - bh * 0.3, bw * 0.5, bh * 0.42, sil)
-        if bx in (430, 150):  # minaret
-            d.rectangle([P(bx - 5, by - bh - 60), P(bx + 5, by - bh * 0.3)], fill=sil)
-            ellipse(d, bx, by - bh - 62, 7, 9, sil)
-    # distant banners on poles
-    for (px, py, bw, bh) in [(46, 250, 26, 40), (400, 232, 30, 46), (300, 262, 22, 33)]:
-        d.line([P(px, py), P(px, py + 120)], fill=(24, 18, 18, 220), width=int(2 * S))
-        wave = [(px, py), (px + bw, py + bh * 0.25), (px + bw * 0.85, py + bh * 0.6), (px + bw, py + bh), (px, py + bh * 0.92)]
-        poly(d, wave, (pal["banner"][0], pal["banner"][1], pal["banner"][2], 185))
-    composite(img, far, blur=1.1, alpha=0.85)
+    sil = (20, 16, 22, 235)
+    poly(d, [(0, 512), (0, 290), (288, 300), (276, 512)], (24, 18, 24, 225))
+    poly(d, [(20, 330), (35, 210), (150, 190), (190, 320), (150, 512), (60, 512)], (30, 22, 28, 245))
+    arch = curve_pts([(105, 510), (100, 350), (116, 300), (150, 282), (184, 300), (200, 350), (195, 510)], 16)
+    poly(d, arch, (74, 38, 24, 245))
+    poly(d, [(122, 500), (120, 356), (150, 330), (180, 356), (178, 500)], (150, 78, 32, 200))
+    for k in range(8):
+        ellipse(d, 116 + k * 11, 304 - abs(k - 3.5) * 2, 2.2, 2.2, (54, 150, 156, 220))
+    for (bx, by, bw, bh) in [(392, 318, 62, 66), (448, 288, 40, 98), (330, 330, 46, 52)]:
+        d.rectangle([P(bx - bw / 2, by), P(bx + bw / 2, by + bh)], fill=sil)
+        ellipse(d, bx, by, bw * 0.52, bh * 0.42, sil)
+        ellipse(d, bx - bw * 0.12, by - bh * 0.08, bw * 0.34, bh * 0.22, (pal["banner"][0] // 2, pal["banner"][1] // 2, pal["banner"][2] // 2, 200))
+        d.line([P(bx, by - bh * 0.4), P(bx, by - bh * 0.4 - 26)], fill=(196, 156, 74, 230), width=int(2.2 * S))
+        ellipse(d, bx, by - bh * 0.4 - 28, 3.4, 4.2, (228, 190, 96, 235))
+    for (mx, my, mh) in [(306, 240, 170), (474, 232, 180), (54, 220, 150)]:
+        d.rectangle([P(mx - 7, my), P(mx + 7, my + mh)], fill=(26, 20, 26, 240))
+        ellipse(d, mx, my - 4, 10, 12, (26, 20, 26, 240))
+        d.line([P(mx, my - 16), P(mx, my - 34)], fill=(212, 172, 82, 230), width=int(2.0 * S))
+        d.rectangle([P(mx - 10, my + 46), P(mx + 10, my + 54)], fill=(80, 56, 30, 240))
+        for wy in range(int(my + 70), int(my + 210), 34):
+            ellipse(d, mx, wy, 2.4, 3.6, (255, 190, 92, 220))
+    for k in range(10):
+        wx = 58 + k * 42
+        wy = 312 + (k % 3) * 26
+        if 150 < wx < 330:
+            continue
+        ellipse(d, wx, wy, 2.0, 3.2, (255, 178, 78, 190))
+    composite(img, far, blur=1.5, alpha=0.9)
 
-    # warm bokeh / dust particles
-    rnd = random.Random(pal["seed"])
+    # hanging royal banners on poles behind subject
+    ban = layer()
+    db = ImageDraw.Draw(ban)
+    for (px, py, bw, bh, sway) in [(70, 190, 34, 88, 0.2), (432, 176, 40, 104, -0.16), (112, 230, 24, 62, 0.16), (382, 220, 26, 66, -0.1)]:
+        db.line([P(px, py - 20), P(px, py + 190)], fill=(52, 38, 22, 240), width=int(3.0 * S))
+        ellipse(db, px, py - 22, 4.0, 4.0, (224, 186, 96, 240))
+        wave = [(px, py), (px + bw, py + bh * 0.22), (px + bw * (0.86 + sway), py + bh * 0.55),
+                (px + bw, py + bh * 0.92), (px + bw * 0.52, py + bh * 1.06), (px, py + bh)]
+        poly(db, wave, (pal["banner"][0], pal["banner"][1], pal["banner"][2], 215), outline=(214, 174, 86, 200), width=1.6)
+        ellipse(db, px + bw * 0.48, py + bh * 0.42, bw * 0.20, bw * 0.22, (228, 190, 96, 220))
+        ellipse(db, px + bw * 0.48, py + bh * 0.42, bw * 0.11, bw * 0.12, (90, 22, 26, 230))
+    composite(img, ban, blur=0.8)
+
+    # distant army / cavalry silhouettes on the right ridge
+    army = layer()
+    da = ImageDraw.Draw(army)
+    rnd = random.Random(pal["seed"] + 4)
+    for k in range(9):
+        ax = 300 + k * 19 + rnd.uniform(-3, 3)
+        ay = 352 + rnd.uniform(-6, 8)
+        ellipse(da, ax, ay, 13, 5.5, (18, 14, 16, 230))
+        ellipse(da, ax - 9, ay - 16, 4.0, 5.0, (18, 14, 16, 230))
+        da.line([P(ax - 9, ay - 12), P(ax - 13, ay - 32)], fill=(18, 14, 16, 230), width=int(2.0 * S))
+        da.line([P(ax + 2, ay - 12), P(ax + 5, ay - 46)], fill=(32, 24, 18, 235), width=int(1.8 * S))
+        if k % 3 == 0:
+            poly(da, [(ax + 5, ay - 46), (ax + 21, ay - 39), (ax + 6, ay - 30)], (pal["banner"][0], pal["banner"][1], pal["banner"][2], 220))
+    composite(img, army, blur=1.0)
+
+    # braziers / torches glow at lower left and right
+    fire = layer()
+    df = ImageDraw.Draw(fire)
+    for (fx, fy) in [(46, 450), (466, 440)]:
+        ellipse(df, fx, fy, 42, 52, (255, 128, 40, 80))
+        ellipse(df, fx, fy, 20, 30, (255, 176, 70, 130))
+        ellipse(df, fx, fy + 14, 10, 16, (255, 226, 140, 180))
+        df.line([P(fx - 16, fy + 34), P(fx - 18, fy + 62)], fill=(34, 26, 20, 240), width=int(4.0 * S))
+        df.line([P(fx + 16, fy + 34), P(fx + 18, fy + 62)], fill=(34, 26, 20, 240), width=int(4.0 * S))
+        ellipse(df, fx, fy + 36, 20, 6, (38, 28, 20, 245))
+    composite(img, fire, blur=4.5)
+
+    # warm light shaft cutting diagonally from upper-left
+    shaft = layer()
+    ds = ImageDraw.Draw(shaft)
+    poly(ds, [(30, 0), (196, 0), (330, 512), (104, 512)], (255, 206, 128, 26))
+    poly(ds, [(96, 0), (150, 0), (254, 512), (176, 512)], (255, 220, 156, 20))
+    composite(img, shaft, blur=14.0)
+
+    # embers / dust bokeh
+    rnd = random.Random(pal["seed"] + 8)
     dust = layer()
-    d = ImageDraw.Draw(dust)
-    for _ in range(46):
-        x = rnd.uniform(10, 502)
-        y = rnd.uniform(30, 480)
-        r = rnd.uniform(0.8, 2.8)
-        a = rnd.randint(35, 120)
-        col = (255, 214, 140, a) if rnd.random() < 0.7 else (190, 215, 255, a // 2)
-        ellipse(d, x, y, r, r, col)
-    composite(img, dust, blur=0.6)
+    dd = ImageDraw.Draw(dust)
+    for _ in range(70):
+        x = rnd.uniform(8, 504)
+        y = rnd.uniform(24, 490)
+        r = rnd.uniform(0.7, 2.6)
+        a = rnd.randint(35, 130)
+        col = (255, 204, 126, a) if rnd.random() < 0.72 else (176, 208, 255, a // 2)
+        ellipse(dd, x, y, r, r, col)
+    composite(img, dust, blur=0.5)
     return img
 
-
 def draw_body(base, pal):
-    """Broad shoulders, draped cloak, overlapping lamellar, ornate gold trim."""
-    # --- cloak with fabric folds and light ---
+    """Asymmetric royal torso: flowing cloak, painted lamellar, ornate right spaulder, spear arm."""
     l = layer()
     d = ImageDraw.Draw(l)
-    cloak_pts = curve_pts([(22, 512), (52, 442), (120, 372), (196, 342), (256, 334), (316, 342), (392, 372), (460, 442), (490, 512)], 20)
-    poly(d, cloak_pts, c(pal["cloak"]))
-    # cloak fold shadows/highlights as curved strips clipped by cloak
-    fold_layer = layer()
-    dfold = ImageDraw.Draw(fold_layer)
-    for i, (x0, w) in enumerate([(70, 20), (112, 17), (160, 14), (350, 15), (398, 18), (436, 20)]):
-        fold = curve_pts([(x0, 380), (x0 - 8, 430), (x0 - 3, 512), (x0 + w - 6, 512), (x0 + w - 10, 430), (x0 + w * 0.8, 390)], 12)
-        poly(dfold, fold, c(pal["cloak_dark"], 165))
-        hl = curve_pts([(x0 + 7, 392), (x0 + 2, 450), (x0 + 6, 512)], 10)
-        dfold.line([P(x, y) for x, y in hl], fill=c(pal["cloak"], 235), width=int(5 * S), joint="curve")
+    cloak_pts = curve_pts([(4, 512), (34, 438), (102, 368), (184, 330), (256, 322), (328, 330), (410, 362), (482, 420), (512, 512)], 22)
+    poly(d, cloak_pts, c(pal["cloak_dark"]))
+    panel_l = curve_pts([(4, 512), (30, 430), (96, 364), (170, 334), (214, 346), (190, 412), (150, 476), (112, 512)], 18)
+    poly(d, panel_l, c(pal["cloak"]))
+    panel_r = curve_pts([(300, 342), (376, 350), (456, 392), (512, 452), (512, 512), (392, 512), (356, 430), (320, 380)], 18)
+    poly(d, panel_r, c(pal["cloak_dark"]))
+    poly(d, curve_pts([(320, 348), (392, 362), (466, 408), (506, 464), (470, 470), (402, 420), (334, 384)], 14), c(pal["cloak"]))
     composite(base, l, blur=0.5)
-    # clip folds to cloak silhouette roughly by erasing outside after? keep within curves via blur
-    composite(base, fold_layer, blur=3.0, alpha=0.85)
 
-    # --- torso under armor ---
+    folds = layer()
+    dfold = ImageDraw.Draw(folds)
+    fold_specs = [(58, 430, 12, 0.1), (96, 396, 15, 0.05), (134, 368, 17, 0.02),
+                  (352, 366, 14, -0.04), (392, 386, 16, -0.08), (442, 416, 18, -0.12)]
+    for fx, fy, w, lean in fold_specs:
+        dark = curve_pts([(fx, fy), (fx - 14 + lean * 20, fy + 58), (fx - 22, 512)], 10)
+        dfold.line([P(x, y) for x, y in dark], fill=c(pal["cloak_dark"], 190), width=int(w * 0.95 * S), joint="curve")
+        hi = curve_pts([(fx + w * 0.75, fy + 8), (fx - 8 + lean * 20 + w * 0.6, fy + 64), (fx - 14 + w * 0.6, 512)], 10)
+        dfold.line([P(x, y) for x, y in hi], fill=c(pal["cloak"], 200), width=int(w * 0.38 * S), joint="curve")
+        hi2 = curve_pts([(fx + w * 0.2, fy + 16), (fx - 12 + lean * 20, fy + 80), (fx - 16, 512)], 10)
+        dfold.line([P(x, y) for x, y in hi2], fill=(255, 170, 120, 52), width=int(w * 0.16 * S), joint="curve")
+    composite(base, folds, blur=2.2)
+
+    hem = layer()
+    dh = ImageDraw.Draw(hem)
+    hem_pts = curve_pts([(20, 500), (52, 470), (120, 504), (156, 480)], 14)
+    dh.line([P(x, y) for x, y in hem_pts], fill=c(pal["gold"], 220), width=int(4.0 * S), joint="curve")
+    hem_pts2 = curve_pts([(28, 508), (58, 482), (118, 512)], 12)
+    dh.line([P(x, y) for x, y in hem_pts2], fill=c(pal["gold_dark"], 200), width=int(2.2 * S), joint="curve")
+    for k in range(5):
+        tx = 44 + k * 22
+        ty = 486 + (k % 2) * 6
+        dh.line([P(tx, ty), P(tx - 2, ty + 20)], fill=c(pal["gold"], 210), width=int(2.4 * S))
+        ellipse(dh, tx - 2, ty + 22, 2.6, 3.2, c(pal["gold"], 230))
+    composite(base, hem, blur=0.5)
+
     t = layer()
     dt = ImageDraw.Draw(t)
-    torso = curve_pts([(150, 512), (160, 404), (200, 348), (256, 334), (312, 348), (352, 404), (362, 512)], 20)
+    torso = curve_pts([(128, 512), (142, 426), (178, 356), (226, 334), (288, 334), (340, 356), (372, 424), (384, 512)], 18)
     poly(dt, torso, c(pal["armor_dark"]))
     composite(base, t, blur=0.5)
 
-    # --- overlapping lamellar scales (staggered, rounded bottoms, gold edge) ---
-    arm = layer()
-    da = ImageDraw.Draw(arm)
-    torso_mask = Image.new("L", (W, W), 0)
-    ImageDraw.Draw(torso_mask).polygon([P(x, y) for x, y in torso], fill=255)
-    tm = np.asarray(torso_mask, dtype=np.float32) / 255.0
-    scale_layer = layer()
-    ds = ImageDraw.Draw(scale_layer)
-    rows = 9
-    for r in range(rows):
-        y = 360 + r * 18
-        offset = 12 if (r % 2) else 0
-        for k in range(-6, 7):
-            x = 256 + k * 23 + offset
-            w = 22
-            h = 20
-            # shield-like lamellar plate
-            pts = [(x - w / 2, y), (x + w / 2, y), (x + w / 2, y + h * 0.62), (x + w * 0.28, y + h), (x - w * 0.28, y + h), (x - w / 2, y + h * 0.62)]
-            tone = 0.78 + 0.12 * math.sin((k + r * 0.7) * 1.3)
+    scale = layer()
+    ds = ImageDraw.Draw(scale)
+    for r in range(10):
+        y = 352 + r * 17
+        offset = 11 if (r % 2) else 0
+        for k in range(-7, 8):
+            x = 256 + k * 22 + offset
+            w, h = 23, 21
+            pts = [(x - w / 2, y), (x + w / 2, y), (x + w / 2, y + h * 0.60), (x + w * 0.28, y + h), (x - w * 0.28, y + h), (x - w / 2, y + h * 0.60)]
+            tone = 0.80 + 0.14 * math.sin((k + r * 0.6) * 1.25) + 0.08 * math.sin(r * 0.9)
             base_rgb = c(pal["armor"])[:3]
-            col = (int(base_rgb[0] * tone), int(base_rgb[1] * tone * 0.96), int(base_rgb[2] * tone * 0.9), 255)
+            col = (int(base_rgb[0] * tone), int(base_rgb[1] * tone * 0.95), int(base_rgb[2] * tone * 0.88), 255)
             poly(ds, pts, col)
-            # shadow under plate rim
-            ds.line([P(x - w * 0.46, y + h * 0.66), P(x - w * 0.26, y + h - 1.4), P(x + w * 0.26, y + h - 1.4), P(x + w * 0.46, y + h * 0.66)], fill=(18, 14, 12, 170), width=int(1.6 * S), joint="curve")
-            # gold beaded edge
-            ds.line([P(x - w * 0.48, y + 1.2), P(x + w * 0.48, y + 1.2)], fill=c(pal["gold_dark"], 200), width=int(1.3 * S))
-            ds.line([P(x - w * 0.34, y + 4.5), P(x + w * 0.34, y + 4.5)], fill=(255, 240, 205, 70), width=int(1.1 * S))
-            ellipse(ds, x, y + 10, 1.7, 1.7, c(pal["gold"], 220))
-    # light across chest from upper-left, deep shade to the right
-    arr = np.asarray(scale_layer, dtype=np.float32).copy()
+            ds.line([P(x - w * 0.46, y + h * 0.64), P(x - w * 0.26, y + h - 1.2), P(x + w * 0.26, y + h - 1.2), P(x + w * 0.46, y + h * 0.64)], fill=(14, 11, 10, 185), width=int(1.7 * S), joint="curve")
+            ds.line([P(x - w * 0.48, y + 1.4), P(x + w * 0.48, y + 1.4)], fill=c(pal["gold_dark"], 220), width=int(1.5 * S))
+            ds.line([P(x - w * 0.36, y + 4.8), P(x + w * 0.36, y + 4.8)], fill=(255, 238, 198, 80), width=int(1.1 * S))
+            ellipse(ds, x, y + 10.5, 1.8, 1.8, c(pal["gold"], 230))
+            if (k + r) % 5 == 0:
+                ellipse(ds, x, y + 10.5, 1.1, 1.1, c(pal["accent"], 240))
+    mask = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(mask).polygon([P(x, y) for x, y in torso], fill=255)
+    tm = np.asarray(mask, dtype=np.float32) / 255.0
+    arr = np.asarray(scale, dtype=np.float32).copy()
     yy, xx = np.mgrid[0:W, 0:W].astype(np.float32) / W
-    light = np.clip(1.28 - ((xx - 0.33) * 1.35 + (yy - 0.62) * 0.3), 0.42, 1.18)[..., None]
+    light = np.clip(1.34 - ((xx - 0.30) * 1.55 + (yy - 0.66) * 0.25), 0.36, 1.20)[..., None]
     arr[..., :3] *= light
-    # orange bounce from crimson cloak low on chest
-    arr[..., :3] += np.array([120, 30, 26], dtype=np.float32) * np.exp(-(((xx - 0.5) ** 2) * 12 + ((yy - 0.97) ** 2) * 30))[..., None] * 0.3
-    scale_layer = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
-    sa = np.asarray(scale_layer, dtype=np.float32).copy()
-    sa[..., 3] *= tm
-    scale_layer = Image.fromarray(sa.astype(np.uint8), "RGBA")
-    composite(base, scale_layer, blur=0.35)
+    arr[..., :3] += np.array([130, 32, 24], dtype=np.float32) * np.exp(-(((xx - 0.52) ** 2) * 10 + ((yy - 0.98) ** 2) * 26))[..., None] * 0.26
+    arr[..., :3] += np.array([38, 54, 82], dtype=np.float32) * np.clip(xx - 0.68, 0, 1)[..., None] * 0.35
+    arr[..., 3] *= tm
+    composite(base, Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA"), blur=0.25)
 
-    # --- ornate central placket with embossed medallion and knotwork ---
+    bal = layer()
+    dba = ImageDraw.Draw(bal)
+    strap = [(168, 366), (184, 352), (336, 512), (306, 512)]
+    poly(dba, strap, (58, 34, 20, 255), outline=c(pal["gold_dark"], 220), width=2.4)
+    for k in range(6):
+        t2 = k / 6.0
+        bx = 174 + (318 - 174) * t2
+        by = 358 + (508 - 358) * t2
+        ellipse(dba, bx, by, 4.2, 4.2, c(pal["gold"], 230), outline=c(pal["gold_dark"]), width=1.0)
+        ellipse(dba, bx, by, 1.8, 1.8, c(pal["accent"], 230))
+    composite(base, bal, blur=0.35)
+
     pl = layer()
     dp = ImageDraw.Draw(pl)
-    plack = [(238, 356), (274, 356), (284, 512), (228, 512)]
-    poly(dp, plack, c(pal["gold_dark"]))
-    plack_in = [(243, 360), (269, 360), (277, 512), (235, 512)]
-    poly(dp, plack_in, c(pal["gold"]))
-    # knotwork diamonds
-    for gy in (398, 438, 478):
-        dia = [(256, gy - 13), (269, gy), (256, gy + 13), (243, gy)]
-        poly(dp, dia, c(pal["gold_dark"]))
-        dia2 = [(256, gy - 8), (263, gy), (256, gy + 8), (249, gy)]
-        poly(dp, dia2, c(pal["accent"]))
-        ellipse(dp, 253, gy - 2, 2.0, 2.0, (255, 255, 255, 150))
-    composite(base, pl, blur=0.35)
+    poly(dp, [(236, 350), (276, 350), (288, 512), (224, 512)], c(pal["gold_dark"]))
+    poly(dp, [(242, 354), (270, 354), (279, 512), (233, 512)], c(pal["gold"]))
+    for gy in (392, 430, 468, 506):
+        poly(dp, [(256, gy - 13), (270, gy), (256, gy + 13), (242, gy)], c(pal["gold_dark"]))
+        poly(dp, [(256, gy - 8), (264, gy), (256, gy + 8), (248, gy)], c(pal["accent"]))
+        ellipse(dp, 253, gy - 2, 2.2, 2.2, (255, 255, 255, 170))
+    composite(base, pl, blur=0.3)
 
-    # --- chainmail collar under gorget ---
     ch = layer()
     dch = ImageDraw.Draw(ch)
-    collar_outer = curve_pts([(168, 356), (204, 330), (256, 318), (308, 330), (344, 356), (318, 388), (256, 402), (194, 388)], 18)
-    poly(dch, collar_outer, c(pal["armor_dark"]))
+    collar = curve_pts([(158, 358), (198, 326), (256, 314), (314, 326), (354, 358), (322, 390), (256, 404), (190, 390)], 18)
+    poly(dch, collar, c(pal["armor_dark"]))
     rnd = random.Random(pal["seed"] + 55)
-    for _ in range(240):
-        mx = rnd.uniform(176, 336)
-        my = rnd.uniform(324, 398)
-        col_a = rnd.randint(95, 175)
-        dch.ellipse([P(mx - 3.2, my - 3.2), P(mx + 3.2, my + 3.2)], outline=(col_a, col_a - 12, col_a - 28, 190), width=int(1.3 * S))
-    composite(base, ch, blur=0.45)
+    for _ in range(300):
+        mx = rnd.uniform(166, 346)
+        my = rnd.uniform(322, 400)
+        if abs(mx - 256) > 92:
+            continue
+        col_a = rnd.randint(95, 178)
+        dch.ellipse([P(mx - 3.2, my - 3.2), P(mx + 3.2, my + 3.2)], outline=(col_a, col_a - 12, col_a - 30, 200), width=int(1.3 * S))
+    composite(base, ch, blur=0.4)
+
     g = layer()
     dg = ImageDraw.Draw(g)
-    gorget = curve_pts([(184, 360), (220, 342), (256, 334), (292, 342), (328, 360), (314, 386), (288, 378), (256, 388), (224, 378), (198, 386)], 18)
-    poly(dg, gorget, c(pal["gold"]), outline=c(pal["gold_dark"]), width=2.4)
-    inner = curve_pts([(200, 362), (228, 348), (256, 342), (284, 348), (312, 362), (300, 376), (256, 366), (212, 376)], 16)
+    gorget = curve_pts([(182, 360), (220, 340), (256, 332), (292, 340), (330, 360), (316, 388), (288, 380), (256, 390), (224, 380), (196, 388)], 18)
+    poly(dg, gorget, c(pal["gold"]), outline=c(pal["gold_dark"]), width=2.6)
+    inner = curve_pts([(200, 362), (228, 347), (256, 341), (284, 347), (312, 362), (300, 377), (256, 367), (212, 377)], 16)
     poly(dg, inner, c(pal["gold_dark"]))
     for i in range(7):
         x = 200 + i * 18.6
         y = 362 - abs(i - 3) * 3.0
-        ellipse(dg, x, y, 3.0, 3.0, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.0)
-    composite(base, g, blur=0.35)
+        ellipse(dg, x, y, 3.2, 3.2, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.1)
+        ellipse(dg, x - 1, y - 1, 1.1, 1.1, (255, 255, 255, 180))
+    composite(base, g, blur=0.3)
 
-    # --- pauldrons: layered curved steel lames with gold edging and filigree ---
     sh = layer()
     dsh = ImageDraw.Draw(sh)
-    for side in (-1, 1):
-        cx = 256 + side * 134
-        for k in range(3):
-            cy = 350 + k * 28
-            rx = 72 - k * 9
-            ry = 27 - k * 2
-            pts = []
-            for a in range(0, 181, 8):
-                ang = math.radians(180 + a) if side < 0 else math.radians(360 - a)
-                pts.append((cx + side * k * 2 + math.cos(ang) * rx, cy + math.sin(ang) * ry))
-            # outer plate body
-            ellipse(dsh, cx + side * k * 2, cy, rx, ry, c(pal["armor"]), outline=c(pal["gold_dark"]), width=3.6)
-            ellipse(dsh, cx + side * k * 2, cy - 2, rx * 0.94, ry * 0.88, c(pal["armor"]))
-            # curved highlight
-            dsh.arc([P(cx + side * k * 2 - rx * 0.78, cy - ry * 0.72), P(cx + side * k * 2 + rx * 0.78, cy + ry * 0.55)], 200, 305, fill=(255, 235, 200, 120), width=int(3.0 * S))
-            # gold rim
-            dsh.arc([P(cx + side * k * 2 - rx, cy - ry), P(cx + side * k * 2 + rx, cy + ry)], 185 if side < 0 else 340, 355 if side < 0 else 190, fill=c(pal["gold"]), width=int(4.0 * S))
-            # filigree engraving
-            for j in range(3):
-                ax = cx + side * k * 2 + side * (-24 + j * 24)
-                dsh.arc([P(ax - 12, cy - 8), P(ax + 12, cy + 12)], 190, 350, fill=c(pal["gold_dark"], 185), width=int(2.0 * S))
-            # top crest ridge
-            if k == 0:
-                crest = curve_pts([(cx - side * 20, cy - 24), (cx + side * 26, cy - 32), (cx + side * 54, cy - 18), (cx + side * 20, cy - 14)], 12)
-                poly(dsh, crest, c(pal["gold"]))
-                ellipse(dsh, cx + side * 20, cy - 22, 5.5, 5.5, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.5)
+    # Sculpted layered royal spaulder: fur mantle -> large top plate -> two lames -> gold rim + rivets
+    for k in range(2):
+        cx = 352 + k * 6
+        cy = 348 + k * 26
+        rx = 70 - k * 6
+        ry = 25 - k * 2
+        plate = curve_pts([(cx - rx, cy + ry * 0.35), (cx - rx * 0.72, cy - ry * 0.75), (cx - rx * 0.1, cy - ry * 1.05),
+                           (cx + rx * 0.6, cy - ry * 0.72), (cx + rx, cy + ry * 0.1), (cx + rx * 0.72, cy + ry * 0.95),
+                           (cx, cy + ry * 1.12), (cx - rx * 0.72, cy + ry * 0.9)], 14)
+        poly(dsh, plate, c(pal["armor_dark"]) if k else c(pal["armor_dark"]), outline=c(pal["gold_dark"]), width=2.8)
+        inner_plate = curve_pts([(cx - rx * 0.88, cy + ry * 0.18), (cx - rx * 0.62, cy - ry * 0.55), (cx - rx * 0.05, cy - ry * 0.82),
+                                 (cx + rx * 0.52, cy - ry * 0.52), (cx + rx * 0.84, cy + ry * 0.02), (cx + rx * 0.58, cy + ry * 0.72),
+                                 (cx, cy + ry * 0.86), (cx - rx * 0.62, cy + ry * 0.68)], 14)
+        tone = c(pal["armor"]) if k == 0 else (int(c(pal["armor"])[0] * 0.9), int(c(pal["armor"])[1] * 0.88), int(c(pal["armor"])[2] * 0.86), 255)
+        poly(dsh, inner_plate, tone)
+        # top-light arc + bottom reflected crimson bounce
+        dsh.arc([P(cx - rx * 0.72, cy - ry * 0.72), P(cx + rx * 0.56, cy + ry * 0.42)], 198, 304, fill=(255, 240, 210, 160), width=int(3.0 * S))
+        dsh.arc([P(cx - rx * 0.86, cy - ry * 0.62), P(cx + rx * 0.86, cy + ry * 0.82)], 12, 168, fill=(130, 34, 26, 110), width=int(2.6 * S))
+        # gold edge band
+        dsh.arc([P(cx - rx, cy - ry), P(cx + rx, cy + ry)], 190, 350, fill=c(pal["gold_dark"]), width=int(3.4 * S))
+        dsh.arc([P(cx - rx, cy - ry), P(cx + rx, cy + ry)], 205, 335, fill=c(pal["gold"]), width=int(2.0 * S))
+        # embossed palmette / rivets along the plate
+        for j in range(5):
+            ax = cx - 34 + j * 17
+            ay = cy + 2 + math.sin(j * 0.9) * 3 - k * 2
+            ellipse(dsh, ax, ay, 3.4, 3.4, c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.2)
+            ellipse(dsh, ax - 1.0, ay - 1.0, 1.1, 1.1, (255, 246, 214, 190))
+        if k < 1:
+            dsh.line([P(cx - rx * 0.5, cy + ry * 0.86), P(cx, cy + ry * 1.04), P(cx + rx * 0.5, cy + ry * 0.84)], fill=(16, 12, 10, 185), width=int(2.2 * S), joint="curve")
+    ellipse(dsh, 366, 344, 15, 14, c(pal["gold"]), outline=c(pal["gold_dark"]), width=2.0)
+    for a in range(10):
+        ang = a * math.tau / 10
+        dsh.line([P(366 + math.cos(ang) * 12, 344 + math.sin(ang) * 11), P(366 + math.cos(ang) * 19, 344 + math.sin(ang) * 18)], fill=c(pal["gold"], 230), width=int(2.2 * S))
+    ellipse(dsh, 366, 344, 5.5, 5.5, c(pal["accent"]))
+    ellipse(dsh, 150, 372, 46, 20, c(pal["armor_dark"]), outline=c(pal["gold_dark"]), width=3.0)
+    ellipse(dsh, 146, 369, 38, 15, c(pal["armor"]))
+    dsh.arc([P(108, 355), P(184, 390)], 195, 345, fill=c(pal["gold"]), width=int(3.6 * S))
+    ellipse(dsh, 132, 372, 4.0, 4.0, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.0)
     composite(base, sh, blur=0.45)
 
-    # cloak shoulder drape across left shoulder for asymmetry
-    dr = layer()
-    dd = ImageDraw.Draw(dr)
-    drape = curve_pts([(66, 430), (118, 380), (168, 352), (190, 388), (150, 432), (112, 486), (78, 512), (40, 512)], 16)
-    poly(dd, drape, c(pal["cloak"]), outline=c(pal["gold_dark"]), width=3.0)
-    for i in range(3):
-        hl = curve_pts([(92 + i * 18, 410 + i * 12), (78 + i * 16, 462 + i * 10), (64 + i * 14, 510)], 10)
-        dd.line([P(x, y) for x, y in hl], fill=c(pal["cloak_dark"], 150), width=int(4 * S), joint="curve")
-    composite(base, dr, blur=0.8)
+    clasp = layer()
+    dc = ImageDraw.Draw(clasp)
+    ellipse(dc, 256, 384, 25, 25, c(pal["gold"]), outline=c(pal["gold_dark"]), width=3.0)
+    ellipse(dc, 256, 384, 18, 18, c(pal["gold_dark"]))
+    ellipse(dc, 256, 384, 12, 12, c(pal["accent"]), outline=c(pal["gold"]), width=2.0)
+    for a in range(12):
+        ang = a * math.pi / 6
+        dc.line([P(256 + math.cos(ang) * 12, 384 + math.sin(ang) * 12), P(256 + math.cos(ang) * 18, 384 + math.sin(ang) * 18)], fill=c(pal["gold"]), width=int(2.0 * S))
+    ellipse(dc, 251, 378, 4.0, 4.0, (255, 250, 230, 190))
+    composite(base, clasp, blur=0.3)
 
+    arm = layer()
+    dar = ImageDraw.Draw(arm)
+    dar.line([P(430, 512), P(458, 160)], fill=(82, 56, 30, 255), width=int(9.0 * S))
+    dar.line([P(434, 500), P(460, 176)], fill=(148, 108, 62, 170), width=int(2.6 * S))
+    poly(dar, [(458, 160), (446, 118), (458, 62), (470, 118)], (198, 204, 214, 255), outline=(76, 82, 96, 255), width=2.4)
+    dar.line([P(458, 156), P(458, 74)], fill=(244, 246, 250, 170), width=int(2.0 * S))
+    dar.line([P(448, 150), P(470, 152)], fill=c(pal["gold"]), width=int(5.0 * S))
+    poly(dar, [(462, 140), (508, 162), (486, 186), (462, 174)], (pal["banner"][0], pal["banner"][1], pal["banner"][2], 245), outline=c(pal["gold"], 200), width=2.0)
+    poly(dar, curve_pts([(352, 438), (408, 426), (432, 444), (424, 486), (382, 500), (348, 476)], 12), c(pal["armor_dark"]), outline=c(pal["gold_dark"]), width=2.6)
+    for k in range(4):
+        fx = 372 + k * 13
+        ellipse(dar, fx, 452 + k * 2, 8, 11, c(pal["armor"]), outline=c(pal["gold_dark"]), width=1.8)
+    ellipse(dar, 420, 452, 7, 13, c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.6)
+    composite(base, arm, blur=0.4)
 
-def draw_neck_head(base, pal):
-    # neck
+def draw_neck(base, pal):
     n = layer()
     dn = ImageDraw.Draw(n)
-    neck = curve_pts([(222, 306), (218, 360), (256, 380), (294, 360), (290, 306)], 12)
+    neck = curve_pts([(210, 302), (204, 366), (244, 394), (272, 392), (306, 360), (300, 300)], 12)
     poly(dn, neck, c(pal["skin_dark"]))
-    ellipse(dn, 256, 360, 42, 20, c(pal["skin_shadow"], 150))
+    ellipse(dn, 250, 368, 44, 22, c(pal["skin_shadow"], 165))
+    # tendon highlights
+    dn.line([P(226, 330), P(222, 376)], fill=c(pal["skin"]), width=int(4.0 * S))
+    dn.line([P(282, 326), P(286, 372)], fill=c(pal["skin_shadow"], 180), width=int(5.0 * S))
     composite(base, n, blur=0.8)
 
-    # ears
+
+def draw_neck_head(base, pal, with_neck=True):
+    if with_neck:
+        draw_neck(base, pal)
     e = layer()
     de = ImageDraw.Draw(e)
     for side in (-1, 1):
-        ex = 256 + side * 72
-        ellipse(de, ex, 226, 12, 24, c(pal["skin_dark"]), outline=c(pal["skin_line"]), width=1.6)
-        ellipse(de, ex + side * 2, 226, 5, 12, c(pal["skin_shadow"], 170))
+        ex = 256 + side * (70 if side < 0 else 67)
+        ey = 228 + (2 if side > 0 else 0)
+        ellipse(de, ex, ey, 10, 21, c(pal["skin_dark"]), outline=c(pal["skin_line"]), width=1.5)
+        ellipse(de, ex + side * 1.5, ey, 4, 10, c(pal["skin_shadow"], 185))
     composite(base, e, blur=0.6)
 
-    # face mask shape (classical royal proportions, defined jaw)
     face_pts = curve_pts([
-        (256, 122), (304, 138), (330, 188), (328, 244), (312, 290),
-        (284, 328), (256, 342), (228, 328), (200, 290), (184, 244), (182, 188), (208, 138),
+        (250, 116), (290, 126), (316, 160), (324, 208), (318, 254), (302, 294),
+        (282, 330), (256, 344), (232, 332), (209, 308), (188, 274), (176, 230),
+        (182, 182), (206, 138),
     ], 22)
     fm = layer()
     df = ImageDraw.Draw(fm)
     poly(df, face_pts, c(pal["skin"]))
     composite(base, fm)
 
-    # smooth face shading with clipped numpy gradients + painterly light form
     mask = Image.new("L", (W, W), 0)
     ImageDraw.Draw(mask).polygon([P(x, y) for x, y in face_pts], fill=255)
     m = np.asarray(mask, dtype=np.float32) / 255.0
@@ -332,149 +459,153 @@ def draw_neck_head(base, pal):
     shade_col = np.array(c(pal["skin_shadow"])[:3], dtype=np.float32)
     dark_col = np.array(c(pal["skin_dark"])[:3], dtype=np.float32)
     hi_col = np.array(c(pal["skin_hi"])[:3], dtype=np.float32)
-    # key light from upper-left, deep shadow on right side of face
-    side_shadow = np.clip((xx - 0.47) * 2.6 + (yy - 0.34) * 0.6, 0, 1)[..., None]
-    face_rgb = base_col * (1 - side_shadow * 0.72) + dark_col * (side_shadow * 0.72)
-    # eye socket + brow ridge shadow
-    for sx in (0.37, 0.63):
-        sock = np.exp(-(((xx - sx) ** 2) * 190 + ((yy - 0.435) ** 2) * 520))[..., None]
-        face_rgb = face_rgb * (1 - sock * 0.42) + shade_col * sock * 0.42
-    # temple / under-turban shadow
-    top_sh = np.clip((0.30 - yy) * 3.2, 0, 1)[..., None]
-    face_rgb = face_rgb * (1 - top_sh * 0.30) + shade_col * top_sh * 0.30
-    # cheek and forehead highlight from key light
-    hi_mask = (np.exp(-(((xx - 0.315) ** 2) * 95 + ((yy - 0.31) ** 2) * 130))
-               + np.exp(-(((xx - 0.34) ** 2) * 130 + ((yy - 0.50) ** 2) * 220)) * 0.8
-               + np.exp(-(((xx - 0.50) ** 2) * 300 + ((yy - 0.265) ** 2) * 500)) * 0.45)[..., None]
-    face_rgb = face_rgb * (1 - np.clip(hi_mask, 0, 1) * 0.34) + hi_col * np.clip(hi_mask, 0, 1) * 0.34
-    # cheek hollow + jaw shade
-    hollow = np.exp(-(((np.abs(xx - 0.5) - 0.085) ** 2) * 280 + ((yy - 0.545) ** 2) * 190))[..., None]
-    face_rgb = face_rgb * (1 - hollow * 0.24) + shade_col * hollow * 0.24
-    # warm bounce light on jaw edge
-    bounce = np.exp(-(((np.abs(xx - 0.5) - 0.115) ** 2) * 420 + ((yy - 0.60) ** 2) * 170))[..., None]
-    face_rgb = face_rgb + np.array(c(pal["blush"])[:3], dtype=np.float32) * bounce * 0.16
+    side_shadow = np.clip((xx - 0.43) * 3.4 + (yy - 0.34) * 0.55, 0, 1)[..., None]
+    face_rgb = base_col * (1 - side_shadow * 0.86) + dark_col * (side_shadow * 0.86)
+    # warm key light sweeping across the lit left cheek / brow
+    key_warm = np.exp(-(((xx - 0.30) ** 2) * 34 + ((yy - 0.44) ** 2) * 28))[..., None]
+    face_rgb = face_rgb * (1 - key_warm * 0.30) + hi_col * key_warm * 0.30
+    for sx in (0.365, 0.625):
+        sock = np.exp(-(((xx - sx) ** 2) * 210 + ((yy - 0.438) ** 2) * 560))[..., None]
+        face_rgb = face_rgb * (1 - sock * 0.46) + shade_col * sock * 0.46
+    top_sh = np.clip((0.295 - yy) * 3.4, 0, 1)[..., None]
+    face_rgb = face_rgb * (1 - top_sh * 0.34) + shade_col * top_sh * 0.34
+    hi_mask = (np.exp(-(((xx - 0.305) ** 2) * 85 + ((yy - 0.305) ** 2) * 120))
+               + np.exp(-(((xx - 0.33) ** 2) * 120 + ((yy - 0.505) ** 2) * 210)) * 0.85
+               + np.exp(-(((xx - 0.50) ** 2) * 260 + ((yy - 0.255) ** 2) * 460)) * 0.50
+               + np.exp(-(((xx - 0.285) ** 2) * 420 + ((yy - 0.61) ** 2) * 130)) * 0.35)[..., None]
+    hi_mask = np.clip(hi_mask, 0, 1)
+    face_rgb = face_rgb * (1 - hi_mask * 0.40) + hi_col * hi_mask * 0.40
+    hollow = np.exp(-(((np.abs(xx - 0.5) - 0.088) ** 2) * 260 + ((yy - 0.555) ** 2) * 180))[..., None]
+    face_rgb = face_rgb * (1 - hollow * 0.30) + shade_col * hollow * 0.30
+    bounce = np.exp(-(((np.abs(xx - 0.5) - 0.112) ** 2) * 420 + ((yy - 0.61) ** 2) * 170))[..., None]
+    face_rgb = face_rgb + np.array(c(pal["blush"])[:3], dtype=np.float32) * bounce * 0.18
+    # warm/red cheeks + nose + forehead cooler highlight
+    cheek_glow = np.exp(-(((np.abs(xx - 0.5) - 0.065) ** 2) * 320 + ((yy - 0.535) ** 2) * 300))[..., None]
+    face_rgb = face_rgb * (1 - cheek_glow * 0.18) + np.array(c(pal["blush"])[:3], dtype=np.float32) * cheek_glow * 0.18
+    # skin micro-texture / pores
+    rng = np.random.default_rng(pal["seed"] + 3)
+    pores = rng.normal(0, 1, (W, W)).astype(np.float32)
+    pores = np.asarray(Image.fromarray(((pores * 24) + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float32) / 255.0 - 0.5
+    face_rgb = face_rgb + pores[..., None] * 5.0 * m[..., None]
+    # jaw stubble tint
+    stubble = (np.clip((yy - 0.575) * 9.0, 0, 1) * np.exp(-(((xx - 0.5) ** 2) * 22)))[..., None]
+    face_rgb = face_rgb * (1 - stubble * 0.22) + np.array([64, 58, 62], dtype=np.float32) * stubble * 0.22
     arr = np.asarray(base, dtype=np.float32).copy()
     arr[..., :3] = arr[..., :3] * (1 - m[..., None]) + face_rgb * m[..., None]
     base.paste(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA"))
 
-    # nose bridge light plan and brow highlight
-    soft_ellipse(base, 210, 258, 22, 12, c(pal["blush"], 42), blur=8)
-    soft_ellipse(base, 302, 258, 22, 12, c(pal["blush"], 34), blur=8)
-    soft_ellipse(base, 236, 164, 42, 15, c(pal["skin_hi"], 52), blur=9)
-    soft_ellipse(base, 256, 343, 26, 13, c(pal["skin_shadow"], 110), blur=5)
-
+    soft_ellipse(base, 206, 262, 22, 12, c(pal["blush"], 46), blur=8)
+    soft_ellipse(base, 300, 260, 22, 12, c(pal["blush"], 34), blur=8)
+    soft_ellipse(base, 232, 166, 42, 14, c(pal["skin_hi"], 50), blur=9)
+    soft_ellipse(base, 256, 344, 26, 13, c(pal["skin_shadow"], 120), blur=5)
 
 def draw_eyes(base, pal):
     l = layer()
     d = ImageDraw.Draw(l)
-    eye_y = 224
+    eye_y = 228
     for side in (-1, 1):
-        cx = 256 + side * 35
-        # deep eye socket and upper-lid shadow
-        ellipse(d, cx + side * 2, eye_y - 3, 27, 14, c(pal["skin_shadow"], 120))
-        ellipse(d, cx + side * 2, eye_y - 8, 25, 8, c(pal["skin_shadow"], 95))
-    composite(base, l, blur=2.7)
+        cx = 256 + side * 31
+        ellipse(d, cx + side, eye_y - 2, 24, 12, c(pal["skin_shadow"], 140))
+        ellipse(d, cx + side * 3, eye_y - 8, 22, 7, c(pal["skin_shadow"], 110))
+        d.line([P(cx + side * 22, eye_y - 2), P(cx + side * 29, eye_y - 4)], fill=c(pal["skin_shadow"], 110), width=int(1.6 * S))
+        d.line([P(cx + side * 22, eye_y + 2), P(cx + side * 29, eye_y + 4)], fill=c(pal["skin_shadow"], 90), width=int(1.4 * S))
+    composite(base, l, blur=2.4)
     e = layer()
     de = ImageDraw.Draw(e)
     for side in (-1, 1):
-        cx = 256 + side * 35
-        # narrow almond eye shape
-        eye_pts = curve_pts([(cx - 21, eye_y + 2), (cx - 9, eye_y - 6.5), (cx + 8, eye_y - 6), (cx + 20, eye_y + 2.5), (cx + 8, eye_y + 6), (cx - 9, eye_y + 6)], 12)
+        cx = 256 + side * 33
+        sq = 0.96 if side > 0 else 1.0
+        eye_pts = curve_pts([(cx - 15.0, eye_y + 1.6), (cx - 7.0, eye_y - 4.2 * sq), (cx + 6.0, eye_y - 4.8 * sq),
+                             (cx + 15.0, eye_y + 1.4), (cx + 6.5, eye_y + 4.2), (cx - 7.0, eye_y + 4.4)], 12)
         poly(de, eye_pts, c(pal["sclera"]))
-        # soft shadow from upper lid across the sclera
-        ellipse(de, cx, eye_y - 5, 19, 4.5, c(pal["skin_shadow"], 90))
-        # iris (partly tucked under upper lid, focused gaze)
-        ix = cx - side * 1.5
-        ellipse(de, ix, eye_y, 7.0, 7.2, c(pal["iris"]), outline=c(pal["iris_dark"]), width=1.4)
-        ellipse(de, ix, eye_y, 3.1, 3.5, (12, 9, 8, 255))
-        ellipse(de, ix - 2.2, eye_y - 2.2, 1.7, 1.7, (255, 248, 232, 215))
-        # iris warm lower rim
-        de.arc([P(ix - 5.5, eye_y - 5.5), P(ix + 5.5, eye_y + 5.5)], 25, 155, fill=c(pal["gold"], 120), width=int(1.2 * S))
-        # heavy upper eyelid + lashes
-        top = curve_pts([(cx - 23, eye_y + 2.5), (cx - 10, eye_y - 8.5), (cx + 9, eye_y - 8), (cx + 23, eye_y + 3)], 14)
-        de.line([P(x, y) for x, y in top], fill=c(pal["line"]), width=int(3.1 * S), joint="curve")
-        # upper lid crease
-        crease = curve_pts([(cx - 18, eye_y - 10), (cx - 4, eye_y - 14.5), (cx + 12, eye_y - 13), (cx + 21, eye_y - 8)], 12)
-        de.line([P(x, y) for x, y in crease], fill=c(pal["skin_line"], 160), width=int(1.4 * S), joint="curve")
-        # lower lid line and subtle bag shadow
-        bottom = curve_pts([(cx - 18, eye_y + 5), (cx, eye_y + 8.2), (cx + 18, eye_y + 4.5)], 10)
-        de.line([P(x, y) for x, y in bottom], fill=c(pal["skin_line"], 180), width=int(1.1 * S), joint="curve")
-        bag = curve_pts([(cx - 15, eye_y + 12), (cx, eye_y + 14.5), (cx + 15, eye_y + 11)], 10)
-        de.line([P(x, y) for x, y in bag], fill=c(pal["skin_shadow"], 100), width=int(1.4 * S), joint="curve")
-        # inner corner tear duct
-        ellipse(de, cx - side * 20, eye_y + 3, 2.2, 1.8, c(pal["skin_dark"], 190))
-        # thick expressive eyebrow with hair strokes
-        by = eye_y - 20 - (3 if side < 0 else 0)
-        brow_pts = [(cx - 25, by + 5), (cx - 11, by - 3), (cx + 10, by - 5), (cx + 26, by + 2), (cx + 25, by + 8), (cx + 9, by + 3), (cx - 10, by + 3), (cx - 24, by + 11)]
+        ellipse(de, cx, eye_y - 3.6, 14.0, 3.2, c(pal["skin_shadow"], 120))
+        ellipse(de, cx - side * 9, eye_y + 1.2, 4.6, 3.0, (96, 60, 44, 100))
+        ix = cx - side * 1.8 - 0.6
+        ellipse(de, ix, eye_y - 0.4, 5.0, 5.2, c(pal["iris"]), outline=c(pal["iris_dark"]), width=1.3)
+        ellipse(de, ix, eye_y - 0.4, 2.4, 2.8, (10, 8, 7, 255))
+        ellipse(de, ix - 1.6, eye_y - 1.9, 1.25, 1.25, (255, 248, 230, 230))
+        de.arc([P(ix - 4.0, eye_y - 4.0), P(ix + 4.0, eye_y + 3.8)], 20, 160, fill=c(pal["gold"], 110), width=int(0.9 * S))
+        top = curve_pts([(cx - 16.0, eye_y + 1.8), (cx - 7.5, eye_y - 5.6 * sq), (cx + 6.5, eye_y - 5.8 * sq), (cx + 16.5, eye_y + 1.5)], 14)
+        de.line([P(x, y) for x, y in top], fill=c(pal["line"]), width=int(3.0 * S), joint="curve")
+        crease = curve_pts([(cx - 14, eye_y - 9.0), (cx - 3, eye_y - 12.5), (cx + 11, eye_y - 11.0), (cx + 17, eye_y - 6.0)], 12)
+        de.line([P(x, y) for x, y in crease], fill=c(pal["skin_line"], 175), width=int(1.5 * S), joint="curve")
+        bottom = curve_pts([(cx - 14, eye_y + 4.5), (cx, eye_y + 6.8), (cx + 14, eye_y + 4.0)], 10)
+        de.line([P(x, y) for x, y in bottom], fill=c(pal["skin_line"], 185), width=int(1.1 * S), joint="curve")
+        bag = curve_pts([(cx - 13, eye_y + 10.5), (cx, eye_y + 12.4), (cx + 13, eye_y + 9.6)], 10)
+        de.line([P(x, y) for x, y in bag], fill=c(pal["skin_shadow"], 120), width=int(1.5 * S), joint="curve")
+        ellipse(de, cx - side * 16.0, eye_y + 2.2, 2.1, 1.7, c(pal["skin_dark"], 200))
+        by = eye_y - 19 - (2 if side > 0 else 0)
+        inner = cx - side * 24
+        outer = cx + side * 24
+        brow_pts = [(inner, by + 8), (inner + side * 8, by + 1), (cx, by - 3), (outer - side * 6, by - 1),
+                    (outer, by + 5), (outer - side * 5, by + 7), (cx, by + 3), (inner + side * 9, by + 7)]
         poly(de, brow_pts, c(pal["brow"]))
         rnd = random.Random(pal["seed"] + 90 + side)
-        for _ in range(14):
-            bx = cx + rnd.uniform(-20, 18)
-            de.line([P(bx, by + rnd.uniform(0, 5)), P(bx + side * rnd.uniform(2, 5), by - rnd.uniform(3, 6))], fill=c(pal["beard_hi"], 120), width=int(1.0 * S))
-    composite(base, e, blur=0.28)
-
+        for _ in range(18):
+            bx = inner + rnd.uniform(0, 46)
+            de.line([P(bx, by + rnd.uniform(0, 5)), P(bx + side * rnd.uniform(2, 5), by - rnd.uniform(3, 6))], fill=c(pal["beard_hi"], 125), width=int(0.9 * S))
+    composite(base, e, blur=0.3)
 
 def draw_nose_lips(base, pal):
     l = layer()
     d = ImageDraw.Draw(l)
-    # side-plane shadow of the nose, broader on the right
-    poly(d, curve_pts([(260, 214), (267, 246), (274, 262), (270, 270), (258, 273), (248, 268), (250, 250), (254, 214)], 14), c(pal["skin_shadow"], 135))
-    poly(d, curve_pts([(248, 264), (243, 268), (245, 272), (252, 272)], 8), c(pal["skin_shadow"], 140))
-    ellipse(d, 258, 271, 16, 6.5, c(pal["skin_shadow"], 130))
-    composite(base, l, blur=1.7)
+    poly(d, curve_pts([(261, 208), (269, 242), (277, 260), (271, 270), (259, 274), (250, 268), (254, 246), (256, 208)], 14), c(pal["skin_shadow"], 125))
+    poly(d, curve_pts([(273, 220), (280, 248), (286, 264), (277, 272), (271, 262), (269, 242), (264, 220)], 12), c(pal["skin_dark"], 95))
+    poly(d, curve_pts([(247, 265), (241, 269), (243, 273), (251, 273)], 8), c(pal["skin_shadow"], 155))
+    ellipse(d, 258, 272, 17, 6.8, c(pal["skin_shadow"], 140))
+    composite(base, l, blur=1.6)
     hi = layer()
     dh = ImageDraw.Draw(hi)
-    dh.line([P(249, 208), P(247, 244), P(250, 256)], fill=c(pal["skin_hi"], 200), width=int(4.2 * S))
-    ellipse(dh, 252, 263, 6.5, 5.5, c(pal["skin_hi"], 205))
-    ellipse(dh, 247, 259, 3.0, 2.4, (255, 240, 220, 140))
-    composite(base, hi, blur=1.1)
-    # nostril wings and dark nostrils
+    dh.line([P(249, 206), P(247, 236), P(251, 252)], fill=c(pal["skin_hi"], 120), width=int(3.2 * S))
+    ellipse(dh, 252, 262, 5.0, 4.2, c(pal["skin_hi"], 150))
+    ellipse(dh, 246, 256, 2.2, 2.0, (255, 242, 224, 110))
+    composite(base, hi, blur=1.8)
     nl = layer()
     dn = ImageDraw.Draw(nl)
-    ellipse(dn, 241, 268, 6.5, 5.0, c(pal["skin_dark"], 210))
-    ellipse(dn, 271, 267, 6.5, 5.0, c(pal["skin_dark"], 230))
-    ellipse(dn, 243, 270, 3.4, 2.2, c(pal["nose_dark"], 235))
-    ellipse(dn, 268, 270, 3.4, 2.2, c(pal["nose_dark"], 235))
-    # nasolabial folds
-    dn.line([P(230, 274), P(222, 294)], fill=c(pal["skin_shadow"], 110), width=int(2.2 * S))
-    dn.line([P(284, 274), P(292, 294)], fill=c(pal["skin_shadow"], 140), width=int(2.2 * S))
-    ellipse(dn, 256, 282, 3.2, 6.0, c(pal["skin_shadow"], 100))
-    composite(base, nl, blur=0.7)
+    ellipse(dn, 243, 268, 5.0, 3.6, c(pal["skin_dark"], 150))
+    ellipse(dn, 270, 267, 5.6, 3.8, c(pal["skin_dark"], 170))
+    ellipse(dn, 243, 270, 2.4, 1.5, c(pal["nose_dark"], 205))
+    ellipse(dn, 268, 270, 2.6, 1.6, c(pal["nose_dark"], 215))
+    ellipse(dn, 256, 272, 13, 3.6, c(pal["skin_shadow"], 90))
+    # nasolabial folds + cheek crease
+    dn.line([P(232, 274), P(222, 294)], fill=c(pal["skin_shadow"], 85), width=int(1.8 * S))
+    dn.line([P(283, 274), P(294, 294)], fill=c(pal["skin_shadow"], 110), width=int(1.8 * S))
+    composite(base, nl, blur=1.15)
 
-    # stern lips with cupid's bow
+    # stern thin lips
     lp = layer()
     dl = ImageDraw.Draw(lp)
-    upper = curve_pts([(232, 297), (244, 289), (252, 291), (256, 290), (260, 291), (268, 289), (280, 297), (268, 301), (256, 299), (244, 301)], 10)
-    lower = curve_pts([(237, 299), (256, 301), (275, 299), (267, 309), (256, 312), (245, 309)], 10)
+    upper = curve_pts([(231, 298), (244, 292), (252, 294), (256, 293), (260, 294), (268, 292), (281, 298), (268, 302), (256, 301), (244, 302)], 10)
+    lower = curve_pts([(238, 300), (256, 302), (274, 300), (266, 307), (256, 309), (246, 307)], 10)
     poly(dl, upper, c(pal["lip_upper"]))
     poly(dl, lower, c(pal["lip_lower"]))
-    ellipse(dl, 256, 306, 10, 2.4, c(pal["skin_hi"], 85))
-    dl.line([P(233, 297), P(245, 299), P(256, 298), P(267, 299), P(279, 297)], fill=c(pal["line"], 205), width=int(2.1 * S), joint="curve")
-    composite(base, lp, blur=0.3)
-    # chin shadow under lower lip
-    soft_ellipse(base, 256, 317, 20, 5, c(pal["skin_shadow"], 125), blur=2.0)
-
+    ellipse(dl, 256, 305, 9, 1.8, c(pal["skin_hi"], 90))
+    dl.line([P(234, 298), P(245, 300), P(256, 299), P(267, 300), P(278, 298)], fill=c(pal["line"], 180), width=int(1.7 * S), joint="curve")
+    composite(base, lp, blur=0.25)
+    soft_ellipse(base, 256, 315, 18, 4.5, c(pal["skin_shadow"], 130), blur=1.8)
+    # chin cleft + highlight
+    soft_ellipse(base, 250, 330, 12, 7, c(pal["skin_hi"], 42), blur=4.0)
+    ImageDraw.Draw(base).line([P(256, 320), P(256, 332)], fill=c(pal["skin_shadow"], 110), width=int(1.6 * S))
 
 def draw_hair_beard(base, pal):
-    """Layered full beard/moustache: shaded mass, strand strokes, sheen."""
+    """Layered beard/moustache with wavy locks, hundreds of strands and sheen."""
     long_beard = pal["beard_len"] > 0.5
     l = layer()
     d = ImageDraw.Draw(l)
     beard_col = c(pal["beard"])
-    # sideburns framing the face
     for side in (-1, 1):
-        poly(d, curve_pts([(256 + side * 64, 226), (256 + side * 75, 244), (256 + side * 72, 286), (256 + side * 58, 304), (256 + side * 54, 260)], 12), beard_col)
-    # jaw beard: covers lower jaw, joins moustache; fuller for long style
+        pts = curve_pts([(256 + side * 60, 220), (256 + side * 73, 240), (256 + side * 72, 286), (256 + side * 55, 310),
+                         (256 + side * 50, 262), (256 + side * 54, 238)], 12)
+        poly(d, pts, beard_col)
     if long_beard:
-        pts = curve_pts([(190, 262), (203, 294), (226, 305), (244, 293), (256, 289), (268, 293), (286, 305), (309, 294), (322, 262),
-                         (320, 300), (302, 334), (278, 360), (256, 382), (234, 360), (210, 334), (192, 300)], 16)
+        pts = curve_pts([(192, 258), (204, 292), (227, 306), (244, 295), (256, 289), (268, 295), (285, 306), (308, 292), (320, 258),
+                         (321, 302), (307, 340), (288, 370), (270, 387), (256, 396), (242, 387), (224, 370), (205, 340), (191, 302)], 18)
     else:
-        pts = curve_pts([(192, 262), (204, 292), (228, 303), (245, 293), (256, 289), (267, 293), (284, 303), (308, 292), (320, 262),
-                         (316, 298), (296, 326), (274, 344), (256, 352), (238, 344), (216, 326), (196, 298)], 16)
+        pts = curve_pts([(194, 258), (207, 292), (230, 305), (245, 295), (256, 290), (267, 295), (282, 305), (305, 292), (318, 258),
+                         (317, 298), (301, 330), (278, 350), (256, 357), (234, 350), (211, 330), (195, 298)], 18)
     poly(d, pts, beard_col)
     composite(base, l, blur=0.6)
 
-    # beard form shading (angled light from upper-left, darker edges/right)
     bm = Image.new("L", (W, W), 0)
     ImageDraw.Draw(bm).polygon([P(x, y) for x, y in pts], fill=255)
     bm_arr = np.asarray(bm, dtype=np.float32) / 255.0
@@ -482,128 +613,161 @@ def draw_hair_beard(base, pal):
     bcol = np.array(c(pal["beard"])[:3], dtype=np.float32)
     bhi = np.array(c(pal["beard_hi"])[:3], dtype=np.float32)
     bdk = np.array(c(pal["beard_dark"])[:3], dtype=np.float32)
-    lit = np.clip(1.0 - ((xx - 0.37) * 2.6 + (yy - 0.56) * 1.2), 0, 1)[..., None]
+    lit = np.clip(1.15 - ((xx - 0.36) * 2.8 + (yy - 0.56) * 1.3), 0, 1)[..., None]
     brgb = bdk * (1 - lit) + bcol * lit
-    sheen = np.exp(-(((xx - 0.40) ** 2) * 60 + ((yy - 0.655) ** 2) * 260))[..., None]
-    brgb = brgb * (1 - sheen * 0.45) + bhi * sheen * 0.45
+    sheen = np.exp(-(((xx - 0.39) ** 2) * 55 + ((yy - 0.65) ** 2) * 240))[..., None]
+    brgb = brgb * (1 - sheen * 0.50) + bhi * sheen * 0.50
+    rim = np.clip((xx - 0.63) * 6.0, 0, 1)[..., None]
+    brgb += np.array([120, 58, 30], dtype=np.float32) * rim * 0.25
     arr = np.asarray(base, dtype=np.float32).copy()
     arr[..., :3] = arr[..., :3] * (1 - bm_arr[..., None]) + brgb * bm_arr[..., None]
     base.paste(Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA"))
 
-    # moustache swept out over the beard, with falloff at corners
     m = layer()
     dm = ImageDraw.Draw(m)
     for side in (-1, 1):
-        mp = [(256, 281), (256 + side * 20, 282), (256 + side * 36, 292), (256 + side * 40, 301), (256 + side * 28, 302), (256 + side * 10, 294), (256, 290)]
+        mp = [(256, 282), (256 + side * 21, 283), (256 + side * 38, 293), (256 + side * 43, 303),
+              (256 + side * 29, 304), (256 + side * 10, 296), (256, 291)]
         poly(dm, curve_pts(mp, 12), c(pal["mustache"]))
-    ellipse(dm, 256, 320, 12, 10, c(pal["mustache"]))
+    ellipse(dm, 256, 321, 12, 10, c(pal["mustache"]))
     composite(base, m, blur=0.45)
 
-    # layered strand strokes over the whole beard
     st = layer()
     ds = ImageDraw.Draw(st)
     rnd = random.Random(pal["seed"] + 7)
-    y_bottom = 380 if long_beard else 350
-    for _ in range(210):
-        x = rnd.uniform(194, 318)
-        y = rnd.uniform(286, y_bottom)
-        # keep near jaw silhouette
-        if abs(x - 256) > 62 - (y - 300) * 0.28:
+    y_bottom = 392 if long_beard else 354
+    for _ in range(430):
+        x = rnd.uniform(188, 324)
+        y = rnd.uniform(282, y_bottom)
+        if abs(x - 256) > 68 - (y - 300) * 0.29:
             continue
-        length = rnd.uniform(5, 18)
-        dx = (x - 256) / 55.0 * 5.0 + rnd.uniform(-3, 3)
-        col = bhi if rnd.random() < 0.32 else bdk
-        a = rnd.randint(60, 165)
-        ds.line([P(x, y), P(x + dx, y + length)], fill=(int(col[0]), int(col[1]), int(col[2]), a), width=int(rnd.uniform(1.0, 2.2) * S))
-    # moustache hair strokes
+        length = rnd.uniform(6, 22)
+        dx = (x - 256) / 55.0 * 6.0 + math.sin(y * 0.09 + _ * 0.7) * 2.6 + rnd.uniform(-3, 3)
+        col = bhi if rnd.random() < 0.30 else bdk
+        a = rnd.randint(40, 135)
+        ds.line([P(x, y), P(x + dx * 0.5, y + length * 0.55), P(x + dx, y + length)],
+                fill=(int(col[0]), int(col[1]), int(col[2]), a), width=int(rnd.uniform(0.9, 2.1) * S), joint="curve")
     for side in (-1, 1):
-        for _ in range(26):
-            t = rnd.random()
-            x = 256 + side * (4 + t * 34)
-            y = 284 + t * 14 + rnd.uniform(-2, 2)
-            ds.line([P(x, y), P(x + side * rnd.uniform(2, 5), y + rnd.uniform(3, 8))], fill=(int(bhi[0]), int(bhi[1]), int(bhi[2]), rnd.randint(50, 130)), width=int(1.1 * S))
+        for _ in range(34):
+            tt = rnd.random()
+            x = 256 + side * (4 + tt * 38)
+            y = 285 + tt * 16 + rnd.uniform(-2, 2)
+            ds.line([P(x, y), P(x + side * rnd.uniform(2, 5), y + rnd.uniform(3, 9))],
+                    fill=(int(bhi[0]), int(bhi[1]), int(bhi[2]), rnd.randint(50, 140)), width=int(1.1 * S))
     composite(base, st, blur=0.2)
 
     if pal.get("grey", 0) > 0:
         gr = layer()
         dg = ImageDraw.Draw(gr)
         rnd = random.Random(pal["seed"] + 21)
-        for _ in range(int(95 * pal["grey"])):
-            x = rnd.uniform(204, 308)
-            y = rnd.uniform(294, y_bottom - 4)
+        for _ in range(int(150 * pal["grey"])):
+            x = rnd.uniform(200, 312)
+            y = rnd.uniform(292, y_bottom - 4)
             if abs(x - 256) > 58 - (y - 300) * 0.25:
                 continue
-            dg.line([P(x, y), P(x + rnd.uniform(-3, 3), y + rnd.uniform(5, 15))], fill=(218, 212, 200, rnd.randint(55, 150)), width=int(1.25 * S))
+            dg.line([P(x, y), P(x + rnd.uniform(-4, 4), y + rnd.uniform(5, 17))], fill=(224, 218, 206, rnd.randint(60, 160)), width=int(1.3 * S))
         composite(base, gr, blur=0.2)
-    # temple hair shadow under headwear
-    soft_ellipse(base, 256, 150, 72, 20, c(pal["hair"], 145), blur=5)
-
+    soft_ellipse(base, 256, 150, 72, 20, c(pal["hair"], 155), blur=5)
 
 def draw_turban(base, pal):
-    """Layered royal turban with wraps, jewel, aigrette/crest."""
+    """Ornate royal headwear: layered turban with brocade, jewel, plume; or steel helmet with coif."""
     l = layer()
     d = ImageDraw.Draw(l)
     tc = c(pal["turban"])
     td = c(pal["turban_dark"])
     th = c(pal["turban_hi"])
     if pal["headwear"] == "helmet":
-        # iron helmet dome with gold rim and nasal
-        dome = curve_pts([(180, 188), (186, 132), (226, 96), (286, 96), (326, 132), (332, 188), (256, 176)], 16)
-        poly(d, dome, c(pal["helmet"]), outline=c(pal["gold"]), width=3.0)
-        ellipse(d, 240, 130, 34, 18, (225, 228, 232, 60))
-        # gold brow band + nasal guard
-        poly(d, curve_pts([(180, 186), (256, 172), (332, 186), (330, 202), (256, 188), (182, 202)], 12), c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.6)
-        poly(d, [(252, 184), (260, 184), (259, 232), (256, 240), (253, 232)], c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.2)
-        ellipse(d, 256, 180, 8, 8, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.4)
-        # fur mantle around helmet/neck
-        fur = curve_pts([(150, 240), (168, 306), (200, 330), (256, 342), (312, 330), (344, 306), (362, 240), (330, 300), (256, 316), (182, 300)], 14)
+        # chainmail aventail behind helmet
+        coif = curve_pts([(150, 246), (156, 312), (196, 352), (256, 368), (316, 352), (356, 312), (362, 246), (330, 300), (256, 316), (182, 300)], 14)
+        poly(d, coif, c(pal["armor_dark"]))
+        rnd = random.Random(pal["seed"] + 19)
+        for _ in range(260):
+            mx = rnd.uniform(152, 360)
+            my = rnd.uniform(250, 360)
+            if abs(mx - 256) > 108 - (my - 260) * 0.4:
+                continue
+            a = rnd.randint(90, 170)
+            d.ellipse([P(mx - 3.2, my - 3.2), P(mx + 3.2, my + 3.2)], outline=(a + 36, a + 30, a + 12, 190), width=int(1.3 * S))
+        dome = curve_pts([(176, 188), (184, 128), (224, 92), (288, 92), (330, 126), (336, 188), (256, 174)], 16)
+        poly(d, dome, c(pal["helmet"]), outline=c(pal["gold"]), width=3.4)
+        ellipse(d, 236, 128, 36, 18, (232, 236, 240, 70))
+        dome_shade = curve_pts([(262, 96), (300, 104), (330, 130), (336, 186), (300, 176), (282, 132)], 12)
+        poly(d, dome_shade, (18, 20, 26, 95))
+        # damascened gold calligraphy band + brow band
+        band = curve_pts([(178, 178), (256, 162), (334, 178), (332, 198), (256, 182), (180, 198)], 12)
+        poly(d, band, c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.8)
+        for i in range(11):
+            x = 190 + i * 13
+            y = 180 - math.sin((i / 10.0) * math.pi) * 10
+            d.line([P(x, y - 4), P(x + 5, y + 1), P(x, y + 5)], fill=c(pal["gold_dark"]), width=int(1.4 * S))
+        # nasal guard + brow gem
+        poly(d, [(252, 182), (261, 182), (260, 232), (256, 242), (253, 232)], c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.3)
+        ellipse(d, 256, 178, 9, 9, c(pal["accent"]), outline=c(pal["gold_dark"]), width=1.6)
+        ellipse(d, 253, 175, 2.2, 2.2, (255, 255, 255, 200))
+        # spike & crimson horsehair crest
+        d.line([P(256, 92), P(256, 58)], fill=c(pal["gold"]), width=int(3.0 * S))
+        crest = curve_pts([(256, 62), (282, 38), (318, 42), (304, 66), (280, 78), (266, 94)], 10)
+        poly(d, crest, c(pal["plume"]), outline=c(pal["gold_dark"]), width=1.6)
+        ellipse(d, 256, 56, 4.0, 4.0, c(pal["gold"]))
+        # rich fur collar around neck
+        fur = curve_pts([(142, 258), (164, 326), (200, 350), (256, 362), (312, 350), (348, 326), (370, 258), (332, 314), (256, 330), (180, 314)], 14)
         poly(d, fur, c(pal["fur"]))
         rnd = random.Random(pal["seed"] + 3)
-        for _ in range(130):
-            fx = rnd.uniform(156, 356)
-            fy = rnd.uniform(256, 334)
-            if abs(fx - 256) > 70 and fy > 315:
+        for _ in range(210):
+            fx = rnd.uniform(148, 364)
+            fy = rnd.uniform(262, 354)
+            if abs(fx - 256) > 86 and fy > 322:
                 continue
-            fl = rnd.uniform(5, 12)
-            fc = (215, 202, 180, rnd.randint(90, 180)) if rnd.random() < 0.4 else (70, 56, 44, rnd.randint(80, 150))
-            d.line([P(fx, fy), P(fx + rnd.uniform(-2, 2), fy + fl)], fill=fc, width=int(1.4 * S))
+            fl = rnd.uniform(5, 13)
+            fc = (222, 208, 184, rnd.randint(90, 190)) if rnd.random() < 0.42 else (66, 52, 40, rnd.randint(80, 160))
+            d.line([P(fx, fy), P(fx + rnd.uniform(-2, 2), fy + fl)], fill=fc, width=int(1.5 * S))
     else:
-        # turban volume: stacked wraps leaning right
-        base_pts = curve_pts([(256, 68), (322, 88), (346, 140), (336, 184), (286, 170), (226, 170), (176, 184), (166, 140), (190, 88)], 18)
+        base_pts = curve_pts([(256, 62), (324, 82), (350, 138), (338, 184), (286, 168), (226, 168), (174, 184), (162, 138), (188, 82)], 18)
         poly(d, base_pts, td)
         wraps = [
-            [(170, 150), (198, 106), (268, 92), (334, 124), (340, 158), (292, 136), (226, 136)],
-            [(174, 124), (208, 84), (282, 72), (336, 104), (322, 126), (272, 102), (216, 110)],
-            [(190, 98), (224, 66), (288, 58), (328, 84), (302, 98), (258, 84), (216, 90)],
+            [(164, 152), (192, 104), (266, 88), (336, 120), (342, 158), (292, 134), (224, 134)],
+            [(170, 126), (204, 82), (280, 68), (338, 100), (324, 124), (272, 100), (214, 108)],
+            [(184, 100), (218, 66), (284, 56), (328, 80), (304, 96), (258, 82), (214, 88)],
+            [(202, 78), (234, 48), (278, 40), (304, 54), (286, 70), (252, 66), (224, 74)],
         ]
         for i, wp in enumerate(wraps):
             pts = curve_pts(wp, 16)
             col = tc if i % 2 == 0 else td
             poly(d, pts, col)
-            # cloth fold highlight line
             hl = curve_pts([(wp[1][0] + 10, wp[1][1] + 6), (wp[2][0], wp[2][1] + 8), (wp[3][0] - 10, wp[3][1] + 4)], 12)
-            d.line([P(x, y) for x, y in hl], fill=(th[0], th[1], th[2], 150), width=int(2.4 * S), joint="curve")
-        # turban lower band with gold embroidery
-        band = curve_pts([(178, 168), (256, 152), (334, 168), (332, 186), (256, 172), (180, 186)], 14)
-        poly(d, band, c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.6)
-        for i in range(7):
-            x = 190 + i * 22
-            y = 178 - math.sin((i / 6.0) * math.pi) * 8
-            ellipse(d, x, y, 2.2, 2.2, c(pal["accent"]))
-        # jewel at center front
-        ellipse(d, 256, 176, 11, 12, c(pal["accent"]), outline=c(pal["gold"]), width=3.0)
-        ellipse(d, 252, 172, 3.2, 3.2, (255, 255, 255, 200))
-        # aigrette / plume crest
+            d.line([P(x, y) for x, y in hl], fill=(th[0], th[1], th[2], 165), width=int(2.6 * S), joint="curve")
+            # woven gold stripe along lower edge of some wraps
+            if i in (0, 2):
+                gl = curve_pts([(wp[0][0] + 14, wp[0][1] + 4), (wp[2][0], wp[2][1] - 10), (wp[3][0] - 14, wp[3][1] + 2)], 12)
+                d.line([P(x, y) for x, y in gl], fill=c(pal["gold"], 180), width=int(1.8 * S), joint="curve")
+        band = curve_pts([(174, 166), (256, 148), (338, 166), (336, 188), (256, 172), (176, 188)], 14)
+        poly(d, band, c(pal["gold"]), outline=c(pal["gold_dark"]), width=1.8)
+        for i in range(9):
+            x = 186 + i * 17.5
+            y = 177 - math.sin((i / 8.0) * math.pi) * 9
+            ellipse(d, x, y, 2.4, 2.4, c(pal["accent"]) if i % 2 else c(pal["gold_dark"]))
+        # central jewel in ornate gold setting
+        ellipse(d, 256, 174, 13, 14, c(pal["gold_dark"]))
+        ellipse(d, 256, 174, 10.5, 11.5, c(pal["accent"]), outline=c(pal["gold"]), width=2.4)
+        ellipse(d, 252, 170, 3.0, 3.0, (255, 255, 255, 210))
+        # aigrette / plume + pearl chain
         if pal.get("crest", True):
-            crest = curve_pts([(252, 66), (266, 34), (290, 26), (300, 40), (282, 56), (266, 76)], 10)
-            poly(d, crest, c(pal["plume"]))
-            ellipse(d, 290, 36, 5, 5, c(pal["gold"]))
-            d.line([P(256, 66), P(262, 28)], fill=c(pal["gold"]), width=int(2.6 * S))
+            for k, off in enumerate((0, 8, -7)):
+                crest = curve_pts([(254 + off * 0.4, 60), (270 + off, 26 + abs(off)), (296 + off, 18 + abs(off) * 2),
+                                   (304 + off, 34 + abs(off)), (282 + off, 52), (266 + off * 0.5, 74)], 10)
+                pc = c(pal["plume"])
+                col = pc if k == 0 else (pc[0] // 2, pc[1] // 2, pc[2] // 2, 230)
+                poly(d, crest, col, outline=c(pal["gold_dark"], 200), width=1.2)
+            ellipse(d, 296, 30, 5, 5, c(pal["gold"]))
+            d.line([P(256, 62), P(262, 22)], fill=c(pal["gold"]), width=int(2.8 * S))
+        # side tassel & chain
+        for k in range(4):
+            d.line([P(330, 168 + k * 3), P(342 + k * 2, 192 + k * 7)], fill=c(pal["gold"], 220), width=int(2.4 * S))
+            ellipse(d, 342 + k * 2, 194 + k * 7, 2.6, 3.0, c(pal["accent"]))
     composite(base, l, blur=0.4)
-    # painterly rim light along headwear top-left
     r = layer()
     dr = ImageDraw.Draw(r)
-    dr.arc([P(176, 74), P(336, 214)], 200, 300, fill=(255, 218, 150, 130), width=int(3.5 * S))
+    dr.arc([P(172, 70), P(338, 214)], 200, 300, fill=(255, 218, 150, 140), width=int(3.6 * S))
     composite(base, r, blur=1.8)
 
 
@@ -647,7 +811,7 @@ def finish(img, pal):
     """Painterly grade: oil filter, brush grain, warm rim light, vignette."""
     small = img.resize((512, 512), Image.LANCZOS)
     oil = kuwahara(small, 2)
-    blended = Image.blend(small.convert("RGB"), oil, 0.62)
+    blended = Image.blend(small.convert("RGB"), oil, 0.50)
     # fine painterly strokes: directional noise stretched diagonally
     arr = np.asarray(blended, dtype=np.float32).copy()
     rng = np.random.default_rng(pal["seed"])
@@ -660,7 +824,7 @@ def finish(img, pal):
     streak = np.asarray(Image.fromarray(((streak * 26) + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.1)), dtype=np.float32) / 255.0 - 0.5
     # direction stretch: average along diagonal
     streak = (streak + np.roll(np.roll(streak, 1, axis=0), 1, axis=1) + np.roll(np.roll(streak, -1, axis=0), -1, axis=1)) / 3.0
-    grain = (n_coarse * 22.0 + n_fine * 6.0 + streak * 20.0)
+    grain = (n_coarse * 8.0 + n_fine * 2.2 + streak * 9.0)
     arr += grain[..., None]
     # warm rim light top-left and cool fill bottom-right
     yy, xx = np.mgrid[0:512, 0:512].astype(np.float32) / 512.0
@@ -672,7 +836,7 @@ def finish(img, pal):
     vig = np.clip(1.0 - ((((xx - 0.5) * 1.22) ** 2 + ((yy - 0.48) * 1.18) ** 2) ** 0.5 - 0.40) * 0.95, 0.52, 1.0)[..., None]
     arr *= vig
     # rich filmic contrast curve
-    arr = np.clip((arr - 118.0) * 1.10 + 126.0, 0, 255)
+    arr = np.clip((arr - 118.0) * 1.06 + 124.0, 0, 255)
     # subtle painterly warm-cool split tone
     arr[..., 0] += 4.0
     arr[..., 2] -= 3.0
@@ -744,39 +908,40 @@ PALETTES = {
 }
 
 
+HEAD_POSE = {
+    "ardeshir": (-5.5, 19.0, -2.0),
+    "shapur": (4.5, -15.0, -1.0),
+    "farrokh": (-3.5, 12.0, -3.0),
+    "kianoush": (4.8, -13.0, -2.0),
+}
+
+
+
+
 def paint(name, pal):
     img = make_background(pal)
     draw_body(img, pal)
-    # cloak clasp medallion (sun-lion stylised royal seal)
-    clasp = layer()
-    dc = ImageDraw.Draw(clasp)
-    ellipse(dc, 256, 386, 26, 26, c(pal["gold"]), outline=c(pal["gold_dark"]), width=3.2)
-    ellipse(dc, 256, 386, 19, 19, c(pal["gold_dark"]))
-    ellipse(dc, 256, 386, 13, 13, c(pal["accent"]), outline=c(pal["gold"]), width=2.2)
-    for a in range(12):
-        ang = a * math.pi / 6
-        x1 = 256 + math.cos(ang) * 13
-        y1 = 386 + math.sin(ang) * 13
-        x2 = 256 + math.cos(ang) * 19
-        y2 = 386 + math.sin(ang) * 19
-        dc.line([P(x1, y1), P(x2, y2)], fill=c(pal["gold"]), width=int(2.0 * S))
-    ellipse(dc, 251, 380, 4.5, 4.5, (255, 250, 230, 185))
-    composite(img, clasp, blur=0.3)
-
-    draw_neck_head(img, pal)
-    draw_eyes(img, pal)
-    draw_nose_lips(img, pal)
-    draw_hair_beard(img, pal)
-    draw_turban(img, pal)
-    # small rim-light accents on shoulders and hair
+    draw_neck(img, pal)
+    head = layer()
+    draw_neck_head(head, pal, False)
+    draw_eyes(head, pal)
+    draw_nose_lips(head, pal)
+    draw_hair_beard(head, pal)
+    draw_turban(head, pal)
+    tilt, shiftx, shifty = HEAD_POSE.get(name, (-4.0, 12.0, -2.0))
+    if tilt != 0.0:
+        head = head.rotate(tilt, resample=Image.BICUBIC, center=(256 * S, 330 * S))
+    if shiftx != 0.0 or shifty != 0.0:
+        head = head.transform(head.size, Image.AFFINE, (1, 0, -shiftx * S, 0, 1, -shifty * S), resample=Image.BICUBIC)
+    img.alpha_composite(head)
+    # foreground rim light on shoulder/spear + drifting embers
     rim = layer()
     dr = ImageDraw.Draw(rim)
-    dr.arc([P(140, 342), P(260, 452)], 190, 285, fill=(255, 208, 132, 110), width=int(4 * S))
+    dr.arc([P(140, 342), P(260, 452)], 190, 285, fill=(255, 208, 132, 130), width=int(4.2 * S))
     composite(img, rim, blur=2.4)
     pal = dict(pal)
     pal["name"] = name
     finish(img, pal)
-
 
 def main():
     for nm, pal in PALETTES.items():
