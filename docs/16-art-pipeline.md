@@ -107,3 +107,10 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
 - کیفیت حرکت: anticipation و follow-through در مهارت‌ها و ساخت/ارتقای ساختمان؛ انیمیشن‌ها loop تمیز بدون برش محسوس.
 - شواهد: علاوه بر اسکرین‌شات fa/en، ضبط کوتاه حرکت (ویدیو/GIF) از مارش، زندگی شهر و نبرد در هر مرحله‌ی بصری؛ موز حرکت را می‌بیند، فقط عکس ثابت کافی نیست.
 - بودجه‌ی انیمیشن per-tier: تعداد فریم/استخوان/ذره سقف‌دار؛ تیر weak همان حس سلطنتی و زنده را با ذره و سایه‌ی کمتر نگه می‌دارد، نه با حذف زندگی صحنه.
+
+
+## Art Pass 1 — painted 2D illustration pipeline (2026-12-27)
+- Commander portraits: `scripts/paint_commanders.py` builds each original royal Persian commander from layered vector shapes + clipped numpy light/mask shading (skin planes, eye sockets, cheek/forehead highlights, nose planes, stern lips, layered beard strands, lamellar armour, pauldrons, turban/helmet, jewel, rim light), painted citadel/banner/dust backdrop, Kuwahara oil-paint pass, brush grain and filmic grade at 3x supersample -> 512x512. Build-time only (Pillow+numpy); client ships PNGs. Four original characters, no Lilith likeness/name/trade dress. Provenance + SHA-256 in SOURCES.md.
+- World/city ground: `scripts/gen_world_ground.py` and `scripts/gen_city_ground.py` paint one continuous pre-blended isometric ground image per scene from the authoritative map/city layout (continuous low-frequency biome blending, road edges, river banks/foam, cobble/plaza/garden detail, no checkerboard tile grid); rendered as one atlas draw for weak phones.
+- Map/city props: `scripts/gen_map_props.py` and `scripts/gen_city_props.py` generate original painted prop sprites (trees/cypress/flowers/rocks/reeds, banners/lanterns/crates/rugs/citizens/animals) packed into local atlases with SHA-256 rows in SOURCES.md.
+- UI ornaments: `scripts/gen_ui_assets.py` generates 9-slice gold-trimmed navy/crimson panels and buttons, painted resource/power/VIP/quest/chat icons and medallion frames, applied through the Godot theme so every existing slice screen shares the rich royal frame language.
