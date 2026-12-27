@@ -41,33 +41,46 @@ def panel(name, top, bot, gem=(54, 150, 156), size=96, margin=24):
     S = size * 3
     base = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(base)
-    m = margin * 3
-    # drop shadow edge + outer dark gold + bright gold bevel + inner dark bevel
-    d.rounded_rectangle([2, 4, S - 3, S - 1], radius=18, fill=(0, 0, 0, 150))
-    d.rounded_rectangle([4, 2, S - 5, S - 5], radius=18, fill=GOLD_DK)
-    d.rounded_rectangle([8, 6, S - 9, S - 9], radius=15, fill=GOLD)
-    d.rounded_rectangle([13, 11, S - 14, S - 14], radius=11, fill=(10, 18, 28, 255))
-    # gradient fill (center stays a clean uniform vertical gradient so 9-slice is seamless)
+    # drop shadow + layered antique-gold frame (dark outer, bright bevel, inner shadow)
+    d.rounded_rectangle([2, 5, S - 3, S - 1], radius=20, fill=(0, 0, 0, 165))
+    d.rounded_rectangle([3, 2, S - 5, S - 5], radius=19, fill=(64, 42, 14, 255))
+    d.rounded_rectangle([6, 5, S - 7, S - 8], radius=16, fill=GOLD_DK)
+    d.rounded_rectangle([9, 8, S - 10, S - 11], radius=14, fill=GOLD)
+    d.rounded_rectangle([11, 9, S - 12, S - 13], radius=13, fill=GOLD_HI + (150,))
+    d.rounded_rectangle([14, 12, S - 15, S - 15], radius=11, fill=(10, 18, 28, 255))
+    # inner gradient fill (uniform vertical gradient so 9-slice stays seamless)
     inner = grad_rect(S - 34, S - 34, top, bot, radius=8, alpha=248)
+    arr = np.asarray(inner, dtype=np.float32)
+    # woven royal-cloth sheen bands (stretch horizontally like fabric threads)
+    for y in (int(arr.shape[0] * 0.20), int(arr.shape[0] * 0.52), int(arr.shape[0] * 0.82)):
+        arr[y:y + 2, :, :3] = np.clip(arr[y:y + 2, :, :3] + 16.0, 0, 255)
+        arr[y + 2:y + 4, :, :3] = np.clip(arr[y + 2:y + 4, :, :3] - 10.0, 0, 255)
+    inner = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
     base.alpha_composite(inner, (17, 15))
-    # inner gold hairline
-    d.rounded_rectangle([20, 18, S - 21, S - 21], radius=8, outline=(212, 172, 82, 140), width=2)
-    # compact corner filigree strictly inside the 9-slice corner margin (<=14px at 1x)
+    # inner gold hairline + deep inset edge
+    d.rounded_rectangle([20, 18, S - 21, S - 21], radius=8, outline=(236, 202, 118, 170), width=2)
+    d.rounded_rectangle([23, 21, S - 24, S - 24], radius=7, outline=(6, 12, 20, 190), width=2)
+    # corner filigree: scroll arcs + gold rosette with gem (kept inside the 24px 9-slice margin)
     for sx, sy in [(1, 1), (-1, 1), (1, -1), (-1, -1)]:
-        x0 = 6 if sx > 0 else S - 46
-        y0 = 6 if sy > 0 else S - 46
-        x1 = 46 if sx > 0 else S - 6
-        y1 = 46 if sy > 0 else S - 6
-        d.arc([x0, y0, x1, y1], 0, 360, fill=GOLD_DK + (205,), width=4)
-        d.arc([x0 + 6, y0 + 6, x1 - 6, y1 - 6], 0, 360, fill=GOLD_HI + (225,), width=3)
-        gx = 20 if sx > 0 else S - 20
-        gy = 20 if sy > 0 else S - 20
-        d.ellipse([gx - 8, gy - 8, gx + 8, gy + 8], fill=GOLD_DK)
-        d.ellipse([gx - 5, gy - 5, gx + 5, gy + 5], fill=gem)
-        d.ellipse([gx - 2, gy - 3, gx + 2, gy], fill=(230, 252, 252, 220))
+        cx = 22 if sx > 0 else S - 22
+        cy = 22 if sy > 0 else S - 22
+        x0 = 4 if sx > 0 else S - 68
+        y0 = 4 if sy > 0 else S - 68
+        x1 = 68 if sx > 0 else S - 4
+        y1 = 68 if sy > 0 else S - 4
+        d.arc([x0, y0, x1, y1], 0, 360, fill=GOLD_DK + (230,), width=5)
+        d.arc([x0 + 6, y0 + 6, x1 - 6, y1 - 6], 0, 360, fill=GOLD_HI + (235,), width=3)
+        # leaf scrolls fanning into the frame
+        for ang in (0, 90, 180, 270):
+            a = math.radians(ang)
+            px, py = cx + math.cos(a) * 14, cy + math.sin(a) * 14
+            d.ellipse([px - 4, py - 4, px + 4, py + 4], fill=GOLD + (210,))
+        d.ellipse([cx - 10, cy - 10, cx + 10, cy + 10], fill=(54, 38, 12, 255))
+        d.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=GOLD)
+        d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], fill=gem)
+        d.ellipse([cx - 2, cy - 3, cx + 2, cy], fill=(235, 252, 250, 235))
     out = base.resize((size, size), Image.LANCZOS)
     out.save(OUT / name, optimize=True)
-
 
 def button(name, top, bot, border, size=64, margin=16, gem=(54, 150, 156)):
     S = size * 3

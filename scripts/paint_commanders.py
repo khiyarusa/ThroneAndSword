@@ -811,9 +811,17 @@ def finish(img, pal):
     """Painterly grade: oil filter, brush grain, warm rim light, vignette."""
     small = img.resize((512, 512), Image.LANCZOS)
     oil = kuwahara(small, 2)
-    blended = Image.blend(small.convert("RGB"), oil, 0.50)
-    # fine painterly strokes: directional noise stretched diagonally
+    blended = Image.blend(small.convert("RGB"), oil, 0.56)
+    # local contrast (oil-paint edge definition) + soft glow around warm highlights
     arr = np.asarray(blended, dtype=np.float32).copy()
+    soft = np.asarray(blended.filter(ImageFilter.GaussianBlur(2.2)), dtype=np.float32)
+    arr = arr + (arr - soft) * 0.22
+    lum = arr.mean(axis=2, keepdims=True)
+    hi_glow = np.clip((lum - 170.0) / 85.0, 0.0, 1.0)
+    arr = arr + hi_glow * np.array([28.0, 18.0, 4.0], dtype=np.float32)
+    # deeper cloth/fur shadows: crush low-mid tones into rich royal darks
+    shadow = np.clip((110.0 - lum) / 110.0, 0.0, 1.0)
+    arr = arr * (1.0 - shadow * 0.14) + np.array([8.0, 12.0, 22.0], dtype=np.float32) * shadow * 0.14
     rng = np.random.default_rng(pal["seed"])
     # coarse + fine canvas noise
     n_coarse = rng.normal(0, 1, (128, 128)).astype(np.float32)

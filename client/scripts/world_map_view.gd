@@ -660,6 +660,9 @@ func _draw() -> void:
             draw_texture_rect_region(sprites_tex, _feature_dest(cx, "palm_cluster", sscale), _sprite_rect("palm_cluster"))
             sprite_draws += 1
 
+    if lod <= 1:
+        _draw_city_plates(vp_size)
+
     # Stage 07: marching columns, real-time battles and camp status overlays.
     if draw_full_detail or lod == 1:
         _draw_camp_status(vp_size, lod)
@@ -681,9 +684,6 @@ func _draw() -> void:
             _draw_birds(vp_size)
     else:
         last_water_glints = 0
-
-    if lod <= 1:
-        _draw_city_plates(vp_size)
 
     # Hover / selected tile highlight (gold diamond outline).
     if hover_tile.x >= 0 and hover_tile.x < map_width and hover_tile.y >= 0 and hover_tile.y < map_height:
@@ -1318,6 +1318,14 @@ func _draw_battles(vp: Vector2) -> void:
                     var fl := 0.5 + 0.5 * sin(elapsed * 14.0 + float(col2))
                     _bsp("spark", meet, (21.0 + fl * 12.0) * s, Color(1.0, 0.90, 0.58, 0.70 + 0.30 * fl))
                     _bsp("slash", meet, (26.0 + fl * 10.0) * s, Color(1.0, 0.94, 0.72, 0.50 + 0.35 * fl))
+        # mounted commanders flanking the lines with warm presence glow
+        var cmd_pos := center + Vector2(-146.0 * s, -4.0 * s)
+        var cmd_bob := absf(sin(elapsed * 5.5)) * 2.0 * s
+        _bsp("glow", cmd_pos + Vector2(-4.0 * s, -34.0 * s), 150.0 * s, Color(0.96, 0.68, 0.28, 0.12 + pulse * 0.06))
+        _draw_figure(cmd_pos, 1.24 * s, 1.0, "cavalry", 0.35, 0.35 * maxf(0.0, sin(elapsed * 3.8)))
+        var chief_pos := center + Vector2(146.0 * s, -4.0 * s)
+        _bsp("glow", chief_pos + Vector2(4.0 * s, -34.0 * s), 140.0 * s, Color(0.72, 0.22, 0.18, 0.10 + pulse * 0.05))
+        _draw_figure(chief_pos, 1.12 * s, -1.0, "barbarian", 1.1, 0.35 * maxf(0.0, sin(elapsed * 3.4 + 1.2)))
         # banners behind each line
         _draw_war_banner(center + Vector2(-106.0 * s, -58.0 * s), s * 1.22, sin(elapsed * 3.4) * 0.34, Color(0.60, 0.10, 0.15, 0.97))
         _draw_war_banner(center + Vector2(104.0 * s, -58.0 * s), s * 1.22, sin(elapsed * 3.0 + 1.2) * 0.30, Color(0.30, 0.20, 0.12, 0.97))
@@ -1347,10 +1355,13 @@ func _draw_battles(vp: Vector2) -> void:
         var pw := 212.0 * s
         var ph := 54.0 * s
         var plate := center + Vector2(-pw * 0.5, -120.0 * s)
+        # Keep the battle plate docked inside the playable map window (never behind the HUD).
+        plate.x = clampf(plate.x, 34.0, maxf(34.0, vp.x - pw - 34.0))
+        plate.y = clampf(plate.y, 112.0, maxf(112.0, vp.y - 128.0 - ph))
         _bsolid(plate - Vector2(2.0, 2.0) * s, Vector2(pw + 4.0 * s, ph + 4.0 * s), Color(0.92, 0.74, 0.32, 0.96))
         _bsolid(plate, Vector2(pw, ph), Color(0.035, 0.050, 0.072, 0.93))
         # commander presence: portrait medallion docked at the left of the plate (never clipped)
-        var mp := Vector2(plate.x - 20.0 * s, plate.y + ph * 0.5)
+        var mp := Vector2(maxf(26.0 * s, plate.x - 20.0 * s), clampf(plate.y + ph * 0.5, 40.0, vp.y - 130.0))
         _bsp("glow", mp, 40.0 * s, Color(1.0, 0.80, 0.36, 0.18 + pulse * 0.12))
         _draw_portrait_badge(mp, 20.0 * s, b.get("commander", null), pulse)
         var bar_w := 192.0 * s
