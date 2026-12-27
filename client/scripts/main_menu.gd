@@ -519,7 +519,9 @@ func _handle_cli() -> void:
             map_view.zoom = clampf(map_zoom, 0.55, 1.85)
             map_view.queue_redraw()
     if open_city_flag:
+        print("DBG_CLI early_open_city")
         open_city(0.0)
+        print("DBG_CLI early_open_city_done")
     if open_commanders_flag:
         cmd_cycle = cmd_cycle_flag
         open_commanders(0.0)
@@ -531,16 +533,21 @@ func _handle_cli() -> void:
             open_gate(0.0)
         gate_username_edit.text = gate_user
         gate_password_edit.text = gate_pass
+        print("DBG_CLI before_gate")
         if gate_action == "login":
             await gate_login(gate_user, gate_pass)
         else:
             await gate_register(gate_user, gate_pass)
+        print("DBG_CLI after_gate")
         if gate_order:
             await gate_send_order(false)
             await gate_send_order(true)
         if open_city_flag and _gate_token != "":
+            print("DBG_CLI entering_open_city")
             open_city(0.0)
+            print("DBG_CLI open_city_done")
             await _city_sync_async()
+            print("DBG_CLI sync1_done")
             if city_live_upgrade != "":
                 city_selected_kind = city_live_upgrade
                 city_view.selected_kind = city_live_upgrade

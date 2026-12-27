@@ -116,7 +116,9 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	world.add_child(env)
 	# Weak-tier shadow atlas cap (light memory + fill cost).
 	RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	print("DBG_STAGE world_done")
 	_build_materials()
+	print("DBG_STAGE materials_done")
 	_built = true
 
 

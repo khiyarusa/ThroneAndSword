@@ -76,6 +76,7 @@ static func _define_unit_types(stage, kinds: Array) -> void:
 
 
 static func build_city(stage, sim_data: Dictionary) -> Dictionary:
+	print("DBG_BUILD_CITY begin")
 	stage.begin_scene()
 	var mb := MeshBatch.new()
 	var meta := _json_dict("res://assets/city/city_ground_world.json")
