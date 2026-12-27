@@ -129,8 +129,14 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
     _build_ground()
     _build_city_layout()
     _build_motion_pools()
-    if use_3d:
-        _setup_3d()
+
+
+func ensure_3d() -> void:
+    # Lazy 3D build: keep 3D scene/viewport off the shell cold-start path and
+    # out of hidden-overlay draw/memory budgets until the city is opened.
+    if _3d_ready or not use_3d:
+        return
+    _setup_3d()
 
 
 func _setup_3d() -> void:
@@ -469,11 +475,13 @@ func _draw_object_dest(obj: Dictionary) -> Rect2:
 
 
 func _process(delta: float) -> void:
-    if not visible:
+    if not is_visible_in_tree():
         if stage3d != null and _3d_ready:
             stage3d.set_active(false)
         return
     elapsed += delta
+    if use_3d and not _3d_ready:
+        ensure_3d()
     if _3d_ready:
         stage3d.set_active(true)
         _sync_3d_camera()

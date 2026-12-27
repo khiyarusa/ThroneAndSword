@@ -140,8 +140,14 @@ func _initialize() -> void:
     check(menu.map_title.text == "Kingdom Map", "en map title")
     check(menu.map_title.text_direction == Control.TEXT_DIRECTION_LTR, "en map LTR")
     check(menu.map_button.text == "Map", "en map top button")
-    check(menu.map_view.last_visible_tiles > 0, "map drew visible tiles")
-    check(menu.map_view.last_chunks_visible > 0, "map chunk culling tracked")
+    if menu.map_view._3d_ready and menu.map_view.stage3d != null:
+        var map_stats: Dictionary = menu.map_view.stage3d.count_stats()
+        check(menu.map_view.stage3d.get_texture() != null, "map 3D stage renders to texture")
+        check(int(map_stats.get("triangles", 0)) > 1000, "map 3D terrain/cities have geometry")
+        check(menu.map_view.stage3d.units != null, "map 3D living units active")
+    else:
+        check(menu.map_view.last_visible_tiles > 0, "map drew visible tiles")
+        check(menu.map_view.last_chunks_visible > 0, "map chunk culling tracked")
     check(menu.map_view.last_lod == 0, "map full LOD at 100%")
     menu.close_map()
 
@@ -169,7 +175,13 @@ func _initialize() -> void:
     check(not menu.city_upgrade_button.disabled, "idle barracks enables upgrade button")
     check(menu.city_cost_label.text.find("هزینه") >= 0, "fa upgrade cost shown")
     check(menu.city_view.last_ground_draws > 0, "city ground tiles drawn")
-    check(menu.city_view.last_sprite_draws > 10, "city sprites drawn")
+    if menu.city_view._3d_ready and menu.city_view.stage3d != null:
+        var city_stats: Dictionary = menu.city_view.stage3d.count_stats()
+        check(menu.city_view.stage3d.get_texture() != null, "city 3D stage renders to texture")
+        check(int(city_stats.get("triangles", 0)) > 1000, "city 3D buildings/walls have geometry")
+        check(menu.city_view.stage3d.units != null, "city 3D living units active")
+    else:
+        check(menu.city_view.last_sprite_draws > 10, "city sprites drawn")
     menu.close_city()
 
     menu.set_locale("en", 0.0)

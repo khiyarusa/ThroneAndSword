@@ -2524,6 +2524,7 @@ func open_map(duration: float = 0.22) -> void:
         return
     map_overlay.visible = true
     map_view.set_process(true)
+    map_view.ensure_3d()
     map_view.set_locale_data(strings, _is_rtl())
     _apply_map_copy()
     map_overlay.modulate.a = 0.0
@@ -3028,6 +3029,7 @@ func open_city(duration: float = 0.22) -> void:
     if city_view == null:
         return
     city_overlay.visible = true
+    city_view.ensure_3d()
     city_status_is_error = false
     city_status_label.text = ""
     _apply_city_copy()

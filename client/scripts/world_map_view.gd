@@ -208,8 +208,17 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
     _load_map(map_data)
     _build_motion_pools()
     focus_on_city()
-    if use_3d:
-        _setup_3d(map_data)
+    _pending_map_data = map_data
+
+
+var _pending_map_data: Dictionary = {}
+
+
+func ensure_3d() -> void:
+    # Lazy 3D build so hidden map overlay never costs draw calls/memory/startup.
+    if _3d_ready or not use_3d:
+        return
+    _setup_3d(_pending_map_data)
 
 
 func _setup_3d(map_data: Dictionary) -> void:
@@ -582,11 +591,13 @@ func tile_to_screen_center(x: int, y: int) -> Vector2:
 
 
 func _process(delta: float) -> void:
-    if not visible:
+    if not is_visible_in_tree():
         if stage3d != null and _3d_ready:
             stage3d.set_active(false)
         return
     elapsed += delta
+    if use_3d and not _3d_ready:
+        ensure_3d()
     if _3d_ready:
         stage3d.set_active(is_visible_in_tree())
         _sync_3d_camera()
@@ -723,8 +734,13 @@ func _draw_3d_frame() -> void:
         _draw_tile_outline(hover_tile, Color(1.0, 0.85, 0.45, 0.55), 1.5)
     if selected_tile.x >= 0 and selected_tile.x < map_width and selected_tile.y >= 0 and selected_tile.y < map_height:
         _draw_tile_outline(selected_tile, Color(1.0, 0.78, 0.30, 0.95), 2.5)
-    last_visible_tiles = 0
-    last_chunks_visible = 0
+    # Report real 3D visible-area coverage in the map HUD (tile footprint of
+    # the orthographic camera frustum / explored grid), not stale 2D counts.
+    var ax := (vp_size.x * 0.5) / maxf(zoom, 0.05)
+    var ay := (vp_size.y * 0.5) / maxf(zoom, 0.05)
+    var area_tiles := int(round((2.0 * ax * 2.0 * ay) / 4096.0))
+    last_visible_tiles = clampi(area_tiles, 1, map_width * map_height)
+    last_chunks_visible = maxi(1, int(ceil(float(last_visible_tiles) / 64.0)))
     last_sprite_draws = 0
     last_prop_draws = 0
     last_water_glints = 0
