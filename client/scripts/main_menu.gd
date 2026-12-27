@@ -223,6 +223,38 @@ const CMD_STAT_KEYS := ["attack", "defense", "health", "march_speed_bps", "comma
 var stage_label: String = "stage-02"
 var perf_samples: int = 120
 var motion_warmup: int = 12
+var alliance_button: Button
+var alliance_overlay: Control
+var ally_bg_shader: ShaderMaterial
+var ally_title: Label
+var ally_subtitle: Label
+var ally_close_button: Button
+var ally_crest: TextureRect
+var ally_name_label: Label
+var ally_tag_label: Label
+var ally_leader_label: Label
+var ally_meta_label: Label
+var ally_members_title: Label
+var ally_members_box: VBoxContainer
+var ally_create_name: LineEdit
+var ally_create_tag: LineEdit
+var ally_create_button: Button
+var ally_join_button: Button
+var ally_leave_button: Button
+var ally_create_row: HBoxContainer
+var ally_hint: Label
+var ally_tab_kingdom: Button
+var ally_tab_alliance: Button
+var ally_scroll: ScrollContainer
+var ally_messages_box: VBoxContainer
+var ally_input: LineEdit
+var ally_send_button: Button
+var ally_status_label: Label
+var ally_channel: String = "kingdom"
+var ally_msg_sig: String = ""
+var ally_status_is_error: bool = false
+var ally_cycle: bool = false
+var ally_cycle_accum: float = 0.0
 
 
 func _ready() -> void:
@@ -247,13 +279,28 @@ func _process(delta: float) -> void:
             _update_map_hud()
     if city_overlay != null and city_overlay.visible:
         city_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
-    if (city_overlay != null and city_overlay.visible) or (commanders_overlay != null and commanders_overlay.visible) or (map_overlay != null and map_overlay.visible):
+    if (city_overlay != null and city_overlay.visible) or (commanders_overlay != null and commanders_overlay.visible) or (map_overlay != null and map_overlay.visible) or (alliance_overlay != null and alliance_overlay.visible):
         if _gate_token != "" and not city_sync_busy:
-            var sync_interval := 0.55 if (map_overlay != null and map_overlay.visible) else 1.5
+            var sync_interval := 1.2
+            if map_overlay != null and map_overlay.visible:
+                sync_interval = 0.55
+            elif city_overlay != null and city_overlay.visible:
+                sync_interval = 1.5
+            elif commanders_overlay != null and commanders_overlay.visible:
+                sync_interval = 1.5
             city_sync_accum += delta
             if city_sync_accum >= sync_interval:
                 city_sync_accum = 0.0
                 _city_sync_async()
+    if alliance_overlay != null and alliance_overlay.visible:
+        if ally_bg_shader != null:
+            ally_bg_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+        if ally_cycle:
+            ally_cycle_accum += delta
+            if ally_cycle_accum >= 0.95:
+                ally_cycle_accum = 0.0
+                ally_channel = "alliance" if ally_channel == "kingdom" else "kingdom"
+                _refresh_alliance_ui(true)
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_bg_shader != null:
             cmd_bg_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
@@ -312,6 +359,11 @@ func _handle_cli() -> void:
     var playtest_battle := false
     var open_city_flag := false
     var open_commanders_flag := false
+    var open_alliance_flag := false
+    var ally_demo := false
+    var ally_playtest := false
+    var ally_cycle_flag := false
+    var ally_wait := 0.0
     var cmd_commander := ""
     var cmd_action := ""
     var playtest_commanders := false
@@ -348,6 +400,16 @@ func _handle_cli() -> void:
             open_city_flag = true
         elif arg == "--screen=commanders":
             open_commanders_flag = true
+        elif arg == "--screen=alliance":
+            open_alliance_flag = true
+        elif arg == "--ally-demo":
+            ally_demo = true
+        elif arg == "--playtest-alliance":
+            ally_playtest = true
+        elif arg == "--ally-cycle":
+            ally_cycle_flag = true
+        elif arg.begins_with("--ally-wait="):
+            ally_wait = float(arg.trim_prefix("--ally-wait="))
         elif arg.begins_with("--cmd-commander="):
             cmd_commander = arg.trim_prefix("--cmd-commander=")
         elif arg.begins_with("--cmd-action="):
@@ -400,8 +462,11 @@ func _handle_cli() -> void:
     if open_commanders_flag:
         cmd_cycle = cmd_cycle_flag
         open_commanders(0.0)
+    if open_alliance_flag:
+        ally_cycle = ally_cycle_flag
+        open_alliance(0.0)
     if gate_user != "":
-        if not open_gate_flag and not open_city_flag and not open_map_flag and not open_commanders_flag:
+        if not open_gate_flag and not open_city_flag and not open_map_flag and not open_commanders_flag and not open_alliance_flag:
             open_gate(0.0)
         gate_username_edit.text = gate_user
         gate_password_edit.text = gate_pass
@@ -492,6 +557,23 @@ func _handle_cli() -> void:
                 var cok: bool = await _run_commander_live_playtest()
                 print("COMMANDER_LIVE_PLAYTEST_%s" % ("PASS" if cok else "FAIL"))
                 get_tree().quit(0 if cok else 1)
+                return
+        if open_alliance_flag and _gate_token != "":
+            open_alliance(0.0)
+            await _city_sync_async()
+            if ally_demo:
+                await _run_ally_cli_action("kingdom_msg")
+                await _run_ally_cli_action("join")
+                await _run_ally_cli_action("alliance_msg")
+                ally_channel = "alliance"
+                _refresh_alliance_ui(true)
+            if ally_wait > 0.0:
+                await get_tree().create_timer(ally_wait).timeout
+                await _city_sync_async()
+            if ally_playtest:
+                var aok: bool = await _run_alliance_live_playtest()
+                print("ALLIANCE_LIVE_PLAYTEST_%s" % ("PASS" if aok else "FAIL"))
+                get_tree().quit(0 if aok else 1)
                 return
     if playtest:
         var ok := _gate_token != "" and not _last_snapshot.is_empty() and _last_replayed and _replay_hash_stable
@@ -845,6 +927,12 @@ func _build_ui() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_bar.add_child(spacer)
 
+    alliance_button = Button.new()
+    alliance_button.name = "AllianceButton"
+    alliance_button.focus_mode = Control.FOCUS_NONE
+    alliance_button.pressed.connect(open_alliance)
+    top_bar.add_child(alliance_button)
+
     commanders_button = Button.new()
     commanders_button.name = "CommandersButton"
     commanders_button.focus_mode = Control.FOCUS_NONE
@@ -996,6 +1084,7 @@ func _build_ui() -> void:
     _build_map_overlay()
     _build_city_overlay()
     _build_commanders_overlay()
+    _build_alliance_overlay()
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -1032,6 +1121,9 @@ func _animate_motion(_delta: float) -> void:
         var span2 := 1580.0
         caravan_b.position.x = 1280.0 - fposmod(t * 28.0 + 360.0, span2)
         caravan_b.position.y = 600.0 + sin(t * 4.2 + 1.0) * 2.0
+    if alliance_overlay != null and alliance_overlay.visible:
+        if ally_crest != null:
+            ally_crest.modulate.a = 0.88 + 0.12 * sin(t * 2.1)
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_portrait_glow != null:
             cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
@@ -2358,6 +2450,8 @@ func _apply_city_snapshot(snapshot: Dictionary) -> void:
     if cmd_detail_col != null:
         _refresh_commanders_ui()
         _update_commander_detail(false)
+    if ally_messages_box != null:
+        _refresh_alliance_ui(false)
 
 
 func _city_sync_async() -> void:
@@ -3432,6 +3526,566 @@ func _run_commander_live_playtest() -> bool:
     return true
 
 
+func _loc_text(raw: String) -> String:
+    if strings.has(raw):
+        return t(raw)
+    if raw.begins_with("@player"):
+        return t("chat.governor")
+    return raw
+
+
+func _build_alliance_overlay() -> void:
+    alliance_overlay = Control.new()
+    alliance_overlay.name = "AllianceOverlay"
+    alliance_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    alliance_overlay.visible = false
+    alliance_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    add_child(alliance_overlay)
+    var solid := ColorRect.new()
+    solid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    solid.color = Color(0.022, 0.04, 0.065, 0.98)
+    solid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    alliance_overlay.add_child(solid)
+    var bg := ColorRect.new()
+    bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    bg.color = Color.WHITE
+    bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    ally_bg_shader = ShaderMaterial.new()
+    ally_bg_shader.shader = load("res://assets/theme/royal_living.gdshader")
+    ally_bg_shader.set_shader_parameter("quality", 0)
+    ally_bg_shader.set_shader_parameter("intensity", 0.9)
+    bg.material = ally_bg_shader
+    alliance_overlay.add_child(bg)
+
+    var top_margin := MarginContainer.new()
+    top_margin.anchor_right = 1.0
+    top_margin.offset_bottom = 86
+    top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_theme_constant_override("margin_left", 24)
+    top_margin.add_theme_constant_override("margin_right", 24)
+    top_margin.add_theme_constant_override("margin_top", 12)
+    alliance_overlay.add_child(top_margin)
+    var top_row := HBoxContainer.new()
+    top_row.add_theme_constant_override("separation", 12)
+    top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_child(top_row)
+    var title_panel := PanelContainer.new()
+    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(title_panel)
+    var tcol := VBoxContainer.new()
+    tcol.add_theme_constant_override("separation", 0)
+    title_panel.add_child(tcol)
+    ally_title = Label.new()
+    ally_title.add_theme_color_override("font_color", _color("gold_400"))
+    ally_title.add_theme_font_size_override("font_size", 23)
+    tcol.add_child(ally_title)
+    ally_subtitle = Label.new()
+    ally_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    ally_subtitle.add_theme_font_size_override("font_size", 12)
+    tcol.add_child(ally_subtitle)
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_row.add_child(spacer)
+    var cp := PanelContainer.new()
+    cp.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(cp)
+    ally_close_button = Button.new()
+    ally_close_button.custom_minimum_size = Vector2(72, 40)
+    ally_close_button.focus_mode = Control.FOCUS_NONE
+    ally_close_button.pressed.connect(close_alliance)
+    cp.add_child(ally_close_button)
+
+    var body_margin := MarginContainer.new()
+    body_margin.anchor_right = 1.0
+    body_margin.anchor_bottom = 1.0
+    body_margin.offset_top = 92
+    body_margin.offset_bottom = -16
+    body_margin.add_theme_constant_override("margin_left", 20)
+    body_margin.add_theme_constant_override("margin_right", 20)
+    alliance_overlay.add_child(body_margin)
+    var body := HBoxContainer.new()
+    body.add_theme_constant_override("separation", 14)
+    body_margin.add_child(body)
+
+    var left_panel := PanelContainer.new()
+    left_panel.custom_minimum_size = Vector2(442, 0)
+    left_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(left_panel)
+    var lcol := VBoxContainer.new()
+    lcol.add_theme_constant_override("separation", 8)
+    left_panel.add_child(lcol)
+    var head := HBoxContainer.new()
+    head.add_theme_constant_override("separation", 12)
+    lcol.add_child(head)
+    ally_crest = TextureRect.new()
+    ally_crest.texture = load("res://assets/theme/alliance_crest.svg")
+    ally_crest.custom_minimum_size = Vector2(86, 104)
+    ally_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    ally_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    head.add_child(ally_crest)
+    var hcol := VBoxContainer.new()
+    hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    hcol.add_theme_constant_override("separation", 1)
+    head.add_child(hcol)
+    ally_name_label = Label.new()
+    ally_name_label.add_theme_color_override("font_color", _color("gold_400"))
+    ally_name_label.add_theme_font_size_override("font_size", 22)
+    ally_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    hcol.add_child(ally_name_label)
+    ally_tag_label = Label.new()
+    ally_tag_label.add_theme_color_override("font_color", _color("turquoise_400"))
+    ally_tag_label.add_theme_font_size_override("font_size", 15)
+    hcol.add_child(ally_tag_label)
+    ally_leader_label = Label.new()
+    ally_leader_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    ally_leader_label.add_theme_font_size_override("font_size", 13)
+    hcol.add_child(ally_leader_label)
+    ally_meta_label = Label.new()
+    ally_meta_label.add_theme_color_override("font_color", _color("text_muted"))
+    ally_meta_label.add_theme_font_size_override("font_size", 12)
+    hcol.add_child(ally_meta_label)
+    ally_members_title = Label.new()
+    ally_members_title.add_theme_color_override("font_color", _color("gold_500"))
+    ally_members_title.add_theme_font_size_override("font_size", 15)
+    lcol.add_child(ally_members_title)
+    ally_members_box = VBoxContainer.new()
+    ally_members_box.add_theme_constant_override("separation", 4)
+    lcol.add_child(ally_members_box)
+    ally_hint = Label.new()
+    ally_hint.add_theme_color_override("font_color", _color("text_muted"))
+    ally_hint.add_theme_font_size_override("font_size", 11)
+    ally_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    lcol.add_child(ally_hint)
+    var grow := Control.new()
+    grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    lcol.add_child(grow)
+    ally_create_row = HBoxContainer.new()
+    ally_create_row.add_theme_constant_override("separation", 6)
+    lcol.add_child(ally_create_row)
+    ally_create_name = LineEdit.new()
+    ally_create_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ally_create_name.custom_minimum_size = Vector2(0, 38)
+    ally_create_name.max_length = 24
+    ally_create_row.add_child(ally_create_name)
+    ally_create_tag = LineEdit.new()
+    ally_create_tag.custom_minimum_size = Vector2(78, 38)
+    ally_create_tag.max_length = 5
+    ally_create_row.add_child(ally_create_tag)
+    ally_create_button = Button.new()
+    ally_create_button.custom_minimum_size = Vector2(92, 38)
+    ally_create_button.focus_mode = Control.FOCUS_NONE
+    ally_create_button.pressed.connect(_on_ally_create_pressed)
+    ally_create_row.add_child(ally_create_button)
+    ally_join_button = Button.new()
+    ally_join_button.custom_minimum_size = Vector2(0, 38)
+    ally_join_button.focus_mode = Control.FOCUS_NONE
+    ally_join_button.pressed.connect(_on_ally_join_pressed)
+    lcol.add_child(ally_join_button)
+    ally_leave_button = Button.new()
+    ally_leave_button.custom_minimum_size = Vector2(0, 38)
+    ally_leave_button.focus_mode = Control.FOCUS_NONE
+    ally_leave_button.pressed.connect(_on_ally_leave_pressed)
+    lcol.add_child(ally_leave_button)
+
+    var right_panel := PanelContainer.new()
+    right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    right_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(right_panel)
+    var rcol := VBoxContainer.new()
+    rcol.add_theme_constant_override("separation", 8)
+    right_panel.add_child(rcol)
+    var tabs := HBoxContainer.new()
+    tabs.add_theme_constant_override("separation", 8)
+    rcol.add_child(tabs)
+    ally_tab_kingdom = Button.new()
+    ally_tab_kingdom.custom_minimum_size = Vector2(150, 36)
+    ally_tab_kingdom.focus_mode = Control.FOCUS_NONE
+    ally_tab_kingdom.pressed.connect(_on_ally_tab.bind("kingdom"))
+    tabs.add_child(ally_tab_kingdom)
+    ally_tab_alliance = Button.new()
+    ally_tab_alliance.custom_minimum_size = Vector2(170, 36)
+    ally_tab_alliance.focus_mode = Control.FOCUS_NONE
+    ally_tab_alliance.pressed.connect(_on_ally_tab.bind("alliance"))
+    tabs.add_child(ally_tab_alliance)
+    ally_scroll = ScrollContainer.new()
+    ally_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    ally_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    rcol.add_child(ally_scroll)
+    ally_messages_box = VBoxContainer.new()
+    ally_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ally_messages_box.add_theme_constant_override("separation", 5)
+    ally_scroll.add_child(ally_messages_box)
+    var input_row := HBoxContainer.new()
+    input_row.add_theme_constant_override("separation", 8)
+    rcol.add_child(input_row)
+    ally_input = LineEdit.new()
+    ally_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ally_input.custom_minimum_size = Vector2(0, 40)
+    ally_input.max_length = 200
+    input_row.add_child(ally_input)
+    ally_send_button = Button.new()
+    ally_send_button.custom_minimum_size = Vector2(120, 40)
+    ally_send_button.focus_mode = Control.FOCUS_NONE
+    ally_send_button.pressed.connect(_on_ally_send_pressed)
+    input_row.add_child(ally_send_button)
+    ally_status_label = Label.new()
+    ally_status_label.add_theme_color_override("font_color", _color("gold_500"))
+    ally_status_label.add_theme_font_size_override("font_size", 12)
+    ally_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    rcol.add_child(ally_status_label)
+    _wire_button_motion(alliance_overlay)
+
+
+func _set_ally_status(text: String, is_error: bool) -> void:
+    if ally_status_label == null:
+        return
+    ally_status_is_error = is_error
+    ally_status_label.text = text
+    ally_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _my_alliance_id() -> int:
+    var raw = sim_data.get("my_alliance_id", null)
+    if raw == null:
+        return 0
+    return int(raw)
+
+
+func _my_alliance() -> Dictionary:
+    var mid := _my_alliance_id()
+    if mid <= 0:
+        return {}
+    for a in sim_data.get("alliances", []):
+        if a is Dictionary and int(a.get("id", 0)) == mid:
+            return a
+    return {}
+
+
+func _first_other_alliance() -> Dictionary:
+    var mid := _my_alliance_id()
+    for a in sim_data.get("alliances", []):
+        if a is Dictionary and int(a.get("id", 0)) != mid:
+            return a
+    return {}
+
+
+func _paint_ally_tabs() -> void:
+    _paint_chip(ally_tab_kingdom, ally_channel == "kingdom")
+    _paint_chip(ally_tab_alliance, ally_channel == "alliance")
+
+
+func _refresh_alliance_ui(force_messages: bool = false) -> void:
+    if ally_messages_box == null:
+        return
+    var my_id := _my_alliance_id()
+    var mine := _my_alliance()
+    var other := _first_other_alliance()
+    if mine.is_empty():
+        ally_name_label.text = t("ally.no_alliance")
+        ally_tag_label.text = t("ally.no_alliance_hint")
+        ally_leader_label.text = ""
+        ally_meta_label.text = t("ally.alliances_count") % _fmt_int((sim_data.get("alliances", []) as Array).size())
+    else:
+        ally_name_label.text = _loc_text(str(mine.get("name", "")))
+        ally_tag_label.text = "[%s]" % str(mine.get("tag", ""))
+        ally_leader_label.text = "%s: %s" % [t("ally.leader"), _loc_text(str(mine.get("leader_name", "")))]
+        ally_meta_label.text = "%s: %s • %s: %s" % [
+            t("ally.members"), _fmt_int(int(mine.get("member_count", 0))),
+            t("ally.power"), _fmt_int(int(mine.get("total_power", 0)))
+        ]
+    # member list
+    _clear_container(ally_members_box)
+    if not mine.is_empty():
+        for m in mine.get("members", []):
+            if not m is Dictionary:
+                continue
+            var row := PanelContainer.new()
+            row.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+            ally_members_box.add_child(row)
+            var hl := HBoxContainer.new()
+            hl.add_theme_constant_override("separation", 8)
+            row.add_child(hl)
+            var nl := Label.new()
+            nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            nl.text = _loc_text(str(m.get("name", "")))
+            nl.add_theme_color_override("font_color", _color("parchment_200") if not bool(m.get("npc", false)) else _color("sandstone_400"))
+            nl.add_theme_font_size_override("font_size", 13)
+            hl.add_child(nl)
+            var rl := Label.new()
+            rl.text = t("ally.role." + str(m.get("role", "member")))
+            rl.add_theme_color_override("font_color", _color("gold_500"))
+            rl.add_theme_font_size_override("font_size", 12)
+            hl.add_child(rl)
+            var pl := Label.new()
+            pl.text = _fmt_int(int(m.get("power", 0)))
+            pl.add_theme_color_override("font_color", _color("text_muted"))
+            pl.add_theme_font_size_override("font_size", 12)
+            hl.add_child(pl)
+    else:
+        var hint := Label.new()
+        hint.text = t("ally.join_hint")
+        hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        hint.add_theme_color_override("font_color", _color("text_muted"))
+        hint.add_theme_font_size_override("font_size", 12)
+        ally_members_box.add_child(hint)
+    ally_create_row.visible = my_id <= 0
+    ally_join_button.visible = my_id <= 0
+    ally_leave_button.visible = my_id > 0
+    ally_leave_button.disabled = _gate_token == ""
+    if not other.is_empty():
+        ally_join_button.text = "%s: %s [%s]" % [t("ally.join"), _loc_text(str(other.get("name", ""))), str(other.get("tag", ""))]
+        ally_join_button.disabled = _gate_token == ""
+    else:
+        ally_join_button.text = t("ally.no_other_alliances")
+        ally_join_button.disabled = true
+    _paint_ally_tabs()
+    # messages
+    var chats: Array = sim_data.get("chats", [])
+    var filtered: Array = []
+    for m in chats:
+        if m is Dictionary and str(m.get("channel", "kingdom")) == ally_channel:
+            filtered.append(m)
+    var last_id := 0
+    if not filtered.is_empty():
+        last_id = int(filtered[filtered.size() - 1].get("id", 0))
+    var sig := "%s|%d|%d|%d|%s" % [ally_channel, my_id, filtered.size(), last_id, locale_code]
+    if force_messages or sig != ally_msg_sig:
+        ally_msg_sig = sig
+        _clear_container(ally_messages_box)
+        if ally_channel == "alliance" and my_id <= 0:
+            var lock_lbl := Label.new()
+            lock_lbl.text = t("ally.chat_need_alliance")
+            lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            lock_lbl.add_theme_color_override("font_color", _color("text_muted"))
+            lock_lbl.add_theme_font_size_override("font_size", 13)
+            ally_messages_box.add_child(lock_lbl)
+        else:
+            var start: int = maxi(0, filtered.size() - 26)
+            for i in range(start, filtered.size()):
+                var m: Dictionary = filtered[i]
+                var row2 := PanelContainer.new()
+                var own := str(m.get("sender_name", "")) != "" and not str(m.get("sender_name", "")).begins_with("npc.")
+                var st := _small_panel_style(_color("gold_700"))
+                st.bg_color = Color(0.09, 0.08, 0.045, 0.82) if own else Color(0.05, 0.09, 0.14, 0.72)
+                row2.add_theme_stylebox_override("panel", st)
+                ally_messages_box.add_child(row2)
+                var mc := VBoxContainer.new()
+                mc.add_theme_constant_override("separation", 1)
+                row2.add_child(mc)
+                var sender_row := HBoxContainer.new()
+                sender_row.add_theme_constant_override("separation", 8)
+                mc.add_child(sender_row)
+                var sn := Label.new()
+                sn.text = _loc_text(str(m.get("sender_name", "")))
+                sn.add_theme_color_override("font_color", _color("gold_400") if own else _color("turquoise_400"))
+                sn.add_theme_font_size_override("font_size", 12)
+                sender_row.add_child(sn)
+                var tick_lbl := Label.new()
+                tick_lbl.text = t("ally.tick") + " " + _fmt_int(int(m.get("tick", 0)))
+                tick_lbl.add_theme_color_override("font_color", _color("stone_500"))
+                tick_lbl.add_theme_font_size_override("font_size", 10)
+                sender_row.add_child(tick_lbl)
+                var tl := Label.new()
+                tl.text = _loc_text(str(m.get("text", "")))
+                tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+                tl.add_theme_color_override("font_color", _color("parchment_200"))
+                tl.add_theme_font_size_override("font_size", 13)
+                mc.add_child(tl)
+        _apply_direction(ally_messages_box)
+        call_deferred("_scroll_ally_bottom")
+
+
+func _scroll_ally_bottom() -> void:
+    if ally_scroll != null:
+        await get_tree().process_frame
+        ally_scroll.scroll_vertical = int(ally_scroll.get_v_scroll_bar().max_value)
+
+
+func _apply_alliance_copy() -> void:
+    if alliance_overlay == null:
+        return
+    ally_title.text = t("ally.title")
+    ally_subtitle.text = t("ally.subtitle")
+    ally_close_button.text = t("shell.close")
+    ally_members_title.text = t("ally.members_title")
+    ally_hint.text = t("ally.hint")
+    ally_create_name.placeholder_text = t("ally.name_placeholder")
+    ally_create_tag.placeholder_text = t("ally.tag_placeholder")
+    ally_create_button.text = t("ally.create")
+    ally_tab_kingdom.text = t("ally.channel.kingdom")
+    ally_tab_alliance.text = t("ally.channel.alliance")
+    ally_input.placeholder_text = t("ally.input_placeholder")
+    ally_send_button.text = t("ally.send")
+    alliance_button.text = t("nav.alliance")
+    _apply_direction(alliance_overlay)
+    _refresh_alliance_ui(true)
+
+
+func open_alliance(duration: float = 0.22) -> void:
+    if alliance_overlay == null:
+        return
+    alliance_overlay.visible = true
+    ally_status_is_error = false
+    ally_status_label.text = ""
+    ally_msg_sig = ""
+    _apply_alliance_copy()
+    _refresh_alliance_ui(true)
+    ally_cycle_accum = 0.0
+    alliance_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        alliance_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(alliance_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func close_alliance() -> void:
+    alliance_overlay.visible = false
+
+
+func _on_ally_tab(channel: String) -> void:
+    ally_channel = channel
+    _refresh_alliance_ui(true)
+
+
+func _ally_send_intent(intent: Dictionary) -> Dictionary:
+    if _gate_token == "":
+        _set_ally_status(t("city.login_required"), true)
+        return {}
+    if not await _tcp_lock_acquire(5000):
+        _set_ally_status(t("gate.offline"), true)
+        return {}
+    var req_id := "ally_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": req_id,
+        "intent": intent,
+    }
+    if not _tcp_send(msg):
+        _tcp_lock_release()
+        _set_ally_status(t("gate.offline"), true)
+        return {}
+    var reply: Dictionary = await _await_reply(5000)
+    _tcp_lock_release()
+    if not reply.has("response"):
+        _set_ally_status(t("gate.failed"), true)
+        return {}
+    var resp: Dictionary = reply["response"]
+    if bool(resp.get("ok", false)):
+        if resp.get("snapshot") is Dictionary:
+            _apply_city_snapshot(resp["snapshot"])
+        _set_ally_status(t("ally.action_ok"), false)
+        return resp
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    _set_ally_status(str(err.get("fa" if _is_rtl() else "en", t("gate.failed"))), true)
+    return resp
+
+
+func _on_ally_create_pressed() -> void:
+    var nm := ally_create_name.text.strip_edges()
+    var tg := ally_create_tag.text.strip_edges().to_upper()
+    var resp: Dictionary = await _ally_send_intent({"type": "create_alliance", "name": nm, "tag": tg})
+    if bool(resp.get("ok", false)):
+        ally_create_name.text = ""
+        ally_create_tag.text = ""
+    _refresh_alliance_ui(true)
+
+
+func _on_ally_join_pressed() -> void:
+    var other := _first_other_alliance()
+    if other.is_empty():
+        return
+    await _ally_send_intent({"type": "join_alliance", "alliance_id": int(other.get("id", 0))})
+    _refresh_alliance_ui(true)
+
+
+func _on_ally_leave_pressed() -> void:
+    await _ally_send_intent({"type": "leave_alliance"})
+    _refresh_alliance_ui(true)
+
+
+func _on_ally_send_pressed() -> void:
+    var text := ally_input.text.strip_edges()
+    if text == "":
+        _set_ally_status(t("ally.empty_message"), true)
+        return
+    var resp: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": ally_channel, "text": text})
+    if bool(resp.get("ok", false)):
+        ally_input.text = ""
+    _refresh_alliance_ui(true)
+
+
+func _run_ally_cli_action(action: String) -> void:
+    match action:
+        "kingdom_msg":
+            await _ally_send_intent({"type": "send_chat", "channel": "kingdom", "text": t("ally.demo_message")})
+        "join":
+            var other := _first_other_alliance()
+            if not other.is_empty():
+                await _ally_send_intent({"type": "join_alliance", "alliance_id": int(other.get("id", 0))})
+        "alliance_msg":
+            await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": t("ally.demo_alliance_message")})
+    _refresh_alliance_ui(true)
+
+
+func _run_alliance_live_playtest() -> bool:
+    if _gate_token == "":
+        print("ALLIANCE_PLAYTEST_NO_TOKEN")
+        return false
+    await _city_sync_async()
+    var seeded: Array = sim_data.get("alliances", [])
+    if seeded.is_empty():
+        print("ALLIANCE_PLAYTEST_NO_SEED")
+        return false
+    var r_chat: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "kingdom", "text": "Playtest kingdom hail"})
+    if not bool(r_chat.get("ok", false)):
+        print("ALLIANCE_KINGDOM_CHAT_FAIL %s" % str(r_chat))
+        return false
+    var r_empty: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "kingdom", "text": ""})
+    if bool(r_empty.get("ok", true)) or str(r_empty.get("error", {}).get("code", "")) != "E_INVALID_CHAT_MESSAGE":
+        print("ALLIANCE_EMPTY_FAIL %s" % str(r_empty))
+        return false
+    var r_long: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "kingdom", "text": "x".repeat(240)})
+    if bool(r_long.get("ok", true)) or str(r_long.get("error", {}).get("code", "")) != "E_INVALID_CHAT_MESSAGE":
+        print("ALLIANCE_LONG_FAIL %s" % str(r_long))
+        return false
+    var r_gate: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": "Not joined yet"})
+    if bool(r_gate.get("ok", true)) or str(r_gate.get("error", {}).get("code", "")) != "E_NOT_IN_ALLIANCE":
+        print("ALLIANCE_GATE_FAIL %s" % str(r_gate))
+        return false
+    var r_join: Dictionary = await _ally_send_intent({"type": "join_alliance", "alliance_id": int(seeded[0].get("id", 1))})
+    if not bool(r_join.get("ok", false)) or _my_alliance_id() != int(seeded[0].get("id", 1)):
+        print("ALLIANCE_JOIN_FAIL %s" % str(r_join))
+        return false
+    var r_ally: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": "Shield wall ready"})
+    if not bool(r_ally.get("ok", false)):
+        print("ALLIANCE_CHAT_FAIL %s" % str(r_ally))
+        return false
+    var r_leave: Dictionary = await _ally_send_intent({"type": "leave_alliance"})
+    if not bool(r_leave.get("ok", false)) or _my_alliance_id() != 0:
+        print("ALLIANCE_LEAVE_FAIL %s" % str(r_leave))
+        return false
+    var r_after: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": "After leave"})
+    if bool(r_after.get("ok", true)) or str(r_after.get("error", {}).get("code", "")) != "E_NOT_IN_ALLIANCE":
+        print("ALLIANCE_AFTER_LEAVE_FAIL %s" % str(r_after))
+        return false
+    var r_create: Dictionary = await _ally_send_intent({"type": "create_alliance", "name": "Hawk Banner", "tag": "HAWK"})
+    if not bool(r_create.get("ok", false)) or _my_alliance_id() == 0:
+        print("ALLIANCE_CREATE_FAIL %s" % str(r_create))
+        return false
+    var r_dup: Dictionary = await _ally_send_intent({"type": "create_alliance", "name": "Another", "tag": "OTR"})
+    if bool(r_dup.get("ok", true)) or str(r_dup.get("error", {}).get("code", "")) != "E_ALREADY_IN_ALLIANCE":
+        print("ALLIANCE_DUP_FAIL %s" % str(r_dup))
+        return false
+    await _ally_send_intent({"type": "leave_alliance"})
+    _refresh_alliance_ui(true)
+    print("ALLIANCE_LIVE_PLAYTEST_DETAIL kingdom_chat=true invalid_chat_typed=true membership_gate=true join_send_leave=true create_once=true")
+    return true
+
+
 func _build_gate_overlay() -> void:
     gate_overlay = Control.new()
     gate_overlay.name = "GateOverlay"
@@ -4268,6 +4922,7 @@ func _apply_copy() -> void:
     _apply_map_copy()
     _apply_city_copy()
     _apply_commanders_copy()
+    _apply_alliance_copy()
 
 
 func _toggle_language() -> void:

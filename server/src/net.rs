@@ -287,6 +287,7 @@ impl ServerCore {
                     Err(err) => return Self::auth_error(&TnsError::Storage(err.to_string())),
                 };
                 self.session.sim.add_player(player_id);
+                self.session.sim.set_player_name(player_id, &username);
                 if let Err(err) = self.persist_world() {
                     return Self::auth_error(&TnsError::Storage(err.to_string()));
                 }
@@ -313,6 +314,8 @@ impl ServerCore {
                     self.session.sim.add_player(user.player_id);
                     let _ = self.persist_world();
                 }
+                self.session.sim.set_player_name(user.player_id, &username);
+                let _ = self.persist_world();
                 match self.issue_session(user.player_id) {
                     Ok(msg) => msg,
                     Err(err) => Self::auth_error(&TnsError::Storage(err.to_string())),

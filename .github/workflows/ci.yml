@@ -79,6 +79,8 @@ jobs:
         run: bash scripts/playtest_stage06.sh
       - name: Automated battle playtest (march, real-time battle, loot, cleared-camp error)
         run: bash scripts/playtest_stage07.sh
+      - name: Automated alliance & chat playtest (validation, membership gate, create/join/leave)
+        run: bash scripts/playtest_stage08.sh
       - name: Capture screenshots fa/en (real client, living motion)
         run: bash scripts/capture_screenshots.sh screenshots/stage-00
       - name: Capture stage-01 chronicle screenshots fa/en
@@ -95,6 +97,8 @@ jobs:
         run: bash scripts/capture_screenshots.sh screenshots/stage-06 commanderslive
       - name: Capture stage-07 live map battle screenshots fa/en
         run: bash scripts/capture_screenshots.sh screenshots/stage-07 battle
+      - name: Capture stage-08 alliance & chat screenshots fa/en (live session)
+        run: bash scripts/capture_screenshots.sh screenshots/stage-08 alliancelive
       - name: Capture motion evidence GIFs (real client frames)
         run: |
           bash scripts/capture_motion.sh screenshots/stage-02/motion/living_shell.gif shell 14
@@ -105,6 +109,7 @@ jobs:
           bash scripts/capture_motion.sh screenshots/stage-05/motion/living_economy.gif citylive 14
           bash scripts/capture_motion.sh screenshots/stage-06/motion/living_commanders.gif commanderslive 22
           bash scripts/capture_motion.sh screenshots/stage-07/motion/living_battle.gif battle 22
+          bash scripts/capture_motion.sh screenshots/stage-08/motion/living_alliance.gif alliancelive 20
       - name: Weak-tier performance report (frame time, memory, draw calls)
         run: |
           bash scripts/perf_report.sh docs/perf/stage-00-weak.json
@@ -116,7 +121,8 @@ jobs:
           bash scripts/perf_report.sh docs/perf/stage-06-weak.json commanders
           bash scripts/perf_report.sh docs/perf/stage-07-weak.json map07
           bash scripts/perf_battle_report.sh docs/perf/stage-07-battle-weak.json
-          cat docs/perf/stage-07-weak.json docs/perf/stage-07-battle-weak.json
+          bash scripts/perf_report.sh docs/perf/stage-08-weak.json alliance
+          cat docs/perf/stage-08-weak.json
       - name: Golden screenshot regression
         run: |
           python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
@@ -127,10 +133,11 @@ jobs:
           python3 scripts/verify_screenshots.py screenshots/stage-05 screenshots/golden fa_city_live.png en_city_live.png
           python3 scripts/verify_screenshots.py screenshots/stage-06 screenshots/golden fa_commanders.png en_commanders.png
           python3 scripts/verify_screenshots.py screenshots/stage-07 screenshots/golden fa_battle_map.png en_battle_map.png
+          python3 scripts/verify_screenshots.py screenshots/stage-08 screenshots/golden fa_alliance.png en_alliance.png
       - name: Upload screenshots and motion evidence
         uses: actions/upload-artifact@v4
         with:
-          name: stage-00-07-screenshots-motion
+          name: stage-00-08-screenshots-motion
           path: |
             screenshots/stage-00/*.png
             screenshots/stage-01/*.png
@@ -146,3 +153,5 @@ jobs:
             screenshots/stage-06/motion/*.gif
             screenshots/stage-07/*.png
             screenshots/stage-07/motion/*.gif
+            screenshots/stage-08/*.png
+            screenshots/stage-08/motion/*.gif

@@ -264,6 +264,79 @@ fn tcp_sync_returns_authoritative_snapshot_and_validates_auth() {
 }
 
 #[test]
+fn tcp_alliance_and_chat_flow_is_authoritative() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let mut server = start_server(Box::new(store), "127.0.0.1:0", ServerConfig::default()).unwrap();
+    let (_reader, mut writer) = line_client(server.addr);
+    let auth = send_line(
+        &mut writer,
+        &serde_json::json!({"type":"register","username":"chat_lord","password":"royal-pass-1"}),
+    );
+    let token = auth["token"].as_str().unwrap().to_owned();
+    let send_intent =
+        |writer: &mut TcpStream, req_id: &str, intent: serde_json::Value| -> serde_json::Value {
+            send_line(
+                writer,
+                &serde_json::json!({
+                    "type":"intent","token":token,"protocol_version":PROTOCOL_VERSION,
+                    "request_id": req_id, "intent": intent
+                }),
+            )
+        };
+    let chat = send_intent(
+        &mut writer,
+        "chat_msg_0001",
+        serde_json::json!({"type":"send_chat","channel":"kingdom","text":"Hail from TCP"}),
+    );
+    assert_eq!(chat["response"]["ok"], true);
+    let snap: SimSnapshot = serde_json::from_value(chat["response"]["snapshot"].clone()).unwrap();
+    assert!(snap
+        .chats
+        .iter()
+        .any(|m| m.text == "Hail from TCP" && m.sender_name == "chat_lord"));
+    let join = send_intent(
+        &mut writer,
+        "join_ally_0001",
+        serde_json::json!({"type":"join_alliance","alliance_id":1}),
+    );
+    assert_eq!(join["response"]["ok"], true);
+    let snap2: SimSnapshot = serde_json::from_value(join["response"]["snapshot"].clone()).unwrap();
+    assert_eq!(snap2.my_alliance_id, Some(1));
+    assert!(snap2.alliances[0]
+        .members
+        .iter()
+        .any(|m| m.name == "chat_lord"));
+    let ally_chat = send_intent(
+        &mut writer,
+        "chat_ally_0001",
+        serde_json::json!({"type":"send_chat","channel":"alliance","text":"Shield up"}),
+    );
+    assert_eq!(ally_chat["response"]["ok"], true);
+    let bad = send_intent(
+        &mut writer,
+        "chat_bad_0001",
+        serde_json::json!({"type":"send_chat","channel":"kingdom","text":""}),
+    );
+    assert_eq!(bad["response"]["error"]["code"], "E_INVALID_CHAT_MESSAGE");
+    let leave = send_intent(
+        &mut writer,
+        "leave_ally_0001",
+        serde_json::json!({"type":"leave_alliance"}),
+    );
+    assert_eq!(leave["response"]["ok"], true);
+    let after_leave = send_intent(
+        &mut writer,
+        "chat_ally_0002",
+        serde_json::json!({"type":"send_chat","channel":"alliance","text":"No longer"}),
+    );
+    assert_eq!(
+        after_leave["response"]["error"]["code"],
+        "E_NOT_IN_ALLIANCE"
+    );
+    server.stop();
+}
+
+#[test]
 fn rate_limit_rejects_bursts_with_typed_error_and_audit() {
     let store = SqliteStore::open_in_memory().unwrap();
     let config = ServerConfig {

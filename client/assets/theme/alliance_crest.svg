@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="224" viewBox="0 0 192 224">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#E3C15C"/>
+<stop offset="0.55" stop-color="#C9A227"/>
+<stop offset="1" stop-color="#8A6A17"/>
+</linearGradient>
+<radialGradient id="t" cx="0.5" cy="0.4" r="0.65">
+<stop offset="0" stop-color="#2A8F93"/>
+<stop offset="1" stop-color="#0B3B40"/>
+</radialGradient>
+</defs>
+<rect x="5" y="8" width="8" height="208" rx="4" fill="url(#g)"/>
+<circle cx="9" cy="10" r="8" fill="#E3C15C" stroke="#8A6A17" stroke-width="2"/>
+<polygon points="9,-8 14,2 9,5 4,2" fill="#C9A227"/>
+<path d="M20 18 L176 18 L176 200 Q154 186 132 200 Q110 214 88 200 Q66 186 44 200 Q32 208 20 198 Z" fill="#8E1B2A" stroke="#4A0D16" stroke-width="2"/>
+<path d="M20 30 L176 30 L176 38 L20 38 Z" fill="url(#g)"/>
+<path d="M20 182 L176 182 L176 190 L20 190 Z" fill="#8A6A17" opacity="0.9"/>
+<circle cx="98" cy="98" r="54" fill="url(#t)" stroke="url(#g)" stroke-width="5"/>
+<polygon points="98.00,56.00 102.40,81.58 119.00,61.63 110.02,85.98 134.37,77.00 114.42,93.60 140.00,98.00 114.42,102.40 134.37,119.00 110.02,110.02 119.00,134.37 102.40,114.42 98.00,140.00 93.60,114.42 77.00,134.37 85.98,110.02 61.63,119.00 81.58,102.40 56.00,98.00 81.58,93.60 61.63,77.00 85.98,85.98 77.00,61.63 93.60,81.58" fill="url(#g)" stroke="#8A6A17" stroke-width="1.5"/>
+<circle cx="98" cy="98" r="12" fill="#8E1B2A" stroke="#E3C15C" stroke-width="2.5"/>
+<path d="M64 142 L132 188 M132 142 L64 188" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>
+<circle cx="98" cy="165" r="9" fill="#C9A227" stroke="#8A6A17" stroke-width="2"/>
+<path d="M20 198 L14 222" stroke="#C9A227" stroke-width="3"/>
+<path d="M176 200 L182 222" stroke="#C9A227" stroke-width="3"/>
+</svg>

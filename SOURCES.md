@@ -58,4 +58,5 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 | `client/tools/render_commanders.gd` (commander portrait 3D renderer) | Original, project-owned | hand-written GDScript for Godot 4.8 (original geometry only) | 2026-12-27 | `451acb4d0df3a983321525cf97daafc1ede40ae86aa51d97fde9d81951a33c25` |
 | `scripts/postprocess_commanders.py` (commander portrait post-process) | Original, project-owned | hand-written stdlib Python (color grade, brush texture, vignette) | 2026-12-27 | `3856654d0f923ef4cbec3addc4fc7cf5fbb217e414ec716cff762ee0094721ca` |
 | `client/assets/theme/star.svg` (royal star icon 64x64) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry; updated script) | 2026-12-27 | `70e66817d1e57197e9d32504bcd2da57936f6d4d0c3d362d28833e5d56570234` |
+| `client/assets/theme/alliance_crest.svg` (original sun-shield alliance crest, 192x224) | Original, project-owned | `scripts/gen_ornaments.py` (procedural geometry) | 2026-12-27 | `af444c3107b3f42a2b799462398a6e878ac4dd9d80087451e797c5d2bc0438db` |
 

@@ -216,6 +216,34 @@ func _initialize() -> void:
     check(menu.cmd_points_label.text.find("Talent points") >= 0, "en talent points label")
     menu.close_commanders()
 
+    # Stage 08: alliance & chat from authoritative snapshot
+    menu.set_locale("fa", 0.0)
+    menu.open_alliance(0.0)
+    await process_frame
+    await process_frame
+    check(menu.alliance_overlay.visible, "alliance overlay opens")
+    check(menu.ally_title.text == "اتحاد و چت پادشاهی", "fa alliance title")
+    check(menu.ally_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa alliance RTL")
+    check(menu.alliance_button.text == "اتحاد و چت", "fa alliance top button")
+    check(menu.ally_join_button.text.find("سپر آفتاب") >= 0, "fa seeded alliance join label")
+    check(menu.ally_messages_box.get_child_count() >= 3, "fa seeded kingdom messages rendered")
+    check(menu.ally_messages_box.get_child_count() > 0 and menu.ally_name_label.text.find("اتحاد") >= 0, "fa no-alliance state honest")
+    menu._on_ally_tab("alliance")
+    await process_frame
+    check(menu.ally_messages_box.get_child_count() == 1, "fa alliance chat gated when not member")
+    menu._on_ally_tab("kingdom")
+    menu.close_alliance()
+    check(not menu.alliance_overlay.visible, "alliance overlay closes")
+    menu.set_locale("en", 0.0)
+    menu.open_alliance(0.0)
+    await process_frame
+    check(menu.ally_title.text == "Alliance & Kingdom Chat", "en alliance title")
+    check(menu.ally_title.text_direction == Control.TEXT_DIRECTION_LTR, "en alliance LTR")
+    check(menu.alliance_button.text == "Alliance & Chat", "en alliance top button")
+    check(menu.ally_join_button.text.find("Sun Shield") >= 0, "en seeded alliance join label")
+    check(menu.ally_messages_box.get_child_count() >= 3, "en seeded kingdom messages rendered")
+    menu.close_alliance()
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

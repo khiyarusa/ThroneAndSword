@@ -293,6 +293,44 @@ def star_icon():
         "</svg>",
     ])
 
+
+def alliance_crest():
+    # Original sun-shield crest for the seeded royal alliance.
+    parts = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="224" viewBox="0 0 192 224">',
+        "<defs>",
+        '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">',
+        f'<stop offset="0" stop-color="{GOLD_LIGHT}"/>',
+        f'<stop offset="0.55" stop-color="{GOLD}"/>',
+        f'<stop offset="1" stop-color="{GOLD_DARK}"/>',
+        "</linearGradient>",
+        '<radialGradient id="t" cx="0.5" cy="0.4" r="0.65">',
+        '<stop offset="0" stop-color="#2A8F93"/>',
+        '<stop offset="1" stop-color="#0B3B40"/>',
+        "</radialGradient>",
+        "</defs>",
+        # pole
+        f'<rect x="5" y="8" width="8" height="208" rx="4" fill="url(#g)"/>',
+        f'<circle cx="9" cy="10" r="8" fill="{GOLD_LIGHT}" stroke="{GOLD_DARK}" stroke-width="2"/>',
+        f'<polygon points="9,-8 14,2 9,5 4,2" fill="{GOLD}"/>',
+        # crimson banner cloth
+        '<path d="M20 18 L176 18 L176 200 Q154 186 132 200 Q110 214 88 200 Q66 186 44 200 Q32 208 20 198 Z" fill="#8E1B2A" stroke="#4A0D16" stroke-width="2"/>',
+        f'<path d="M20 30 L176 30 L176 38 L20 38 Z" fill="url(#g)"/>',
+        f'<path d="M20 182 L176 182 L176 190 L20 190 Z" fill="{GOLD_DARK}" opacity="0.9"/>',
+        # turquoise sun shield
+        f'<circle cx="98" cy="98" r="54" fill="url(#t)" stroke="url(#g)" stroke-width="5"/>',
+        f'<polygon points="{star_points(98, 98, 42, 17, 12)}" fill="url(#g)" stroke="{GOLD_DARK}" stroke-width="1.5"/>',
+        f'<circle cx="98" cy="98" r="12" fill="#8E1B2A" stroke="{GOLD_LIGHT}" stroke-width="2.5"/>',
+        # crossed swords under shield
+        f'<path d="M64 142 L132 188 M132 142 L64 188" stroke="url(#g)" stroke-width="6" stroke-linecap="round"/>',
+        f'<circle cx="98" cy="165" r="9" fill="{GOLD}" stroke="{GOLD_DARK}" stroke-width="2"/>',
+        # tassels
+        f'<path d="M20 198 L14 222" stroke="{GOLD}" stroke-width="3"/>',
+        f'<path d="M176 200 L182 222" stroke="{GOLD}" stroke-width="3"/>',
+        "</svg>",
+    ]
+    return "\n".join(parts)
+
 if __name__ == "__main__":
     (OUT / "emblem.svg").write_text(emblem(), encoding="utf-8")
     (OUT / "divider.svg").write_text(divider(), encoding="utf-8")
@@ -303,4 +341,5 @@ if __name__ == "__main__":
     (OUT / "torch.svg").write_text(torch(), encoding="utf-8")
     (OUT / "caravan.svg").write_text(caravan(), encoding="utf-8")
     (OUT / "star.svg").write_text(star_icon(), encoding="utf-8")
-    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg, banner.svg, torch.svg, caravan.svg, star.svg")
+    (OUT / "alliance_crest.svg").write_text(alliance_crest(), encoding="utf-8")
+    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg, banner.svg, torch.svg, caravan.svg, star.svg, alliance_crest.svg")

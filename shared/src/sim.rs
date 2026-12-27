@@ -651,6 +651,94 @@ fn battle_damage(
     scaled as u32
 }
 
+pub const MAX_CHAT_MESSAGES: usize = 100;
+pub const MAX_CHAT_LEN: usize = 200;
+pub const MAX_ALLIANCE_MEMBERS: usize = 30;
+
+/// Chat channel for kingdom-wide or alliance-only messages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatChannel {
+    Kingdom,
+    Alliance,
+}
+
+/// Member of an alliance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllianceMember {
+    pub player_id: PlayerId,
+    pub name: String,
+    pub role: String,
+    pub power: u64,
+    pub online: bool,
+    pub npc: bool,
+}
+
+/// Player or seeded original alliance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Alliance {
+    pub id: u32,
+    pub name: String,
+    pub tag: String,
+    pub leader_id: PlayerId,
+    pub leader_name: String,
+    pub members: Vec<AllianceMember>,
+    pub created_tick: u64,
+}
+
+/// Chat message stored by the authoritative server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChatMessage {
+    pub id: u64,
+    pub channel: ChatChannel,
+    pub alliance_id: Option<u32>,
+    pub sender_id: PlayerId,
+    pub sender_name: String,
+    pub text: String,
+    pub tick: u64,
+}
+
+/// Client-facing alliance view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllianceView {
+    pub id: u32,
+    pub name: String,
+    pub tag: String,
+    pub leader_id: PlayerId,
+    pub leader_name: String,
+    pub members: Vec<AllianceMember>,
+    pub member_count: u32,
+    pub total_power: u64,
+}
+
+impl Alliance {
+    #[must_use]
+    pub fn view(&self) -> AllianceView {
+        AllianceView {
+            id: self.id,
+            name: self.name.clone(),
+            tag: self.tag.clone(),
+            leader_id: self.leader_id,
+            leader_name: self.leader_name.clone(),
+            members: self.members.clone(),
+            member_count: self.members.len() as u32,
+            total_power: self.members.iter().map(|m| m.power).sum(),
+        }
+    }
+}
+
+fn valid_alliance_name(name: &str) -> bool {
+    let len = name.chars().count();
+    (3..=24).contains(&len) && !name.chars().any(char::is_control) && !name.trim().is_empty()
+}
+
+fn valid_alliance_tag(tag: &str) -> bool {
+    (2..=5).contains(&tag.len())
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
+
 /// Full deterministic simulation state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimState {
@@ -673,6 +761,18 @@ pub struct SimState {
     next_battle_id: u64,
     #[serde(default)]
     pub battle_reports: Vec<BattleReport>,
+    #[serde(default)]
+    pub alliances: BTreeMap<u32, Alliance>,
+    #[serde(default)]
+    next_alliance_id: u32,
+    #[serde(default)]
+    pub player_alliances: BTreeMap<PlayerId, u32>,
+    #[serde(default)]
+    pub chats: Vec<ChatMessage>,
+    #[serde(default)]
+    next_chat_id: u64,
+    #[serde(default)]
+    pub player_names: BTreeMap<PlayerId, String>,
 }
 
 impl Default for SimState {
@@ -705,10 +805,301 @@ impl SimState {
             battles: BTreeMap::new(),
             next_battle_id: 1,
             battle_reports: Vec::new(),
+            alliances: BTreeMap::new(),
+            next_alliance_id: 1,
+            player_alliances: BTreeMap::new(),
+            chats: Vec::new(),
+            next_chat_id: 1,
+            player_names: BTreeMap::new(),
         };
         sim.seed_commanders(player_id);
         sim.seed_camps();
+        sim.seed_social(player_id);
         sim
+    }
+
+    fn seed_social(&mut self, player: PlayerId) {
+        self.player_names
+            .entry(player)
+            .or_insert_with(|| "chat.governor".to_owned());
+        if !self.alliances.is_empty() {
+            return;
+        }
+        let npc = |id: PlayerId, name: &str, role: &str, power: u64| AllianceMember {
+            player_id: id,
+            name: name.to_owned(),
+            role: role.to_owned(),
+            power,
+            online: true,
+            npc: true,
+        };
+        let members = vec![
+            npc(PlayerId(9001), "npc.arash", "leader", 142_000),
+            npc(PlayerId(9002), "npc.bardia", "officer", 118_000),
+            npc(PlayerId(9003), "npc.parviz", "officer", 104_500),
+            npc(PlayerId(9004), "npc.navid", "member", 86_400),
+        ];
+        self.alliances.insert(
+            1,
+            Alliance {
+                id: 1,
+                name: "alliance.sun_shield.name".to_owned(),
+                tag: "SUN".to_owned(),
+                leader_id: PlayerId(9001),
+                leader_name: "npc.arash".to_owned(),
+                members,
+                created_tick: 0,
+            },
+        );
+        self.next_alliance_id = 2;
+        let seeds: [(ChatChannel, Option<u32>, PlayerId, &str, &str); 5] = [
+            (
+                ChatChannel::Kingdom,
+                None,
+                PlayerId(9002),
+                "npc.bardia",
+                "chat.seed.kingdom.1",
+            ),
+            (
+                ChatChannel::Kingdom,
+                None,
+                PlayerId(9003),
+                "npc.parviz",
+                "chat.seed.kingdom.2",
+            ),
+            (
+                ChatChannel::Kingdom,
+                None,
+                PlayerId(9004),
+                "npc.navid",
+                "chat.seed.kingdom.3",
+            ),
+            (
+                ChatChannel::Alliance,
+                Some(1),
+                PlayerId(9001),
+                "npc.arash",
+                "chat.seed.alliance.1",
+            ),
+            (
+                ChatChannel::Alliance,
+                Some(1),
+                PlayerId(9002),
+                "npc.bardia",
+                "chat.seed.alliance.2",
+            ),
+        ];
+        for (channel, alliance_id, sender_id, sender_name, text) in seeds {
+            let id = self.next_chat_id;
+            self.next_chat_id += 1;
+            self.chats.push(ChatMessage {
+                id,
+                channel,
+                alliance_id,
+                sender_id,
+                sender_name: sender_name.to_owned(),
+                text: text.to_owned(),
+                tick: 0,
+            });
+        }
+    }
+
+    pub fn set_player_name(&mut self, player: PlayerId, name: &str) {
+        let clean: String = name.chars().filter(|c| !c.is_control()).take(24).collect();
+        if !clean.trim().is_empty() {
+            self.player_names.insert(player, clean.trim().to_owned());
+        }
+    }
+
+    #[must_use]
+    pub fn player_name(&self, player: PlayerId) -> String {
+        self.player_names
+            .get(&player)
+            .cloned()
+            .unwrap_or_else(|| "chat.governor".to_owned())
+    }
+
+    #[must_use]
+    pub fn player_alliance(&self, player: PlayerId) -> Option<&Alliance> {
+        self.player_alliances
+            .get(&player)
+            .and_then(|id| self.alliances.get(id))
+    }
+
+    fn member_power(&self, player: PlayerId) -> u64 {
+        let mut power = 1000u64;
+        if let Some(city) = self.cities.get(&player) {
+            for kind in ResourceKind::ALL {
+                power = power.saturating_add(city.resources.amount(kind) / 10);
+            }
+            power = power.saturating_add(city.troops.total().saturating_mul(12));
+            power = power.saturating_add(city.resources.amount(ResourceKind::Gold) * 2);
+        }
+        for c in self.commanders.values().filter(|c| c.owner == player) {
+            power = power
+                .saturating_add(u64::from(c.level) * 180)
+                .saturating_add(u64::from(c.stars) * 600)
+                .saturating_add(c.sum_skill_levels() * 90);
+        }
+        power
+    }
+
+    pub fn create_alliance(
+        &mut self,
+        player: PlayerId,
+        name: &str,
+        tag: &str,
+    ) -> Result<u32, TnsError> {
+        if !self.cities.contains_key(&player) {
+            return Err(TnsError::UnknownPlayer(player.0));
+        }
+        if self.player_alliances.contains_key(&player) {
+            return Err(TnsError::AlreadyInAlliance);
+        }
+        let clean_name = name.trim();
+        let clean_tag = tag.trim();
+        if !valid_alliance_name(clean_name) {
+            return Err(TnsError::InvalidAllianceName);
+        }
+        if !valid_alliance_tag(clean_tag) {
+            return Err(TnsError::InvalidAllianceTag);
+        }
+        if self
+            .alliances
+            .values()
+            .any(|a| a.name.eq_ignore_ascii_case(clean_name))
+        {
+            return Err(TnsError::AllianceNameTaken);
+        }
+        if self
+            .alliances
+            .values()
+            .any(|a| a.tag.eq_ignore_ascii_case(clean_tag))
+        {
+            return Err(TnsError::AllianceTagTaken);
+        }
+        let id = self.next_alliance_id;
+        self.next_alliance_id = self.next_alliance_id.saturating_add(1);
+        let leader_name = self.player_name(player);
+        let power = self.member_power(player);
+        let member = AllianceMember {
+            player_id: player,
+            name: leader_name.clone(),
+            role: "leader".to_owned(),
+            power,
+            online: true,
+            npc: false,
+        };
+        let alliance = Alliance {
+            id,
+            name: clean_name.to_owned(),
+            tag: clean_tag.to_owned(),
+            leader_id: player,
+            leader_name,
+            members: vec![member],
+            created_tick: self.tick,
+        };
+        self.alliances.insert(id, alliance);
+        self.player_alliances.insert(player, id);
+        Ok(id)
+    }
+
+    pub fn join_alliance(&mut self, player: PlayerId, alliance_id: u32) -> Result<(), TnsError> {
+        if !self.cities.contains_key(&player) {
+            return Err(TnsError::UnknownPlayer(player.0));
+        }
+        if self.player_alliances.contains_key(&player) {
+            return Err(TnsError::AlreadyInAlliance);
+        }
+        let power = self.member_power(player);
+        let player_name = self.player_name(player);
+        let alliance = self
+            .alliances
+            .get_mut(&alliance_id)
+            .ok_or(TnsError::UnknownAlliance)?;
+        if alliance.members.iter().any(|m| m.player_id == player) {
+            return Err(TnsError::AlreadyInAlliance);
+        }
+        if alliance.members.len() >= MAX_ALLIANCE_MEMBERS {
+            return Err(TnsError::AllianceFull);
+        }
+        alliance.members.push(AllianceMember {
+            player_id: player,
+            name: player_name,
+            role: "member".to_owned(),
+            power,
+            online: true,
+            npc: false,
+        });
+        self.player_alliances.insert(player, alliance_id);
+        Ok(())
+    }
+
+    pub fn leave_alliance(&mut self, player: PlayerId) -> Result<(), TnsError> {
+        let alliance_id = self
+            .player_alliances
+            .remove(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let mut remove_alliance = false;
+        if let Some(alliance) = self.alliances.get_mut(&alliance_id) {
+            alliance.members.retain(|m| m.player_id != player);
+            if alliance.members.is_empty() {
+                remove_alliance = true;
+            } else if alliance.leader_id == player {
+                if let Some(next) = alliance.members.first_mut() {
+                    next.role = "leader".to_owned();
+                    alliance.leader_id = next.player_id;
+                    alliance.leader_name = next.name.clone();
+                }
+            }
+        }
+        if remove_alliance {
+            self.alliances.remove(&alliance_id);
+            self.player_alliances.retain(|_, aid| *aid != alliance_id);
+        }
+        Ok(())
+    }
+
+    pub fn send_chat(
+        &mut self,
+        player: PlayerId,
+        channel: ChatChannel,
+        text: &str,
+    ) -> Result<u64, TnsError> {
+        if !self.cities.contains_key(&player) {
+            return Err(TnsError::UnknownPlayer(player.0));
+        }
+        let clean = text.trim();
+        let len = clean.chars().count();
+        if len == 0 || len > MAX_CHAT_LEN || clean.chars().any(char::is_control) {
+            return Err(TnsError::InvalidChatMessage);
+        }
+        let alliance_id = match channel {
+            ChatChannel::Kingdom => None,
+            ChatChannel::Alliance => Some(
+                *self
+                    .player_alliances
+                    .get(&player)
+                    .ok_or(TnsError::NotInAlliance)?,
+            ),
+        };
+        let id = self.next_chat_id;
+        self.next_chat_id += 1;
+        let sender_name = self.player_name(player);
+        self.chats.push(ChatMessage {
+            id,
+            channel,
+            alliance_id,
+            sender_id: player,
+            sender_name,
+            text: clean.to_owned(),
+            tick: self.tick,
+        });
+        if self.chats.len() > MAX_CHAT_MESSAGES {
+            let excess = self.chats.len() - MAX_CHAT_MESSAGES;
+            self.chats.drain(0..excess);
+        }
+        Ok(id)
     }
 
     fn seed_camps(&mut self) {
@@ -793,6 +1184,7 @@ impl SimState {
             .or_insert_with(|| CityState::starter(player_id));
         self.seed_commanders(player_id);
         self.seed_camps();
+        self.seed_social(player_id);
         self.cities
             .get_mut(&player_id)
             .expect("player city exists after insert")
@@ -1320,6 +1712,17 @@ impl SimState {
             .filter(|r| r.player_id == player)
             .cloned()
             .collect();
+        let my_alliance_id = self.player_alliances.get(&player).copied();
+        let alliances: Vec<AllianceView> = self.alliances.values().map(Alliance::view).collect();
+        let chats: Vec<ChatMessage> = self
+            .chats
+            .iter()
+            .filter(|m| match m.channel {
+                ChatChannel::Kingdom => true,
+                ChatChannel::Alliance => m.alliance_id == my_alliance_id,
+            })
+            .cloned()
+            .collect();
         let active = self.active_commander.get(&player).copied();
         let commanders = self
             .commanders
@@ -1341,6 +1744,9 @@ impl SimState {
             camps,
             battles,
             battle_reports: reports,
+            alliances,
+            chats,
+            my_alliance_id,
             state_hash: format!("{:016x}", self.state_hash()),
         })
     }
@@ -1403,6 +1809,9 @@ pub struct SimSnapshot {
     pub camps: Vec<CampView>,
     pub battles: Vec<BattleView>,
     pub battle_reports: Vec<BattleReport>,
+    pub alliances: Vec<AllianceView>,
+    pub chats: Vec<ChatMessage>,
+    pub my_alliance_id: Option<u32>,
     pub state_hash: String,
 }
 
@@ -1436,6 +1845,18 @@ pub enum GameIntent {
     SetActiveCommander {
         commander: u32,
     },
+    CreateAlliance {
+        name: String,
+        tag: String,
+    },
+    JoinAlliance {
+        alliance_id: u32,
+    },
+    LeaveAlliance,
+    SendChat {
+        channel: ChatChannel,
+        text: String,
+    },
 }
 
 impl GameIntent {
@@ -1450,6 +1871,10 @@ impl GameIntent {
             Self::StarUpgradeCommander { .. } => "star_upgrade_commander",
             Self::UnlockTalent { .. } => "unlock_talent",
             Self::SetActiveCommander { .. } => "set_active_commander",
+            Self::CreateAlliance { .. } => "create_alliance",
+            Self::JoinAlliance { .. } => "join_alliance",
+            Self::LeaveAlliance => "leave_alliance",
+            Self::SendChat { .. } => "send_chat",
         }
     }
 }
@@ -1499,6 +1924,22 @@ impl SimState {
             }
             GameIntent::SetActiveCommander { commander } => {
                 self.set_active_commander(player, *commander)?;
+                Ok(Vec::new())
+            }
+            GameIntent::CreateAlliance { name, tag } => {
+                self.create_alliance(player, name, tag)?;
+                Ok(Vec::new())
+            }
+            GameIntent::JoinAlliance { alliance_id } => {
+                self.join_alliance(player, *alliance_id)?;
+                Ok(Vec::new())
+            }
+            GameIntent::LeaveAlliance => {
+                self.leave_alliance(player)?;
+                Ok(Vec::new())
+            }
+            GameIntent::SendChat { channel, text } => {
+                self.send_chat(player, *channel, text)?;
                 Ok(Vec::new())
             }
         }

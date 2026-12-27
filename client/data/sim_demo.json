@@ -521,5 +521,80 @@
   ],
   "battles": [],
   "battle_reports": [],
-  "state_hash": "387fee84752a0fac"
+  "alliances": [
+    {
+      "id": 1,
+      "name": "alliance.sun_shield.name",
+      "tag": "SUN",
+      "leader_id": 9001,
+      "leader_name": "npc.arash",
+      "members": [
+        {
+          "player_id": 9001,
+          "name": "npc.arash",
+          "role": "leader",
+          "power": 142000,
+          "online": true,
+          "npc": true
+        },
+        {
+          "player_id": 9002,
+          "name": "npc.bardia",
+          "role": "officer",
+          "power": 118000,
+          "online": true,
+          "npc": true
+        },
+        {
+          "player_id": 9003,
+          "name": "npc.parviz",
+          "role": "officer",
+          "power": 104500,
+          "online": true,
+          "npc": true
+        },
+        {
+          "player_id": 9004,
+          "name": "npc.navid",
+          "role": "member",
+          "power": 86400,
+          "online": true,
+          "npc": true
+        }
+      ],
+      "member_count": 4,
+      "total_power": 450900
+    }
+  ],
+  "chats": [
+    {
+      "id": 1,
+      "channel": "kingdom",
+      "alliance_id": null,
+      "sender_id": 9002,
+      "sender_name": "npc.bardia",
+      "text": "chat.seed.kingdom.1",
+      "tick": 0
+    },
+    {
+      "id": 2,
+      "channel": "kingdom",
+      "alliance_id": null,
+      "sender_id": 9003,
+      "sender_name": "npc.parviz",
+      "text": "chat.seed.kingdom.2",
+      "tick": 0
+    },
+    {
+      "id": 3,
+      "channel": "kingdom",
+      "alliance_id": null,
+      "sender_id": 9004,
+      "sender_name": "npc.navid",
+      "text": "chat.seed.kingdom.3",
+      "tick": 0
+    }
+  ],
+  "my_alliance_id": null,
+  "state_hash": "792031c9b86d1f14"
 }

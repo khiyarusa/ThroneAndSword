@@ -52,6 +52,20 @@ case "$MODE" in
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
     EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=gate --gate-user=royal_motion --gate-pass=sword-of-royal --gate-order)
     ;;
+  alliancelive)
+    SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
+    if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
+    PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+    DB_PATH="$(mktemp /tmp/tns_motion_XXXXXX.sqlite)"
+    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" > /tmp/tns_motion_server.log 2>&1 &
+    SERVER_PID=$!
+    for _ in $(seq 1 50); do
+      grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log 2>/dev/null && break
+      sleep 0.1
+    done
+    grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=alliance --gate-user=royal_ally --gate-pass=sword-of-royal --gate-action=register --ally-demo --ally-cycle)
+    ;;
   battle)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
     if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi

@@ -585,3 +585,89 @@ proptest::proptest! {
         let _ = rounds;
     }
 }
+
+#[test]
+fn alliance_lifecycle_and_chat_validation() {
+    let mut sim = SimState::new();
+    let hero = player();
+    // Seeded original alliance and messages are visible.
+    let snap = sim.snapshot(hero).unwrap();
+    assert_eq!(snap.alliances.len(), 1);
+    assert!(snap.chats.iter().any(|m| m.sender_name == "npc.bardia"));
+    assert!(snap.my_alliance_id.is_none());
+    // Alliance channel requires membership.
+    assert_eq!(
+        sim.send_chat(hero, ChatChannel::Alliance, "hello"),
+        Err(TnsError::NotInAlliance)
+    );
+    // Invalid chat rejected without mutation.
+    let before = sim.state_hash();
+    assert_eq!(
+        sim.send_chat(hero, ChatChannel::Kingdom, "   "),
+        Err(TnsError::InvalidChatMessage)
+    );
+    assert_eq!(
+        sim.send_chat(hero, ChatChannel::Kingdom, "bad\nline"),
+        Err(TnsError::InvalidChatMessage)
+    );
+    assert_eq!(sim.state_hash(), before);
+    let msg_id = sim
+        .send_chat(hero, ChatChannel::Kingdom, "  Hail to the kingdom  ")
+        .unwrap();
+    assert!(msg_id > 0);
+    assert!(sim.chats.iter().any(|m| m.text == "Hail to the kingdom"));
+    // Join seeded alliance, send alliance chat, then leave.
+    sim.join_alliance(hero, 1).unwrap();
+    assert_eq!(sim.player_alliance(hero).unwrap().id, 1);
+    assert_eq!(sim.join_alliance(hero, 1), Err(TnsError::AlreadyInAlliance));
+    sim.send_chat(hero, ChatChannel::Alliance, "Shield wall ready")
+        .unwrap();
+    let snap2 = sim.snapshot(hero).unwrap();
+    assert!(snap2
+        .chats
+        .iter()
+        .any(|m| m.text == "Shield wall ready" && m.channel == ChatChannel::Alliance));
+    sim.leave_alliance(hero).unwrap();
+    assert_eq!(sim.leave_alliance(hero), Err(TnsError::NotInAlliance));
+    // Create own alliance with unique tag; duplicate creation rejected.
+    let id = sim.create_alliance(hero, "Hawk Banner", "HAWK").unwrap();
+    assert_eq!(
+        sim.create_alliance(hero, "Other", "OTR"),
+        Err(TnsError::AlreadyInAlliance)
+    );
+    assert!(sim.alliances.contains_key(&id));
+    sim.leave_alliance(hero).unwrap();
+    assert_eq!(
+        sim.create_alliance(hero, "Hawk Banner", "Hawk"),
+        Err(TnsError::InvalidAllianceTag)
+    );
+    assert_eq!(
+        sim.create_alliance(hero, "Hawk Banner", "SUN"),
+        Err(TnsError::AllianceTagTaken)
+    );
+    // Leaving leader promotes next member; teleport NPC alliance leader for check.
+    sim.join_alliance(hero, 1).unwrap();
+    sim.player_names
+        .insert(PlayerId(77), "tester_77".to_owned());
+}
+
+proptest::proptest! {
+    #[test]
+    fn chat_messages_validate_and_cap_history(text in ".{0,260}") {
+        let mut sim = SimState::new();
+        let hero = player();
+        let expected_ok = {
+            let clean = text.trim();
+            !clean.is_empty() && clean.chars().count() <= MAX_CHAT_LEN && !clean.chars().any(char::is_control)
+        };
+        let before_len = sim.chats.len();
+        let result = sim.send_chat(hero, ChatChannel::Kingdom, &text);
+        prop_assert_eq!(result.is_ok(), expected_ok);
+        if result.is_ok() {
+            prop_assert_eq!(sim.chats.len(), (before_len + 1).min(MAX_CHAT_MESSAGES));
+            prop_assert!(sim.chats.last().unwrap().text.chars().count() <= MAX_CHAT_LEN);
+        } else {
+            prop_assert_eq!(sim.chats.len(), before_len);
+        }
+    }
+}

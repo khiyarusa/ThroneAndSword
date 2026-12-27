@@ -144,6 +144,24 @@ pub enum TnsError {
     CampAlreadyCleared,
     #[error("barbarian camp is already under attack")]
     CampUnderAttack,
+    #[error("already in an alliance")]
+    AlreadyInAlliance,
+    #[error("not in an alliance")]
+    NotInAlliance,
+    #[error("unknown alliance")]
+    UnknownAlliance,
+    #[error("alliance name is already taken")]
+    AllianceNameTaken,
+    #[error("alliance tag is already taken")]
+    AllianceTagTaken,
+    #[error("alliance is full")]
+    AllianceFull,
+    #[error("invalid alliance name")]
+    InvalidAllianceName,
+    #[error("invalid alliance tag")]
+    InvalidAllianceTag,
+    #[error("invalid chat message")]
+    InvalidChatMessage,
 }
 
 impl TnsError {
@@ -185,6 +203,15 @@ impl TnsError {
             Self::InvalidTalent => "E_INVALID_TALENT",
             Self::CampAlreadyCleared => "E_CAMP_CLEARED",
             Self::CampUnderAttack => "E_CAMP_UNDER_ATTACK",
+            Self::AlreadyInAlliance => "E_ALREADY_IN_ALLIANCE",
+            Self::NotInAlliance => "E_NOT_IN_ALLIANCE",
+            Self::UnknownAlliance => "E_UNKNOWN_ALLIANCE",
+            Self::AllianceNameTaken => "E_ALLIANCE_NAME_TAKEN",
+            Self::AllianceTagTaken => "E_ALLIANCE_TAG_TAKEN",
+            Self::AllianceFull => "E_ALLIANCE_FULL",
+            Self::InvalidAllianceName => "E_INVALID_ALLIANCE_NAME",
+            Self::InvalidAllianceTag => "E_INVALID_ALLIANCE_TAG",
+            Self::InvalidChatMessage => "E_INVALID_CHAT_MESSAGE",
         }
     }
 
@@ -330,6 +357,42 @@ impl TnsError {
             }
             (Self::CampUnderAttack, Locale::Fa) => "این اردوگاه هم‌اکنون در نبرد است.".to_owned(),
             (Self::CampUnderAttack, Locale::En) => "This camp is already under attack.".to_owned(),
+            (Self::AlreadyInAlliance, Locale::Fa) => "شما هم‌اکنون در یک اتحاد هستید.".to_owned(),
+            (Self::AlreadyInAlliance, Locale::En) => {
+                "You are already a member of an alliance.".to_owned()
+            }
+            (Self::NotInAlliance, Locale::Fa) => "ابتدا به یک اتحاد بپیوندید.".to_owned(),
+            (Self::NotInAlliance, Locale::En) => "Join an alliance first.".to_owned(),
+            (Self::UnknownAlliance, Locale::Fa) => "این اتحاد شناخته نشد.".to_owned(),
+            (Self::UnknownAlliance, Locale::En) => "Unknown alliance.".to_owned(),
+            (Self::AllianceNameTaken, Locale::Fa) => {
+                "این نام اتحاد پیش‌تر گرفته شده است.".to_owned()
+            }
+            (Self::AllianceNameTaken, Locale::En) => "That alliance name is taken.".to_owned(),
+            (Self::AllianceTagTaken, Locale::Fa) => {
+                "این نشانهٔ اتحاد پیش‌تر گرفته شده است.".to_owned()
+            }
+            (Self::AllianceTagTaken, Locale::En) => "That alliance tag is taken.".to_owned(),
+            (Self::AllianceFull, Locale::Fa) => "ظرفیت این اتحاد پر است.".to_owned(),
+            (Self::AllianceFull, Locale::En) => "That alliance is full.".to_owned(),
+            (Self::InvalidAllianceName, Locale::Fa) => {
+                "نام اتحاد باید بین ۳ تا ۲۴ نویسه و بدون نویسهٔ کنترلی باشد.".to_owned()
+            }
+            (Self::InvalidAllianceName, Locale::En) => {
+                "Alliance name must be 3 to 24 characters without control characters.".to_owned()
+            }
+            (Self::InvalidAllianceTag, Locale::Fa) => {
+                "نشانهٔ اتحاد باید ۲ تا ۵ حرف بزرگ انگلیسی یا رقم باشد.".to_owned()
+            }
+            (Self::InvalidAllianceTag, Locale::En) => {
+                "Alliance tag must be 2 to 5 uppercase latin letters or digits.".to_owned()
+            }
+            (Self::InvalidChatMessage, Locale::Fa) => {
+                "پیام باید بین ۱ تا ۲۰۰ نویسه و بدون نویسهٔ کنترلی باشد.".to_owned()
+            }
+            (Self::InvalidChatMessage, Locale::En) => {
+                "Message must be 1 to 200 characters without control characters.".to_owned()
+            }
         }
     }
 }
