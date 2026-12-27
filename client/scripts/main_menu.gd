@@ -538,7 +538,7 @@ func _handle_cli() -> void:
         if gate_order:
             await gate_send_order(false)
             await gate_send_order(true)
-        if _gate_token == "":
+        if _gate_token == "" and (open_city_flag or open_map_flag or open_commanders_flag or open_alliance_flag or gate_order or playtest or playtest_city or playtest_battle or playtest_slice or playtest_commanders or ally_playtest):
             printerr("CLI_AUTH_FAILED status=" + gate_status_label.text)
             get_tree().quit(1)
             return
