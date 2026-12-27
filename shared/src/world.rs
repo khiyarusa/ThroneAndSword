@@ -11,7 +11,7 @@ pub const TILE_ISO_HEIGHT: f32 = 64.0;
 pub const DEFAULT_MAP_SEED: u64 = 0x544E535F3033; // "TNS_03"
 pub const DEFAULT_MAP_WIDTH: u32 = 40;
 pub const DEFAULT_MAP_HEIGHT: u32 = 40;
-pub const DEFAULT_EXPLORED_RADIUS: f32 = 10.5;
+pub const DEFAULT_EXPLORED_RADIUS: f32 = 23.0;
 
 /// Terrain kinds in the first-slice kingdom map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -102,6 +102,7 @@ pub enum FeatureKind {
     PassWatchtower,
     MerchantVillage,
     ScoutCamp,
+    PlayerCity,
 }
 
 impl FeatureKind {
@@ -118,6 +119,7 @@ impl FeatureKind {
             Self::PassWatchtower => "pass_watchtower",
             Self::MerchantVillage => "merchant_village",
             Self::ScoutCamp => "scout_camp",
+            Self::PlayerCity => "player_city",
         }
     }
 
@@ -511,9 +513,57 @@ impl WorldMap {
             2,
         ));
 
+        // Dense living kingdom: rival governor cities with original names and
+        // alliance tags, resource nodes, villages and watchtowers across the map.
+        let city_sites: [(u32, i64, i64, u8); 11] = [
+            (1, 8, 7, 4),
+            (2, 14, 4, 5),
+            (3, 6, 13, 3),
+            (4, 11, 30, 4),
+            (5, 5, 35, 5),
+            (6, 17, 36, 4),
+            (7, 29, 6, 6),
+            (8, 34, 12, 5),
+            (9, 35, 22, 6),
+            (10, 31, 34, 5),
+            (11, 25, 36, 4),
+        ];
+        for (idx, x, y, level) in city_sites {
+            let mut f = place(&mut terrain, FeatureKind::PlayerCity, x, y, level, 1);
+            f.name_key = format!("map.city.{idx}");
+            features.push(f);
+        }
+        let extra_nodes: [(FeatureKind, i64, i64, u8, u8); 22] = [
+            (FeatureKind::FarmEstate, 11, 8, 3, 1),
+            (FeatureKind::FarmEstate, 29, 21, 2, 1),
+            (FeatureKind::FarmEstate, 4, 22, 3, 1),
+            (FeatureKind::FarmEstate, 24, 8, 2, 1),
+            (FeatureKind::LumberCamp, 17, 9, 3, 1),
+            (FeatureKind::LumberCamp, 33, 29, 3, 1),
+            (FeatureKind::LumberCamp, 8, 24, 2, 1),
+            (FeatureKind::LumberCamp, 28, 12, 3, 1),
+            (FeatureKind::StoneOutcrop, 27, 10, 3, 1),
+            (FeatureKind::StoneOutcrop, 27, 31, 3, 1),
+            (FeatureKind::StoneOutcrop, 10, 12, 2, 1),
+            (FeatureKind::StoneOutcrop, 35, 30, 3, 1),
+            (FeatureKind::GoldVein, 31, 17, 3, 1),
+            (FeatureKind::GoldVein, 21, 32, 3, 1),
+            (FeatureKind::GoldVein, 23, 5, 2, 1),
+            (FeatureKind::GoldVein, 7, 18, 3, 1),
+            (FeatureKind::MerchantVillage, 12, 10, 3, 1),
+            (FeatureKind::MerchantVillage, 28, 15, 3, 1),
+            (FeatureKind::ScoutCamp, 18, 31, 2, 0),
+            (FeatureKind::PassWatchtower, 31, 24, 4, 0),
+            (FeatureKind::Oasis, 36, 8, 2, 1),
+            (FeatureKind::Oasis, 13, 33, 2, 1),
+        ];
+        for (kind, x, y, level, faction) in extra_nodes {
+            features.push(place(&mut terrain, kind, x, y, level, faction));
+        }
+
         // Roads: city to pass, oasis, village and each resource node.
         let mut road_tiles = Vec::new();
-        let road_targets = [
+        let mut road_targets = vec![
             (pass_x, city_y + 7),
             (city_x - 7, city_y + 2),
             (city_x - 5, city_y - 4),
@@ -523,6 +573,26 @@ impl WorldMap {
             (city_x + 2, city_y + 6),
             (city_x + 1, city_y - 6),
         ];
+        for &(_, x, y, _) in &city_sites {
+            road_targets.push((
+                x.clamp(1, width as i64 - 2) as u32,
+                y.clamp(1, height as i64 - 2) as u32,
+            ));
+        }
+        for (kind, x, y, _, _) in extra_nodes {
+            if matches!(
+                kind,
+                FeatureKind::MerchantVillage
+                    | FeatureKind::PassWatchtower
+                    | FeatureKind::ScoutCamp
+                    | FeatureKind::Oasis
+            ) {
+                road_targets.push((
+                    x.clamp(1, width as i64 - 2) as u32,
+                    y.clamp(1, height as i64 - 2) as u32,
+                ));
+            }
+        }
         for (tx, ty) in road_targets {
             let mut cx = city_x as i64;
             let mut cy = city_y as i64;

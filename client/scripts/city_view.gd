@@ -32,6 +32,7 @@ var ground_variant: PackedInt32Array = PackedInt32Array()
 var draw_order: PackedInt32Array = PackedInt32Array()
 var objects: Array = []
 var building_objects: Dictionary = {}
+var _label_layout: Dictionary = {}
 var building_states: Dictionary = {}
 var sim_data: Dictionary = {}
 
@@ -232,6 +233,19 @@ func _build_city_layout() -> void:
     _add_obj("house_b", "house_b", "city", 3.85, 2.70, 0.72, false, false)
     _add_obj("palm_grove", "palm_grove", "city", 10.65, 7.20, 0.68, false, false)
     _add_obj("palm_grove", "palm_grove", "city", 0.85, 3.20, 0.62, false, false)
+    # Art Pass 2: fuller city quarters - more houses, villas, gardens and towers
+    # filling the corners inside the walls so no quarter looks empty.
+    _add_obj("house_c", "house_b", "city", 6.75, 2.35, 0.60, false, false)
+    _add_obj("house_d", "house_a", "city", 9.00, 5.10, 0.56, false, false)
+    _add_obj("house_e", "house_b", "city", 2.15, 5.15, 0.56, false, false)
+    _add_obj("house_f", "house_a", "city", 7.45, 7.25, 0.55, false, false)
+    _add_obj("house_g", "house_b", "city", 2.30, 8.55, 0.54, false, false)
+    _add_obj("house_h", "house_a", "city", 9.35, 8.65, 0.54, false, false)
+    _add_obj("market_b", "market", "city", 2.35, 2.20, 0.56, false, false)
+    _add_obj("palm_grove", "palm_grove", "city", 9.65, 2.15, 0.54, false, false)
+    _add_obj("palm_grove", "palm_grove", "city", 1.65, 8.35, 0.52, false, false)
+    _add_obj("tower_b", "tower", "city", 4.25, 10.0, 0.72, false, false)
+    _add_obj("tower_c", "tower", "city", 6.75, 10.0, 0.72, false, false)
     # City walls on the perimeter x/y = 1..10
     for x in range(2, 10):
         if x == 5:
@@ -270,7 +284,16 @@ func _build_city_layout() -> void:
         ["crates", 2.95, 3.60, 0.42], ["sacks", 4.55, 7.45, 0.44], ["sacks", 7.75, 4.55, 0.42],
         ["cart", 5.10, 9.35, 0.50], ["haystack", 7.40, 8.25, 0.46], ["statue", 5.35, 6.45, 0.52],
         ["banner_pole", 2.75, 9.35, 0.54], ["banner_pole", 7.75, 9.35, 0.54], ["banner_pole", 2.55, 3.25, 0.52],
-        ["banner_pole", 9.15, 7.55, 0.52], ["horse", 6.25, 7.85, 0.46], ["camel", 4.55, 9.75, 0.46],
+        ["banner_pole", 9.15, 7.55, 0.52], ["banner_pole", 8.55, 1.45, 0.50], ["banner_pole", 3.45, 1.45, 0.50],
+        ["banner_pole", 1.45, 6.55, 0.48], ["banner_pole", 9.55, 9.55, 0.48],
+        ["horse", 6.25, 7.85, 0.46], ["camel", 4.55, 9.75, 0.46],
+        ["citizen_a", 8.95, 4.55, 0.42], ["citizen_b", 3.35, 4.55, 0.42], ["citizen_c", 6.55, 8.65, 0.42],
+        ["soldier", 4.95, 8.65, 0.44], ["soldier", 6.15, 8.65, 0.44],
+        ["market_stall", 2.15, 6.95, 0.50], ["market_stall", 8.55, 5.85, 0.48],
+        ["rug", 2.85, 7.45, 0.44], ["rug", 8.15, 6.35, 0.42],
+        ["barrels", 6.95, 2.95, 0.42], ["barrels", 2.45, 4.65, 0.42], ["crates", 8.65, 7.85, 0.42],
+        ["sacks", 5.55, 6.95, 0.42], ["sacks", 3.35, 8.15, 0.40], ["cart", 8.55, 9.25, 0.46],
+        ["well", 6.05, 2.55, 0.42], ["lantern_post", 8.35, 8.75, 0.48], ["lantern_post", 3.35, 5.95, 0.48],
     ]
     for pr in props:
         _add_obj("prop_" + str(pr[0]), str(pr[0]), "props", float(pr[1]), float(pr[2]), float(pr[3]), false, false)
@@ -486,6 +509,7 @@ func _draw() -> void:
                 draw_texture_rect_region(ground_tex, dest, rect, Color(0.72, 0.70, 0.66, 1.0))
             ground_draws += 1
 
+    _layout_labels()
     # Buildings and city structures in depth order.
     var sprite_draws := 0
     var prop_draws := 0
@@ -506,7 +530,6 @@ func _draw() -> void:
         var kind := str(obj["kind"])
         if building_states.has(kind):
             _draw_building_state(kind, center)
-            _draw_one_label(kind, center, kind == selected_kind)
         if kind == "fountain":
             _draw_fountain_life(center)
 
@@ -528,7 +551,13 @@ func _draw() -> void:
         var pulse := 0.5 + 0.5 * sin(elapsed * 4.0)
         draw_arc(c, 46.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.82, 0.36, 0.45 + pulse * 0.25), 2.0 * zoom)
 
-    # Selected building label stays above foreground structures.
+    # Name plates are drawn on top of every sprite/life layer so nothing clips
+    # or covers them; selected building plate is drawn last.
+    for kind in building_objects.keys():
+        if str(kind) == selected_kind:
+            continue
+        var lobj: Dictionary = building_objects[kind]
+        _draw_one_label(str(kind), tile_to_screen(Vector2(float(lobj["x"]), float(lobj["y"]))), false)
     if building_objects.has(selected_kind):
         var sobj: Dictionary = building_objects[selected_kind]
         _draw_one_label(selected_kind, tile_to_screen(Vector2(float(sobj["x"]), float(sobj["y"]))), true)
@@ -572,16 +601,68 @@ func _draw_building_state(kind: String, center: Vector2) -> void:
     draw_rect(Rect2(bar_pos, Vector2(bar_w, 7.0 * zoom)), Color(0.86, 0.68, 0.28, 0.7), false, 1.2 * zoom)
 
 
+func _label_text(kind: String) -> String:
+    var text := _s("sim.building_" + str(kind))
+    return "%s • %s %s" % [text, _s("sim.level"), _fmt_small(int(building_states[kind].get("level", 1)))]
+
+
+func _layout_labels() -> void:
+    _label_layout.clear()
+    if ui_font == null or building_objects.is_empty():
+        return
+    # De-overlap name plates: selected building first, then the rest in screen order.
+    # Try below the building, then above, then lower; hide if no clean slot exists.
+    var items: Array = []
+    for kind in building_objects.keys():
+        if not building_states.has(kind):
+            continue
+        var obj: Dictionary = building_objects[kind]
+        var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        var label := _label_text(str(kind))
+        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(96.0, tw + 18.0)})
+    items.sort_custom(func(a, b):
+        if str(a["kind"]) == selected_kind:
+            return true
+        if str(b["kind"]) == selected_kind:
+            return false
+        return float(a["c"].y) < float(b["c"].y))
+    var placed: Array = []
+    var cands: Array = [20.0, -52.0, 46.0, -86.0]
+    for it in items:
+        var c: Vector2 = it["c"]
+        var w: float = float(it["w"])
+        var ph := 18.0
+        for off in cands:
+            var plate_y := c.y + float(off) * zoom
+            var rect := Rect2(c.x - w * 0.5, plate_y - 13.0, w, ph)
+            if rect.position.x < 4.0 or rect.end.x > 1276.0 or rect.position.y < 4.0 or rect.end.y > 650.0:
+                continue
+            var clash := false
+            for pr in placed:
+                if rect.grow(3.0).intersects(pr):
+                    clash = true
+                    break
+            if not clash:
+                placed.append(rect)
+                _label_layout[str(it["kind"])] = {"rect": rect, "plate_y": plate_y, "w": w}
+                break
+
+
 func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     if ui_font == null or not building_states.has(kind):
         return
-    var plate_y := center.y + 20.0 * zoom
-    var text := _s("sim.building_" + str(kind))
-    var label := "%s • %s %s" % [text, _s("sim.level"), _fmt_small(int(building_states[kind].get("level", 1)))]
-    var w := 138.0
-    var x := center.x - w * 0.5
+    if not _label_layout.has(kind):
+        return
+    var lay: Dictionary = _label_layout[kind]
+    var rect: Rect2 = lay["rect"]
+    var plate_y: float = float(lay["plate_y"])
+    var w: float = float(lay["w"])
+    var x := rect.position.x
+    var label := _label_text(kind)
     var col := Color(1.0, 0.86, 0.46, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.95)
-    draw_rect(Rect2(x, plate_y - 13.0, w, 18.0), Color(0.025, 0.05, 0.08, 0.78), true)
+    draw_rect(Rect2(x - 1.0, plate_y - 14.0, w + 2.0, 20.0), Color(0.75, 0.58, 0.26, 0.75 if highlight else 0.42), true)
+    draw_rect(Rect2(x, plate_y - 13.0, w, 18.0), Color(0.025, 0.05, 0.08, 0.84), true)
     draw_string(semi_font if (semi_font != null and highlight) else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 12, col)
 
 

@@ -67,7 +67,7 @@ if [ "$SCREEN_MODE" = "battle" ]; then
   if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
   PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
   DB_PATH="$(mktemp /tmp/tns_battle_XXXXXX.sqlite)"
-  "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=400 > /tmp/tns_battle_server.log 2>&1 &
+  "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=700 > /tmp/tns_battle_server.log 2>&1 &
   SERVER_PID=$!
   for _ in $(seq 1 50); do
     grep -q "TNS_SERVER_READY" /tmp/tns_battle_server.log 2>/dev/null && break
@@ -81,7 +81,7 @@ if [ "$SCREEN_MODE" = "battle" ]; then
       "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
       -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
       --gate-user="bat_${lang}" --gate-pass="sword-of-royal" --gate-action=register \
-      --map-march=camp --map-wait-battle --map-wait=0.35 --shot="$target" 2>&1)"
+      --map-march=camp --map-wait-battle --map-wait=0.05 --shot="$target" 2>&1)"
     status=$?
     set -e
     echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
@@ -187,7 +187,7 @@ fi
 
 if [ "$SCREEN_MODE" = "map" ]; then
   for lang in fa en; do
-    for zoom in 1.0 0.66; do
+    for zoom in 1.0 0.55; do
       suffix="_map"
       extra=""
       if [ "$zoom" != "1.0" ]; then

@@ -567,11 +567,13 @@ func _handle_cli() -> void:
                 if map_march.is_valid_int():
                     target_id = int(map_march)
                 var camp_ok: bool = _select_map_camp_by_id(target_id)
-                if not camp_ok:
+                var picked_camp := _map_camp_by_id(target_id)
+                if not camp_ok or picked_camp.is_empty() or bool(picked_camp.get("defeated", false)):
                     for c in sim_data.get("camps", []):
                         if c is Dictionary and not bool(c.get("defeated", false)):
                             target_id = int(c.get("id", 0))
                             _select_map_camp_by_id(target_id)
+                            camp_ok = true
                             break
                 if map_view != null and map_camp_tile.x >= 0:
                     map_view.cam_iso = Vector2((float(map_camp_tile.x) - float(map_camp_tile.y)) * 64.0, (float(map_camp_tile.x) + float(map_camp_tile.y) + 1.0) * 32.0)
@@ -580,7 +582,7 @@ func _handle_cli() -> void:
                     map_view.queue_redraw()
                 var sent_ok: bool = await _send_map_march_selected()
                 if (map_wait_battle or playtest_battle) and sent_ok:
-                    for _i in 90:
+                    for _i in 260:
                         await get_tree().create_timer(0.1).timeout
                         await _city_sync_async()
                         if playtest_battle:
@@ -3128,7 +3130,7 @@ func _build_commanders_overlay() -> void:
 
     # Roster column
     var roster_panel := PanelContainer.new()
-    roster_panel.custom_minimum_size = Vector2(278, 0)
+    roster_panel.custom_minimum_size = Vector2(244, 0)
     roster_panel.add_theme_stylebox_override("panel", _map_hud_style())
     body.add_child(roster_panel)
     var roster_col := VBoxContainer.new()
@@ -3144,19 +3146,19 @@ func _build_commanders_overlay() -> void:
 
     # Hero portrait column
     var hero_panel := PanelContainer.new()
-    hero_panel.custom_minimum_size = Vector2(412, 0)
+    hero_panel.custom_minimum_size = Vector2(384, 0)
     hero_panel.add_theme_stylebox_override("panel", _map_hud_style())
     body.add_child(hero_panel)
     var hero_col := VBoxContainer.new()
     hero_col.add_theme_constant_override("separation", 5)
     hero_panel.add_child(hero_col)
     var frame := PanelContainer.new()
-    frame.custom_minimum_size = Vector2(392, 404)
+    frame.custom_minimum_size = Vector2(336, 352)
     var frame_style := _texture_style("res://assets/theme/panel_royal.png", 26, 6, 6)
     frame.add_theme_stylebox_override("panel", frame_style)
     hero_col.add_child(frame)
     var portrait_holder := Control.new()
-    portrait_holder.custom_minimum_size = Vector2(380, 392)
+    portrait_holder.custom_minimum_size = Vector2(324, 340)
     portrait_holder.clip_contents = true
     frame.add_child(portrait_holder)
     cmd_portrait_glow = TextureRect.new()
@@ -3183,7 +3185,7 @@ func _build_commanders_overlay() -> void:
     cmd_particles.preprocess = 4.0
     cmd_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
     cmd_particles.emission_rect_extents = Vector2(180, 190)
-    cmd_particles.position = Vector2(194, 196)
+    cmd_particles.position = Vector2(162, 170)
     cmd_particles.direction = Vector2(0.2, -1.0)
     cmd_particles.spread = 60.0
     cmd_particles.gravity = Vector2(0, -5.0)
@@ -3254,6 +3256,8 @@ func _build_commanders_overlay() -> void:
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.custom_minimum_size = Vector2(0, 0)
     detail_outer.add_child(scroll)
     cmd_detail_col = VBoxContainer.new()
     cmd_detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3278,10 +3282,14 @@ func _build_commanders_overlay() -> void:
         var sl := Label.new()
         sl.add_theme_color_override("font_color", _color("text_muted"))
         sl.add_theme_font_size_override("font_size", 10)
+        sl.clip_text = true
+        sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         ccol.add_child(sl)
         var sv := Label.new()
         sv.add_theme_color_override("font_color", _color("gold_400"))
         sv.add_theme_font_size_override("font_size", 17)
+        sv.clip_text = true
+        sv.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         ccol.add_child(sv)
         sl.set_meta("stat_key", stat_key)
         cmd_stat_value[stat_key] = sv
@@ -3297,7 +3305,8 @@ func _build_commanders_overlay() -> void:
     act_col.add_theme_constant_override("separation", 3)
     actions_row.add_child(act_col)
     cmd_active_button = Button.new()
-    cmd_active_button.custom_minimum_size = Vector2(150, 38)
+    cmd_active_button.custom_minimum_size = Vector2(164, 38)
+    cmd_active_button.clip_text = true
     cmd_active_button.focus_mode = Control.FOCUS_NONE
     cmd_active_button.pressed.connect(_on_cmd_active_pressed)
     act_col.add_child(cmd_active_button)
@@ -3306,7 +3315,8 @@ func _build_commanders_overlay() -> void:
     train_col.add_theme_constant_override("separation", 2)
     actions_row.add_child(train_col)
     cmd_train_button = Button.new()
-    cmd_train_button.custom_minimum_size = Vector2(0, 38)
+    cmd_train_button.custom_minimum_size = Vector2(172, 38)
+    cmd_train_button.clip_text = true
     cmd_train_button.focus_mode = Control.FOCUS_NONE
     cmd_train_button.pressed.connect(_on_cmd_train_pressed)
     train_col.add_child(cmd_train_button)
@@ -3320,7 +3330,8 @@ func _build_commanders_overlay() -> void:
     star_col.add_theme_constant_override("separation", 2)
     actions_row.add_child(star_col)
     cmd_star_button = Button.new()
-    cmd_star_button.custom_minimum_size = Vector2(0, 38)
+    cmd_star_button.custom_minimum_size = Vector2(172, 38)
+    cmd_star_button.clip_text = true
     cmd_star_button.focus_mode = Control.FOCUS_NONE
     cmd_star_button.pressed.connect(_on_cmd_star_pressed)
     star_col.add_child(cmd_star_button)
@@ -3398,7 +3409,7 @@ func _refresh_commanders_ui() -> void:
             continue
         var selected: bool = str(template) == cmd_selected_template
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(256, 96)
+        btn.custom_minimum_size = Vector2(220, 96)
         btn.focus_mode = Control.FOCUS_NONE
         var bg := Color(0.12, 0.10, 0.055, 0.95) if selected else Color(0.045, 0.085, 0.13, 0.85)
         var border := _color("gold_400") if selected else _color("gold_700")
@@ -3437,12 +3448,16 @@ func _refresh_commanders_ui() -> void:
         nl.add_theme_color_override("font_color", _color("gold_400") if selected else _color("parchment_200"))
         nl.add_theme_font_size_override("font_size", 15)
         nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        nl.clip_text = true
+        nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         col.add_child(nl)
         var tl := Label.new()
         tl.text = t("cmd.%s.title" % template)
         tl.add_theme_color_override("font_color", _color("text_muted"))
         tl.add_theme_font_size_override("font_size", 11)
         tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        tl.clip_text = true
+        tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         col.add_child(tl)
         var stars := int(c.get("stars", 0))
         var star_lbl := Label.new()
@@ -3450,12 +3465,16 @@ func _refresh_commanders_ui() -> void:
         star_lbl.add_theme_color_override("font_color", _color("gold_500"))
         star_lbl.add_theme_font_size_override("font_size", 11)
         star_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        star_lbl.clip_text = true
+        star_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         col.add_child(star_lbl)
         var ll := Label.new()
         ll.text = "%s %s • %s" % [t("cmd.level"), _fmt_int(int(c.get("level", 1))), t("cmd.rarity." + str(c.get("rarity", "veteran")))]
         ll.add_theme_color_override("font_color", _color("sandstone_400"))
         ll.add_theme_font_size_override("font_size", 11)
         ll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        ll.clip_text = true
+        ll.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         col.add_child(ll)
 
     # Skill rows
@@ -3502,10 +3521,10 @@ func _refresh_commanders_ui() -> void:
         bottom_row.add_theme_constant_override("separation", 6)
         info.add_child(bottom_row)
         var pips := HBoxContainer.new()
-        pips.add_theme_constant_override("separation", 3)
+        pips.add_theme_constant_override("separation", 2)
         for i in 5:
             var pip := ColorRect.new()
-            pip.custom_minimum_size = Vector2(12, 6)
+            pip.custom_minimum_size = Vector2(10, 6)
             pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
             pip.color = _color("gold_400") if i < lvl else Color(0.16, 0.15, 0.13, 0.9)
             pips.add_child(pip)
@@ -3514,7 +3533,8 @@ func _refresh_commanders_ui() -> void:
         spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         bottom_row.add_child(spacer2)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(0, 28)
+        btn.custom_minimum_size = Vector2(166, 28)
+        btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
         btn.pressed.connect(_on_cmd_skill_pressed.bind(idx))
         if lvl >= int(cur.get("skill_max_level", 5)):

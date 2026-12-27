@@ -130,3 +130,13 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
   health bars, commander medallion, dust, banners).
 - Battle/march portrait medallions use the single `medallion_frame` sprite from the battle atlas; commander
   textures are drawn only inside the medallion aperture.
+
+## Art Pass 2 — densified kingdom map, minimap, city plates, commander fit (2026-12-27)
+- Authoritative kingdom (`shared/src/world.rs` -> `client/data/map_demo.json`): 11 named governor cities with alliance tags, 22 extra resource nodes/villages/watchtowers/oases, expanded explored frontier (23 tiles), roads and trade-caravan routes to cities; deterministic snapshot CI-diffed.
+- World rendering (`world_map_view.gd`): governor cities as full city sprites with smoke/pulse/name plates, city label plates with gold bevel, denser tile props (forests/flowers/rocks/ruins/wells/deer), continuous painted ground regenerated from the new snapshot (`gen_world_ground.py`).
+- Minimap (`gen_minimap.py` -> 340x348 `minimap.png`): hand-painted parchment/chart look with elevation-shaded terrain, water glints, forest clumps, roads, royal crest, governor-city crests + flags, barbarian tents, node icons, soft fog dimming (no empty black box).
+- City (`city_view.gd` + `gen_city_ground_world.py`): added houses/market/palm groves/towers and 25+ painted props; name plates laid out with collision-free candidate slots and drawn above all sprites/life layers (no clipped or overlapping labels).
+- Commanders UI (`main_menu.gd`): roster/hero/detail columns resized and clipped text/overflow rules added so attributes, actions, skills and talents fit 1280x720 with no right-edge clipping; skill/talent buttons keep readable minimum widths.
+- Battle capture determinism: `capture_screenshots.sh` uses slower battle tick + short wait, and the screenshot CLI picks the next open camp when a previous language already cleared camp 1 (`main_menu.gd`), so fa/en both capture an active battle.
+- Weak perf report: `docs/perf/art-pass-02-weak.md` (<=150 draw calls on all changed screens, RAM ~78 MB, textures ~81 MB, assets 16.23 MB).
+

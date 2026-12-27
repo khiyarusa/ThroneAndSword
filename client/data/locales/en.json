@@ -306,5 +306,18 @@
   "hud.chat_preview": "Arash: The timber caravan reached the eastern gate.",
   "hud.chat_preview_2": "Shapur: The border host stands ready to march.",
   "hud.minimap": "Minimap",
-  "hud.gems": "Gems"
+  "hud.gems": "Gems",
+  "map.city.1": "Arad — [Lions]",
+  "map.city.2": "Sepid-Dezh — [Eagles]",
+  "map.city.3": "New Nishapur — [Star]",
+  "map.city.4": "Parsa — [Sun Shield]",
+  "map.city.5": "Damavand — [Crown]",
+  "map.city.6": "Susa — [Lions]",
+  "map.city.7": "Ray — [Eagles]",
+  "map.city.8": "Merv — [Star]",
+  "map.city.9": "Shiraz — [Sun Shield]",
+  "map.city.10": "Tabaristan — [Crown]",
+  "map.city.11": "Kerman — [Lions]",
+  "map.feature.player_city": "Governor city",
+  "map.battle_round": "Battle • Round %s"
 }
