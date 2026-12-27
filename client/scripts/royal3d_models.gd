@@ -430,7 +430,7 @@ static func add_resource_node(mb, base: Vector3, s: float, kind: String) -> void
 			add_house(mb, base + Vector3(0.02 * s, 0, 0.26 * s), 0.70 * s, "gable")
 			add_market(mb, base + Vector3(-0.30 * s, 0, 0.32 * s), 0.62 * s)
 		"oasis":
-			mb.add_water_quad_local(mb, base + Vector3(0, 0.03 * s, 0), 0.62 * s)
+			add_water_quad_local(mb, base + Vector3(0, 0.03 * s, 0), 0.62 * s)
 			for p in [Vector3(-0.42, 0, -0.2), Vector3(0.44, 0, -0.28), Vector3(-0.36, 0, 0.34)]:
 				add_tree(mb, base + p * s, 0.85 * s, "palm")
 			add_bush(mb, base + Vector3(0.42 * s, 0, 0.30 * s), 1.1 * s, true)

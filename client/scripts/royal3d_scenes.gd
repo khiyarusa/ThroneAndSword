@@ -212,7 +212,7 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 		if int(terrain[idx]) <= 2:
 			var tx := idx % w
 			var ty := idx / w
-			mb.add_water_quad("water", float(tx) + 0.03, float(ty) + 0.03, float(tx) + 0.97, float(ty) + 0.97, 0.055 + 0.01 * float(int(terrain[idx]) == 1))
+			mb.add_water_quad("water", float(tx) - 0.02, float(ty) - 0.02, float(tx) + 1.02, float(ty) + 1.02, 0.04 + 0.01 * float(int(terrain[idx]) == 1))
 	# Mountains: stepped rock peaks with snow caps on mountain tiles.
 	for idx2 in terrain.size():
 		if int(terrain[idx2]) == 6 and int(explored[idx2]) != 0:
@@ -220,9 +220,9 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 			var my := float(idx2 / w) + 0.5
 			var eh := 0.55 + float(int(elevation[idx2]) % 5) * 0.09
 			var base := Vector3(mx - 0.1, 0.0, my + 0.1)
-			mb.add_lathe("surface", base, [Vector2(0.44, 0.0), Vector2(0.34, eh * 0.42), Vector2(0.20, eh * 0.78), Vector2(0.05, eh * 0.96), Vector2(0.008, eh * 1.12)], 7, Color(0.48, 0.43, 0.37), false)
-			mb.add_lathe("surface", base + Vector3(0, eh * 0.80, 0), [Vector2(0.20, 0.0), Vector2(0.12, eh * 0.16), Vector2(0.008, eh * 0.36)], 7, Color(0.92, 0.90, 0.86), false)
-			mb.add_lathe("surface", base + Vector3(0.26, 0.0, -0.18), [Vector2(0.26, 0.0), Vector2(0.16, eh * 0.34), Vector2(0.02, eh * 0.58)], 6, Color(0.40, 0.36, 0.31), false)
+			mb.add_lathe("surface", base, [Vector2(0.42, 0.0), Vector2(0.32, eh * 0.42), Vector2(0.19, eh * 0.78), Vector2(0.05, eh * 0.96), Vector2(0.008, eh * 1.10)], 7, Color(0.66, 0.60, 0.50), true)
+			mb.add_lathe("surface", base + Vector3(0, eh * 0.80, 0), [Vector2(0.19, 0.0), Vector2(0.115, eh * 0.16), Vector2(0.008, eh * 0.36)], 7, Color(0.95, 0.93, 0.88), true)
+			mb.add_lathe("surface", base + Vector3(0.24, 0.0, -0.16), [Vector2(0.24, 0.0), Vector2(0.15, eh * 0.34), Vector2(0.02, eh * 0.56)], 6, Color(0.56, 0.51, 0.43), true)
 	# Terraced hills / dunes near water and grass (low rock outcrops).
 	for idx3 in terrain.size():
 		var t3 := int(terrain[idx3])
@@ -246,34 +246,34 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 		var base := Vector3(fx, 0.0, fz)
 		match kind:
 			"royal_city":
-				Models.add_player_city(mb, base, 1.28, 10, fi, true)
+				Models.add_player_city(mb, base, 0.86, 10, fi, true)
 				city_count += 1
 			"player_city":
-				var sz := 0.78 + minf(float(lvl), 7.0) * 0.075
+				var sz := 0.50 + minf(float(lvl), 7.0) * 0.042
 				Models.add_player_city(mb, base, sz, lvl, fi, lvl >= 6)
 				city_count += 1
 			"oasis":
-				Models.add_resource_node(mb, base, 1.05, "oasis")
+				Models.add_resource_node(mb, base, 0.86, "oasis")
 			"farm_estate":
-				Models.add_resource_node(mb, base, 1.05, "farm_estate")
+				Models.add_resource_node(mb, base, 0.86, "farm_estate")
 			"lumber_camp":
-				Models.add_resource_node(mb, base, 1.05, "lumber_camp")
+				Models.add_resource_node(mb, base, 0.86, "lumber_camp")
 			"stone_outcrop":
-				Models.add_resource_node(mb, base, 1.05, "quarry_outcrop")
+				Models.add_resource_node(mb, base, 0.86, "quarry_outcrop")
 			"gold_vein":
-				Models.add_resource_node(mb, base, 1.05, "gold_vein")
+				Models.add_resource_node(mb, base, 0.86, "gold_vein")
 			"merchant_village":
-				Models.add_resource_node(mb, base, 1.05, "merchant_village")
+				Models.add_resource_node(mb, base, 0.86, "merchant_village")
 			"barbarian_camp":
-				Models.add_resource_node(mb, base, 1.20, "barbarian_camp")
+				Models.add_resource_node(mb, base, 0.95, "barbarian_camp")
 			"scout_camp":
-				Models.add_tent(mb, base + Vector3(-0.16, 0, 0.10), 0.85, Color(0.36, 0.29, 0.22))
-				Models.add_tent(mb, base + Vector3(0.26, 0, -0.12), 0.72, Color(0.32, 0.26, 0.20))
-				Models.add_campfire_pit(mb, base + Vector3(0.05, 0, 0.05), 0.85)
+				Models.add_tent(mb, base + Vector3(-0.14, 0, 0.08), 0.68, Color(0.36, 0.29, 0.22))
+				Models.add_tent(mb, base + Vector3(0.20, 0, -0.10), 0.58, Color(0.32, 0.26, 0.20))
+				Models.add_campfire_pit(mb, base + Vector3(0.04, 0, 0.04), 0.70)
 			"pass_watchtower":
-				Models.add_watchtower(mb, base, 1.25)
+				Models.add_watchtower(mb, base, 0.95)
 			_:
-				Models.add_house(mb, base, 1.35, "dome")
+				Models.add_house(mb, base, 1.0, "dome")
 	# Dense natural life: forests, palms, bushes, rocks, ruins across explored land.
 	var tree_cap := 150
 	var placed := 0
@@ -290,23 +290,23 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 		var hv := (px * 37 + py * 53 + px * py * 7) % 100
 		var pos := Vector3(float(px) + 0.15 + float((px * 13) % 7) * 0.10, 0.0, float(py) + 0.15 + float((py * 11) % 7) * 0.10)
 		if t4 == 4 or t4 == 3:
-			if hv < 34:
+			if hv < 40:
 				var kind_t := "cypress" if hv % 3 == 0 else ("oak" if hv % 3 == 1 else "palm")
-				Models.add_tree(mb, pos, 0.95 + float(hv % 4) * 0.10, kind_t)
+				Models.add_tree(mb, pos, 0.72 + float(hv % 4) * 0.08, kind_t)
 				placed += 1
-			elif hv < 52:
-				Models.add_bush(mb, pos, 1.15, hv % 5 == 0)
+			elif hv < 60:
+				Models.add_bush(mb, pos, 0.95, hv % 5 == 0)
 		elif t4 == 5:
-			if hv < 14:
-				Models.add_tree(mb, pos, 0.95, "palm")
-				placed += 1
-			elif hv < 24:
-				Models.add_bush(mb, pos, 1.05, hv % 6 == 0)
-			elif hv < 30:
-				Models.add_rock(mb, pos, 0.95)
-		elif t4 == 6:
 			if hv < 18:
-				Models.add_tree(mb, pos, 0.85, "cypress")
+				Models.add_tree(mb, pos, 0.74, "palm")
+				placed += 1
+			elif hv < 28:
+				Models.add_bush(mb, pos, 0.88, hv % 6 == 0)
+			elif hv < 34:
+				Models.add_rock(mb, pos, 0.80)
+		elif t4 == 6:
+			if hv < 22:
+				Models.add_tree(mb, pos, 0.68, "cypress")
 				placed += 1
 	# Extra oasis palms/convoys near roads are covered by features.
 	var ground_mat: ShaderMaterial = stage.make_ground_material("res://assets/map/world_ground.png", 0.16)

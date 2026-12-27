@@ -23,6 +23,12 @@ const BATTLE_META := "res://assets/map/battle_atlas.json"
 
 const TILE_W := 128.0
 const TILE_H := 64.0
+const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
+const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
+var stage3d = null
+var use_3d: bool = true
+var _3d_ready: bool = false
+var _amb_routes: Array = []
 const ZOOM_MIN := 0.55
 const ZOOM_MAX := 1.85
 const TERRAIN_NAMES := [
@@ -202,6 +208,147 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
     _load_map(map_data)
     _build_motion_pools()
     focus_on_city()
+    if use_3d:
+        _setup_3d(map_data)
+
+
+func _setup_3d(map_data: Dictionary) -> void:
+    stage3d = Royal3DStage.new()
+    stage3d.name = "RoyalWorld3D"
+    add_child(stage3d)
+    stage3d.setup(Vector2i(1280, 720), "weak")
+    Royal3DScenes.build_map(stage3d, map_data)
+    # Ambient 3D life: camel caravans on trade routes + royal patrol columns.
+    _amb_routes.clear()
+    var ci := 0
+    for cr in caravan_routes:
+        if cr.size() >= 2 and ci < 8:
+            _amb_routes.append({"a": cr[0], "b": cr[1], "phase": float(ci) * 0.137, "speed": 0.032 + float(ci % 3) * 0.008, "kind": "caravan"})
+            ci += 1
+    var pairs := [
+        [Vector2(city_x + 0.5, city_y + 0.5), Vector2(city_x + 4.5, city_y - 1.5)],
+        [Vector2(city_x + 0.5, city_y + 0.5), Vector2(city_x - 2.5, city_y + 4.5)],
+        [Vector2(city_x + 0.5, city_y + 0.5), Vector2(city_x + 1.5, city_y - 4.5)],
+        [Vector2(city_x + 0.5, city_y + 0.5), Vector2(city_x - 4.5, city_y - 1.5)],
+    ]
+    for pi in pairs.size():
+        _amb_routes.append({"a": pairs[pi][0], "b": pairs[pi][1], "phase": float(pi) * 0.27, "speed": 0.028 + float(pi) * 0.004, "kind": "patrol"})
+    _3d_ready = true
+    _sync_3d_camera()
+    _update_3d_life(0.0)
+
+
+func _sync_3d_camera() -> void:
+    if not _3d_ready or stage3d == null:
+        return
+    stage3d.set_iso_camera(cam_iso, zoom, 0.0)
+
+
+func _screen_off_to_tile(off: Vector2) -> Vector2:
+    # Convert screen-space isometric pixel offsets to tile-space (x, z) offsets.
+    var a := off.x / 64.0
+    var b := off.y / 32.0
+    return Vector2((a + b) * 0.5, (b - a) * 0.5)
+
+
+func _update_3d_life(_delta: float) -> void:
+    if not _3d_ready or stage3d == null or stage3d.units == null:
+        return
+    var lists := {"soldier": [], "archer": [], "cavalry": [], "barbarian": [], "camel": []}
+    # 1. Ambient caravans / patrols.
+    for ri in _amb_routes.size():
+        var r: Dictionary = _amb_routes[ri]
+        var a: Vector2 = r["a"]
+        var b: Vector2 = r["b"]
+        var t := fposmod(elapsed * float(r["speed"]) + float(r["phase"]), 2.0)
+        var u := t if t <= 1.0 else 2.0 - t
+        var dirv := (b - a).normalized()
+        var heading := atan2(dirv.y, dirv.x) + (0.0 if t <= 1.0 else PI)
+        var base := a.lerp(b, clampf(u, 0.0, 1.0))
+        var kind := str(r["kind"])
+        if kind == "caravan":
+            for k in 3:
+                var off := -dirv * (0.40 * float(k))
+                lists["camel"].append({"pos": Vector3(base.x + off.x, 0.0, base.y + off.y), "heading": heading, "phase": float(ri) * 0.8 + float(k) * 0.7, "scale": 0.44, "moving": 1.0})
+        else:
+            var straight := Vector2(-dirv.y, dirv.x)
+            for k in 4:
+                var col := k / 2
+                var lat := -0.11 if k % 2 == 0 else 0.11
+                var off2 := -dirv * (0.34 * float(col)) + straight * lat
+                lists["soldier"].append({"pos": Vector3(base.x + off2.x, 0.0, base.y + off2.y), "heading": heading, "phase": float(ri) * 0.5 + float(k) * 0.75, "scale": 0.42 if k > 0 else 0.46, "moving": 1.0})
+    # 2. Marches (3D columns advancing along authoritative progress).
+    for m in live_marches:
+        var state := str(m.get("state", "outbound"))
+        if state == "at_battle":
+            continue
+        var from_d: Dictionary = m.get("from", {})
+        var to_d: Dictionary = m.get("to", {})
+        var from_t := Vector2(float(from_d.get("x", 0)) + 0.5, float(from_d.get("y", 0)) + 0.5)
+        var to_t := Vector2(float(to_d.get("x", 0)) + 0.5, float(to_d.get("y", 0)) + 0.5)
+        var prog := 0.0
+        var recv := float(m.get("recv_at", elapsed))
+        var f := clampf((elapsed - recv) / 0.75, 0.0, 1.0)
+        var prev_p := float(m.get("prev", 0))
+        var targ_p := int(m.get("target", 0))
+        var cur := lerpf(prev_p, float(targ_p), f)
+        m["current"] = cur
+        prog = cur / 1000.0
+        if prog > 0.02 and prog < 0.08 and float(m.get("prev", 0)) <= 0.0:
+            pass
+        var p := from_t.lerp(to_t, clampf(prog, 0.0, 1.0))
+        var dirv2 := (to_t - from_t).normalized()
+        if dirv2.length_squared() < 0.001:
+            dirv2 = Vector2(1, 0)
+        var heading2 := atan2(dirv2.y, dirv2.x)
+        var straight2 := Vector2(-dirv2.y, dirv2.x)
+        var troops: Dictionary = m.get("troops", {})
+        var has_cav := int(troops.get("cavalry", 0)) >= 10
+        for k2 in 6:
+            var col2 := k2 / 2
+            var lat2 := 0.0 if k2 in [0, 5] else (-0.13 if k2 % 2 == 1 else 0.13)
+            var off3 := -dirv2 * (0.36 * float(col2)) + straight2 * lat2
+            var kind3 := "soldier"
+            if k2 == 0 and has_cav:
+                kind3 = "cavalry"
+            elif k2 == 3:
+                kind3 = "archer"
+            lists[kind3].append({"pos": Vector3(p.x + off3.x, 0.0, p.y + off3.y), "heading": heading2, "phase": float(k2) * 1.1, "scale": 0.50 if k2 == 0 else 0.44, "moving": 1.0, "strike": 0.16 * sin(elapsed * 6.0 + float(k2))})
+    # 3. Real-time battles: two 3D formations clashing with lunge motion.
+    for b in live_battles:
+        if not b is Dictionary:
+            continue
+        var cx := float(b.get("x", 0)) + 0.5
+        var cy := float(b.get("y", 0)) + 0.5
+        var s := 1.45
+        var atk_back := ["soldier", "archer", "soldier", "soldier"]
+        var atk_front := ["soldier", "cavalry", "soldier", "archer"]
+        var def_rank := ["barbarian", "barbarian", "barbarian", "barbarian"]
+        for side_i in 2:
+            var is_royal := side_i == 0
+            var heading3 := 0.0 if is_royal else PI
+            var face := 1.0 if is_royal else -1.0
+            for col in 4:
+                var py := (float(col) - 1.5) * 23.0 * s - 4.0 * s + 8.0 * s
+                var px := float((-82.0 if is_royal else 82.0) + (float(col) - 1.5) * 7.0) * s
+                var offb := _screen_off_to_tile(Vector2(px, py))
+                var kindb: String = (atk_back if is_royal else def_rank)[col]
+                var phase := elapsed * 4.2 + float(col) * 1.05 + (0.0 if is_royal else 1.7) + (2.0 if side_i == 0 else 0.0)
+                var lunge := maxf(0.0, sin(phase))
+                lists[kindb].append({"pos": Vector3(cx + offb.x, 0.0, cy + offb.y), "heading": heading3, "phase": float(col) * 0.9 + float(side_i) * 2.0, "scale": 0.42, "moving": 0.8, "strike": 0.55 * lunge})
+        for side_j in 2:
+            var is_royal2 := side_j == 0
+            var heading4 := 0.0 if is_royal2 else PI
+            for col2 in 4:
+                var py2 := (float(col2) - 1.5) * 23.0 * s + 8.0 * s
+                var px2 := float((-44.0 if is_royal2 else 44.0) + (float(col2) - 1.5) * 5.0) * s
+                var offf := _screen_off_to_tile(Vector2(px2, py2))
+                var kindf: String = (atk_front if is_royal2 else def_rank)[col2]
+                var phase2 := elapsed * 4.6 + float(col2) * 0.85 + (0.0 if is_royal2 else 1.7)
+                var lunge2 := maxf(0.0, sin(phase2))
+                lists[kindf].append({"pos": Vector3(cx + offf.x, 0.0, cy + offf.y), "heading": heading4, "phase": float(col2) * 0.8 + float(side_j) * 1.5, "scale": 0.48, "moving": 0.8, "strike": 0.72 * lunge2})
+    for k in lists.keys():
+        stage3d.units.set_instances(k, lists[k])
 
 
 func update_world_state(snap: Dictionary) -> void:
@@ -436,8 +583,14 @@ func tile_to_screen_center(x: int, y: int) -> Vector2:
 
 func _process(delta: float) -> void:
     if not visible:
+        if stage3d != null and _3d_ready:
+            stage3d.set_active(false)
         return
     elapsed += delta
+    if _3d_ready:
+        stage3d.set_active(is_visible_in_tree())
+        _sync_3d_camera()
+        _update_3d_life(delta)
     # Keyboard pan (WASD / arrows) while the map is visible.
     if is_visible_in_tree():
         var pan_speed := 420.0
@@ -534,7 +687,53 @@ func _terrain_rect_for(t: int, v: int) -> Rect2:
             return _pick_tile_rect("rock_%d" % ((v + 1) % 3))
 
 
+func _draw_3d_frame() -> void:
+    # Real 3D rendered kingdom (terrain, water, mountains, 3D cities, props,
+    # 3D units) + 2D royal HUD overlays (territory pulse, plates, battle UI).
+    var vp_size := size
+    draw_rect(Rect2(0, 0, vp_size.x, vp_size.y), Color(0.035, 0.07, 0.09), true)
+    draw_texture_rect(stage3d.get_texture(), Rect2(Vector2.ZERO, vp_size), false)
+    if territory_tex != null:
+        var t_tl := iso_to_screen(territory_iso_min)
+        var t_size := territory_iso_size * zoom
+        var t_pulse := 0.86 + 0.10 * sin(elapsed * 1.7)
+        draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
+    _plates.clear()
+    _auras.clear()
+    last_lod = 0
+    # Populate city plates (name + alliance tag + level crest) over 3D cities.
+    for f in features:
+        if not f is Dictionary:
+            continue
+        var fk := str(f.get("kind", ""))
+        if fk != "royal_city" and fk != "player_city":
+            continue
+        var tx := float(f.get("x", 0)) + 0.5
+        var ty := float(f.get("y", 0)) + 0.5
+        var cen := _tile_center_screen(tx, ty)
+        if cen.x < -160.0 or cen.y < -160.0 or cen.x > vp_size.x + 160.0 or cen.y > vp_size.y + 160.0:
+            continue
+        _plates.append({"anchor": cen + Vector2(0, 4.0 * zoom), "feat": f, "royal": fk == "royal_city"})
+    _draw_city_plates(vp_size)
+    _draw_camp_status(vp_size, 0)
+    _draw_battles(vp_size)
+    _draw_marches(vp_size)
+    _draw_report_flashes(vp_size)
+    if hover_tile.x >= 0 and hover_tile.x < map_width and hover_tile.y >= 0 and hover_tile.y < map_height:
+        _draw_tile_outline(hover_tile, Color(1.0, 0.85, 0.45, 0.55), 1.5)
+    if selected_tile.x >= 0 and selected_tile.x < map_width and selected_tile.y >= 0 and selected_tile.y < map_height:
+        _draw_tile_outline(selected_tile, Color(1.0, 0.78, 0.30, 0.95), 2.5)
+    last_visible_tiles = 0
+    last_chunks_visible = 0
+    last_sprite_draws = 0
+    last_prop_draws = 0
+    last_water_glints = 0
+
+
 func _draw() -> void:
+    if _3d_ready and stage3d != null and stage3d.get_texture() != null:
+        _draw_3d_frame()
+        return
     if terrain_tex == null or sprites_tex == null or map_width == 0:
         return
     var vp_size := size
@@ -1153,6 +1352,8 @@ func _draw_portrait_badge(mp: Vector2, r: float, cid, pulse: float) -> void:
 
 func _draw_figure(pos: Vector2, sc: float, face: float, kind: String, phase: float, attack: float) -> void:
     """Painted battle sprite with bobbing march/lunge cycle (batched atlas quad)."""
+    if _3d_ready:
+        return
     var s := sc
     var lunge := attack * 7.0 * s * face
     var bob := absf(sin(elapsed * 8.5 + phase)) * 2.4 * s
@@ -1169,6 +1370,8 @@ func _draw_figure(pos: Vector2, sc: float, face: float, kind: String, phase: flo
 
 
 func _draw_war_banner(top: Vector2, s: float, wave: float, color: Color) -> void:
+    if _3d_ready:
+        return
     var royal := color.r > 0.42
     var spr := "banner_royal_r" if royal else "banner_barbarian_r"
     var sz := 55.0 * s
