@@ -24,9 +24,17 @@ for _ in $(seq 1 50); do
 done
 grep -q "TNS_SERVER_READY" /tmp/tns_playtest05_server.log || { echo "server failed to start" >&2; exit 1; }
 
-out="$(xvfb-run -a "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+set +e
+out="$(timeout 150 xvfb-run -a "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
   -- --lang=fa --server="127.0.0.1:$PORT" --screen=city --gate-user=playtest_city05 --gate-pass=sword-of-royal --gate-action=register --playtest-city 2>&1)"
-echo "$out" | grep -E "CITY_LIVE_PLAYTEST" || true
+client_status=$?
+set -e
+if [ "$client_status" -ne 0 ]; then
+  echo "CITY_LIVE_PLAYTEST_CLIENT_EXIT $client_status" >&2
+  echo "$out" | tail -60 >&2
+  exit 1
+fi
+echo "$out" | grep -E "CITY_LIVE_PLAYTEST|SCRIPT ERROR|ERROR:" || true
 grep -q "CITY_LIVE_PLAYTEST_PASS" <<<"$out"
 grep -q "replay=true" <<<"$out"
 echo "PLAYTEST_STAGE05_PASS"
