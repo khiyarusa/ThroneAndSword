@@ -128,6 +128,31 @@ func _build_materials() -> void:
 	var water := ShaderMaterial.new()
 	water.shader = load(WATER_SHADER)
 	materials["water"] = water
+	# Painted matte / satin buckets (foliage, fabric, figures) keep vertex paint
+	# while still receiving real 3D sun + shadows.
+	for pair in [["foliage", 0.92, 0.08], ["fabric", 0.86, 0.10], ["figure", 0.62, 0.25]]:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(1, 1, 1)
+		sm.vertex_color_use_as_albedo = true
+		sm.vertex_color_is_srgb = true
+		sm.roughness = float(pair[1])
+		sm.metallic_specular = float(pair[2])
+		materials[str(pair[0])] = sm
+
+
+func flag_bucket(cloth: Color, trim: Color, phase: float = 0.0, amp: float = 0.13) -> String:
+	# Each distinct cloth colour pair gets one shared shader material + one
+	# merged cloth mesh bucket -> living wind-animated flags at 1 draw call.
+	var key := "flag_%s_%s" % [cloth.to_html(false), trim.to_html(false)]
+	if not materials.has(key):
+		var mat := ShaderMaterial.new()
+		mat.shader = load(FLAG_SHADER)
+		mat.set_shader_parameter("cloth_color", cloth)
+		mat.set_shader_parameter("trim_color", trim)
+		mat.set_shader_parameter("phase", phase)
+		mat.set_shader_parameter("wave_amp", amp)
+		materials[key] = mat
+	return key
 
 
 func make_ground_material(tex_path: String, cloud_strength: float = 0.16, tint: Color = Color(1, 1, 1)) -> ShaderMaterial:
