@@ -6,21 +6,24 @@ needs Android hardware measurement (llvmpipe CPU floor is not representative of 
 
 | Screen (fa) | Draw calls (<=150) | RAM MB (<=600) | Texture MB (<=256) | p50 ms | p95 ms | Evidence file |
 |---|---:|---:|---:|---:|---:|---|
-| Royal shell + HUD | 71 | 72.4 | 72.0 | 66.9 | 98.8 | `art-pass-01-shell.json` |
-| Chronicle | 108 | 72.6 | 72.5 | 98.4 | 132.2 | `art-pass-01-sim.json` |
-| World map (painted ground + props + minimap) | 102 | 72.5 | 72.2 | 92.8 | 133.5 | `art-pass-01-map.json` |
-| City (painted ground + 60+ props) | 141 | 72.5 | 72.3 | 122.8 | 142.5 | `art-pass-01-city.json` |
-| Commanders (painted portraits) | 108 | 72.6 | 72.5 | 79.1 | 115.7 | `art-pass-01-cmd.json` |
-| Alliance & chat | 45 | 72.3 | 72.3 | 70.3 | 102.9 | `art-pass-01-ally.json` |
-| Live map battle (marching + battle) | 88 | 73.0 | 72.4 | 92.6 | 143.2 | `art-pass-01-battle.json` |
+| Royal shell + HUD | 71 | 72.4 | 80.0 | 66.7 | 97.8 | `art-pass-01-shell.json` |
+| Chronicle | 108 | 72.6 | 80.5 | 91.7 | 113.1 | `art-pass-01-sim.json` |
+| World map (painted ground + props + minimap) | 100 | 72.5 | 80.2 | 75.4 | 106.8 | `art-pass-01-map.json` |
+| City (painted ground + 60+ props) | 142 | 72.5 | 80.3 | 102.8 | 140.4 | `art-pass-01-city.json` |
+| Commanders (painted portraits) | 110 | 72.6 | 80.5 | 69.6 | 106.5 | `art-pass-01-cmd.json` |
+| Alliance & chat | 45 | 72.3 | 80.3 | 50.0 | 71.7 | `art-pass-01-ally.json` |
+| Live map battle (marching + battle) | 91 | 72.8 | 80.4 | 92.3 | 101.2 | `art-pass-01-battle.json` |
 
-Client raw asset footprint: **15.42 MB** (was 5.22 MB before Art Pass 1; initial download target <=150 MB, hard cap 250 MB).
-APK/AAB export size is measured in the release pipeline (outside first-slice scope; still well within the 150 MB target).
+Client raw asset footprint: **16.18 MB** (initial download target <=150 MB, hard cap 250 MB).
+APK/AAB export size is measured in the release pipeline (stage 30, outside the first slice).
 
 Batching / lightness measures in Art Pass 1:
 - Map/city: one continuous painted ground texture replaces per-tile terrain draws; rendered sprites + painted
   props are merged into one `scene_atlas.png` per scene (`scripts/pack_scene_atlases.py`); minimap is one baked
   texture + vector overlays instead of hundreds of primitive draws.
+- Battle/march: `scripts/gen_battle_sprites.py` paints all soldiers, banners and FX into one `battle_atlas.png`;
+  `world_map_view.gd` draws every battle/march element as batched atlas regions (was ~480 raw primitive draws
+  before batching, now ~91 total draw calls with an active battle and full motion).
 - UI: all painted HUD icons share one `icons_atlas.png` via AtlasTexture regions; gold-trimmed panels/buttons
   are 9-slice textures; main-menu shell nodes and HUD are hidden while an opaque overlay is open.
 - Weak tier keeps full living motion (shader sky/clouds, flames, banners, caravans, walkers, soldiers, dust,

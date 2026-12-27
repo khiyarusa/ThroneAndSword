@@ -21,8 +21,9 @@ No stage 10+ work, no new gameplay systems; art/presentation iteration only per 
   the in-repo 2D illustration pipeline (`scripts/paint_commanders.py`), ornate portrait frame, gold stars,
   skill/talent cards, living backdrop + embers, authoritative progression copy fa/en.
 - `fa_battle_map.png`, `en_battle_map.png`: large readable marching columns and two-rank real-time battle
-  with lamellar soldiers, cavalry, archers, barbarians, shields, spears, banners, dust, arrows, clash
-  sparks, rotating golden skill rings, commander portrait medallions and framed dual health bars with counts.
+  drawn from the painted batched `battle_atlas.png` (lamellar soldiers, cavalry, archers, barbarians, shields,
+  spears, banners, dust, arrows, clash sparks, golden skill burst/ring, commander portrait medallions and
+  framed dual health bars with counts). Live battle weak-tier draw calls: 91 (<=150 gate).
 - `fa_alliance.png`, `en_alliance.png`: ornate gold-trimmed alliance/chat panels, crest, roster, chat feed,
   live session motion and FA/EN parity.
 
@@ -34,7 +35,7 @@ No stage 10+ work, no new gameplay systems; art/presentation iteration only per 
 ## Numeric weak-tier performance
 See `docs/perf/art-pass-01-weak.md` and `docs/perf/art-pass-01-*.json`.
 Every screen is within the hard gates: draw calls <= 150, RAM <= 600 MB, texture memory <= 256 MB;
-client asset footprint 15.42 MB (target <= 150 MB). Software llvmpipe frame times on Moz3 are reported
+client asset footprint 16.18 MB (target <= 150 MB). Software llvmpipe frame times on Moz3 are reported
 honestly; the 60 fps / 2 GB Android device gate still requires Android hardware measurement.
 
 ## Provenance

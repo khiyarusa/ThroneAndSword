@@ -117,3 +117,16 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
 - HUD/UI: `scripts/gen_ui_assets.py` generates 9-slice gold-trimmed navy/crimson panels/buttons, round action buttons, painted resource/power/VIP/gem/quest/chat/mail icons packed into `icons_atlas.png` (AtlasTexture batching), avatar medallion frame, HUD bar; applied through the Godot theme plus display-only royal resource bar, profile/power/VIP strip, missions card, live chat ticker and painted-texture map minimap (`client/scripts/minimap.gd`, `scripts/gen_minimap.py`).
 - Weak-phone batching: `scripts/pack_scene_atlases.py` merges map/city rendered sprites with painted props into one `scene_atlas.png` per scene; main-menu shell nodes and HUD are hidden while opaque overlays are open so per-screen draw calls stay <=150 (art pass 1: shell 71, chronicle 108, map 100, city 141, commanders 146, alliance 81).
 - UI ornaments: `scripts/gen_ui_assets.py` generates 9-slice gold-trimmed navy/crimson panels and buttons, painted resource/power/VIP/quest/chat icons and medallion frames, applied through the Godot theme so every existing slice screen shares the rich royal frame language.
+
+## Art Pass 1 addendum — battle/march sprite atlas
+- `scripts/gen_battle_sprites.py` paints all live-map military units and FX into one 2048x768
+  `client/assets/map/battle_atlas.png` (22 original sprites: royal infantry/archer/cavalry facing both
+  directions, barbarian raiders, royal/barbarian banners, gold command ring, skill burst, glow, spark, dust,
+  arrow, slash, portrait medallion frame, scorched ground, solid UI fill). 3x supersample painted shapes,
+  layered armour/cloth/fur, face/beard/helm detail, baked contact shadows, canvas grain.
+- `world_map_view.gd` draws every march/battle element as batched atlas regions (`_bsp`, `_bsolid`) instead of
+  per-shape vector primitives: the live battle screen dropped from ~480 draw calls to ~91 on the weak tier
+  while keeping full animated motion (marching soldiers, cavalry, clash sparks, arrows, skill burst, healing/
+  health bars, commander medallion, dust, banners).
+- Battle/march portrait medallions use the single `medallion_frame` sprite from the battle atlas; commander
+  textures are drawn only inside the medallion aperture.

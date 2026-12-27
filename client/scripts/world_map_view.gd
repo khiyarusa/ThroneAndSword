@@ -16,6 +16,8 @@ const GROUND_IMAGE := "res://assets/map/world_ground.png"
 const GROUND_META := "res://assets/map/world_ground.json"
 const PROPS_ATLAS := "res://assets/map/props_atlas.png"
 const PROPS_META := "res://assets/map/props_atlas.json"
+const BATTLE_ATLAS := "res://assets/map/battle_atlas.png"
+const BATTLE_META := "res://assets/map/battle_atlas.json"
 
 const TILE_W := 128.0
 const TILE_H := 64.0
@@ -78,6 +80,11 @@ var props_tex: Texture2D = null
 var props_rects: Dictionary = {}
 var props_anchor: Vector2 = Vector2(64, 108)
 var last_prop_draws: int = 0
+
+# Painted battle/march sprite atlas (one texture -> batched draw calls).
+var battle_tex: Texture2D = null
+var battle_rects: Dictionary = {}
+var battle_anchors: Dictionary = {}
 
 # Art pass 1 battle/march presentation state.
 var ui_font: Font = null
@@ -164,6 +171,12 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
             var gsize: Array = gmeta.get("iso_size", [5120, 2624])
             ground_iso_min = Vector2(float(gmin[0]), float(gmin[1]))
             ground_iso_size = Vector2(float(gsize[0]), float(gsize[1]))
+    if ResourceLoader.exists(BATTLE_ATLAS) and FileAccess.file_exists(BATTLE_META):
+        battle_tex = load(BATTLE_ATLAS)
+        var bmeta = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_META))
+        if bmeta is Dictionary:
+            battle_rects = bmeta.get("sprites", {})
+            battle_anchors = bmeta.get("anchors", {})
     if ResourceLoader.exists("res://assets/fonts/Vazirmatn-Regular.ttf"):
         ui_font = load("res://assets/fonts/Vazirmatn-Regular.ttf")
     if ResourceLoader.exists("res://assets/fonts/Vazirmatn-Bold.ttf"):
@@ -792,6 +805,35 @@ func _tile_center_screen(x: float, y: float) -> Vector2:
     return iso_to_screen(iso)
 
 
+func _battle_region(name: String) -> Rect2:
+    var r = battle_rects.get(name, null)
+    if r == null:
+        return Rect2(0, 0, 256, 256)
+    return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+func _battle_anchor(name: String) -> Vector2:
+    var a = battle_anchors.get(name, null)
+    if a == null:
+        return Vector2(0.5, 0.5)
+    return Vector2(float(a[0]), float(a[1]))
+
+
+func _bsp(name: String, pos: Vector2, size_px: float, tint: Color = Color(1, 1, 1, 1)) -> void:
+    if battle_tex == null:
+        return
+    var sz := Vector2(size_px, size_px)
+    var anc := _battle_anchor(name)
+    draw_texture_rect_region(battle_tex, Rect2(pos - anc * sz, sz), _battle_region(name), tint)
+
+
+func _bsolid(pos: Vector2, sz: Vector2, color: Color) -> void:
+    if battle_tex == null:
+        draw_rect(Rect2(pos, sz), color, true)
+        return
+    draw_texture_rect_region(battle_tex, Rect2(pos, sz), _battle_region("solid"), color)
+
+
 func _draw_camp_status(vp: Vector2, lod: int) -> void:
     for c in server_camps:
         if not c is Dictionary:
@@ -808,12 +850,12 @@ func _draw_camp_status(vp: Vector2, lod: int) -> void:
             if lod == 0:
                 for i in 2:
                     var ph := fposmod(elapsed * 0.25 + float(i) * 0.5, 1.0)
-                    draw_circle(center + Vector2(4.0, -24.0 - ph * 28.0) * zoom, (3.0 + ph * 5.0) * zoom, Color(0.35, 0.36, 0.40, (1.0 - ph) * 0.35))
+                    _bsp("dust", center + Vector2(4.0, -24.0 - ph * 28.0) * zoom, (18.0 + ph * 14.0) * zoom, Color(0.55, 0.56, 0.62, (1.0 - ph) * 0.6))
         elif total < max_t:
             var bw := 46.0 * zoom
             var bp := center + Vector2(-bw * 0.5, 12.0 * zoom)
-            draw_rect(Rect2(bp, Vector2(bw, 5.0 * zoom)), Color(0.04, 0.05, 0.07, 0.85), true)
-            draw_rect(Rect2(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(total) / float(max_t), 3.0 * zoom)), Color(0.66, 0.16, 0.15, 0.95), true)
+            _bsolid(bp, Vector2(bw, 5.0 * zoom), Color(0.04, 0.05, 0.07, 0.85))
+            _bsolid(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(total) / float(max_t), 3.0 * zoom), Color(0.66, 0.16, 0.15, 0.95))
 
 
 func _ellipse(center: Vector2, rx: float, ry: float, color: Color) -> void:
@@ -835,134 +877,38 @@ func _commander_portrait(cid) -> Texture2D:
     return null
 
 
+func _draw_portrait_badge(mp: Vector2, r: float, cid, pulse: float) -> void:
+    _bsp("glow", mp, r * 5.2, Color(1.0, 0.78, 0.32, 0.10 + 0.06 * pulse))
+    _bsp("medallion_frame", mp, r * 3.28)
+    var tex := _commander_portrait(cid)
+    if tex != null:
+        draw_texture_rect_region(tex, Rect2(mp - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), Rect2(34, 20, 444, 444))
+
+
 func _draw_figure(pos: Vector2, sc: float, face: float, kind: String, phase: float, attack: float) -> void:
-    """Painted-style battlefield soldier: legs, cloak, lamellar, helm, shield, spear/bow."""
+    """Painted battle sprite with bobbing march/lunge cycle (batched atlas quad)."""
     var s := sc
     var lunge := attack * 7.0 * s * face
     var bob := absf(sin(elapsed * 8.5 + phase)) * 2.4 * s
     var base := pos + Vector2(lunge, -bob)
-    # contact shadow
-    _ellipse(pos + Vector2(lunge * 0.4, 3.0 * s), 12.0 * s, 4.2 * s, Color(0.02, 0.03, 0.05, 0.42))
-    var barb := kind == "barbarian"
-    var archer := kind == "archer"
-    var cav := kind == "cavalry"
-    var tunic := Color(0.62, 0.13, 0.16) if not barb else Color(0.32, 0.24, 0.16)
-    var metal := Color(0.72, 0.62, 0.40) if not barb else Color(0.44, 0.42, 0.40)
-    var metal_d := Color(0.36, 0.30, 0.20) if not barb else Color(0.24, 0.22, 0.20)
-    var skin := Color(0.78, 0.58, 0.40) if not barb else Color(0.56, 0.42, 0.30)
-    var stride := sin(elapsed * 9.0 + phase) * 3.0 * s
-    if cav:
-        # horse body
-        _ellipse(base + Vector2(0, -14.0 * s), 18.0 * s, 9.0 * s, Color(0.38, 0.26, 0.16))
-        _ellipse(base + Vector2(0, -17.0 * s), 14.0 * s, 6.0 * s, Color(0.50, 0.35, 0.22))
-        draw_line(base + Vector2(14.0 * s * face, -18.0 * s), base + Vector2(24.0 * s * face, -28.0 * s), Color(0.44, 0.30, 0.18), 6.0 * s)
-        _ellipse(base + Vector2(26.0 * s * face, -30.0 * s), 7.0 * s, 5.0 * s, Color(0.48, 0.33, 0.20))
-        draw_line(base + Vector2(22.0 * s * face, -34.0 * s), base + Vector2(21.0 * s * face, -39.0 * s), Color(0.30, 0.20, 0.12), 2.2 * s)
-        for lx in [-12.0, -6.0, 8.0, 13.0]:
-            draw_line(base + Vector2(lx * s, -10.0 * s), base + Vector2((lx + stride * 0.5) * s, 2.0 * s), Color(0.30, 0.20, 0.12), 3.6 * s)
-        # saddle blanket + rider
-        _ellipse(base + Vector2(0, -20.0 * s), 12.0 * s, 6.0 * s, Color(0.56, 0.10, 0.14))
-        base += Vector2(0, -22.0 * s)
-        tunic = Color(0.66, 0.12, 0.15)
-        metal = Color(0.80, 0.68, 0.40)
-    # legs
-    var leg_col := Color(0.22, 0.20, 0.18) if not barb else Color(0.26, 0.20, 0.14)
-    draw_line(base + Vector2(-3.5 * s, -12.0 * s), base + Vector2(-4.0 * s + stride * 0.6, -1.0 * s), leg_col, 4.2 * s)
-    draw_line(base + Vector2(3.5 * s, -12.0 * s), base + Vector2(4.0 * s - stride * 0.6, -1.0 * s), leg_col, 4.6 * s)
-    draw_line(base + Vector2(-5.0 * s + stride * 0.6, -1.0 * s), base + Vector2(-1.0 * s + stride * 0.6, -1.0 * s), Color(0.16, 0.12, 0.09), 3.0 * s)
-    draw_line(base + Vector2(3.0 * s - stride * 0.6, -1.0 * s), base + Vector2(7.0 * s - stride * 0.6, -1.0 * s), Color(0.16, 0.12, 0.09), 3.0 * s)
-    # cape
-    draw_colored_polygon(PackedVector2Array([
-        base + Vector2(-5.0 * s * face, -27.0 * s),
-        base + Vector2(-13.0 * s * face, -6.0 * s),
-        base + Vector2(-8.0 * s * face, -4.0 * s),
-        base + Vector2(-1.0 * s * face, -24.0 * s)
-    ]), Color(0.36, 0.06, 0.10) if not barb else Color(0.24, 0.16, 0.10))
-    # torso cuirass
-    draw_colored_polygon(PackedVector2Array([
-        base + Vector2(-7.0 * s, -28.0 * s), base + Vector2(7.0 * s, -28.0 * s),
-        base + Vector2(8.5 * s, -16.0 * s), base + Vector2(5.0 * s, -10.0 * s),
-        base + Vector2(-5.0 * s, -10.0 * s), base + Vector2(-8.5 * s, -16.0 * s)
-    ]), metal if not barb else tunic)
-    draw_rect(Rect2(base + Vector2(-7.5 * s, -24.0 * s), Vector2(15.0 * s, 4.0 * s)), metal_d, true)
-    for ly in [-21.0, -16.0]:
-        draw_line(base + Vector2(-6.5 * s, ly * s), base + Vector2(6.5 * s, ly * s), Color(0.20, 0.15, 0.10, 0.85), 1.4 * s)
-        for lx in [-4.0, 0.0, 4.0]:
-            draw_circle(base + Vector2(lx * s, (ly + 1.6) * s), 1.1 * s, Color(0.92, 0.78, 0.38, 0.9))
-    # belt + tabard
-    draw_rect(Rect2(base + Vector2(-7.5 * s, -15.0 * s), Vector2(15.0 * s, 3.4 * s)), Color(0.42, 0.10, 0.12), true)
-    draw_colored_polygon(PackedVector2Array([
-        base + Vector2(-4.5 * s, -11.0 * s), base + Vector2(4.5 * s, -11.0 * s),
-        base + Vector2(3.2 * s, -3.0 * s), base + Vector2(0, 0.5 * s), base + Vector2(-3.2 * s, -3.0 * s)
-    ]), Color(0.56, 0.10, 0.14) if not barb else Color(0.34, 0.26, 0.18))
-    # shield on forward arm
-    var sh_pos := base + Vector2(9.0 * s * face, -18.0 * s)
-    if barb:
-        _ellipse(sh_pos, 7.5 * s, 9.0 * s, Color(0.44, 0.32, 0.20))
-        draw_arc(sh_pos, 8.5 * s, 0.0, TAU, 16, Color(0.30, 0.22, 0.14), 1.8 * s)
-        draw_circle(sh_pos, 2.6 * s, Color(0.62, 0.56, 0.46))
-    else:
-        _ellipse(sh_pos, 7.5 * s, 9.2 * s, Color(0.58, 0.10, 0.14))
-        draw_arc(sh_pos, 9.0 * s, 0.0, TAU, 16, Color(0.88, 0.72, 0.34), 2.0 * s)
-        draw_circle(sh_pos, 2.8 * s, Color(0.90, 0.76, 0.38))
-    # weapon arm + spear / bow / axe
-    var hand := base + Vector2(7.0 * s * face, -20.0 * s)
-    if archer:
-        draw_arc(base + Vector2(11.0 * s * face, -20.0 * s), 10.0 * s, -1.15, 1.15, 12, Color(0.62, 0.44, 0.22), 2.4 * s)
-        draw_line(base + Vector2(11.0 * s * face, -30.0 * s), base + Vector2(11.0 * s * face, -10.0 * s), Color(0.84, 0.80, 0.70, 0.85), 1.0 * s)
-    elif barb:
-        draw_line(hand, hand + Vector2(10.0 * s * face, -15.0 * s), Color(0.46, 0.32, 0.18), 2.8 * s)
-        draw_colored_polygon(PackedVector2Array([
-            hand + Vector2(8.0 * s * face, -18.0 * s), hand + Vector2(17.0 * s * face, -22.0 * s),
-            hand + Vector2(15.0 * s * face, -14.0 * s), hand + Vector2(9.0 * s * face, -13.0 * s)
-        ]), Color(0.58, 0.60, 0.64))
-    else:
-        var sp_tip := base + Vector2((12.0 + attack * 4.0) * s * face, -46.0 * s)
-        draw_line(base + Vector2(5.0 * s * face, -4.0 * s), sp_tip, Color(0.52, 0.38, 0.20), 2.6 * s)
-        draw_line(sp_tip, sp_tip + Vector2(-2.0 * s * face, -7.0 * s), Color(0.86, 0.88, 0.92), 3.0 * s)
-        draw_colored_polygon(PackedVector2Array([sp_tip + Vector2(-3.0 * s * face, 2.0 * s), sp_tip + Vector2(1.0 * s * face, -10.0 * s), sp_tip + Vector2(3.0 * s * face, 2.0 * s)]), Color(0.92, 0.94, 0.98))
-        # plume pennant on spear
-        draw_colored_polygon(PackedVector2Array([sp_tip + Vector2(-2.0 * s * face, -8.0 * s), sp_tip + Vector2(-12.0 * s * face, -5.0 * s + sin(elapsed * 6.0 + phase) * 2.0 * s), sp_tip + Vector2(-2.0 * s * face, -1.0 * s)]), Color(0.62, 0.11, 0.15, 0.95))
-    # head + helmet
-    var head := base + Vector2(0, -34.0 * s)
-    draw_circle(head, 6.2 * s, skin)
-    draw_circle(head + Vector2(-1.8 * s * face, -1.0 * s), 4.2 * s, Color(skin.r * 1.15, skin.g * 1.12, skin.b * 1.08))
-    # beard
-    draw_colored_polygon(PackedVector2Array([
-        head + Vector2(-5.5 * s, 1.0 * s), head + Vector2(5.5 * s, 1.0 * s),
-        head + Vector2(3.5 * s, 8.5 * s), head + Vector2(0, 10.5 * s), head + Vector2(-3.5 * s, 8.5 * s)
-    ]), Color(0.14, 0.10, 0.08) if not barb else Color(0.26, 0.16, 0.10))
-    draw_circle(head + Vector2(2.4 * s * face, -1.6 * s), 1.0 * s, Color(0.08, 0.06, 0.05))
-    # helmet: barbarian fur/horn, royal steel dome + gold rim
-    if barb:
-        draw_colored_polygon(PackedVector2Array([head + Vector2(-7.0 * s, -1.0 * s), head + Vector2(-5.0 * s, -9.0 * s), head + Vector2(0, -10.5 * s), head + Vector2(5.5 * s, -8.0 * s), head + Vector2(7.0 * s, -1.0 * s)]), Color(0.34, 0.28, 0.22))
-        draw_line(head + Vector2(-5.0 * s, -7.0 * s), head + Vector2(-9.0 * s, -12.0 * s), Color(0.82, 0.78, 0.66), 2.4 * s)
-        draw_line(head + Vector2(5.0 * s, -7.0 * s), head + Vector2(9.0 * s, -12.0 * s), Color(0.82, 0.78, 0.66), 2.4 * s)
-    else:
-        draw_colored_polygon(PackedVector2Array([head + Vector2(-6.8 * s, -1.5 * s), head + Vector2(-5.2 * s, -8.0 * s), head + Vector2(0, -11.5 * s), head + Vector2(5.2 * s, -8.0 * s), head + Vector2(6.8 * s, -1.5 * s)]), Color(0.58, 0.60, 0.64))
-        draw_line(head + Vector2(-6.6 * s, -1.6 * s), head + Vector2(6.6 * s, -1.6 * s), Color(0.90, 0.74, 0.34), 2.2 * s)
-        draw_line(head + Vector2(0, -11.0 * s), head + Vector2(0, 1.0 * s), Color(0.90, 0.74, 0.34), 2.0 * s)
-        draw_colored_polygon(PackedVector2Array([head + Vector2(0, -11.0 * s), head + Vector2(-2.5 * s, -17.0 * s), head + Vector2(3.5 * s, -15.0 * s)]), Color(0.66, 0.12, 0.16))
-    # sword arm
-    draw_line(base + Vector2(-5.0 * s * face, -25.0 * s), base + Vector2(-11.0 * s * face, -18.0 * s), metal_d, 3.0 * s)
+    var suffix := "_r" if face >= 0.0 else "_l"
+    var spr := "royal_infantry" + suffix
+    if kind == "barbarian":
+        spr = "barbarian" + suffix
+    elif kind == "archer":
+        spr = "royal_archer" + suffix
+    elif kind == "cavalry":
+        spr = "royal_cavalry" + suffix
+    _bsp(spr, base + Vector2(0, 2.0 * s), (68.0 if kind == "cavalry" else 60.0) * s)
 
 
 func _draw_war_banner(top: Vector2, s: float, wave: float, color: Color) -> void:
-    draw_line(top, top + Vector2(0, 46.0 * s), Color(0.66, 0.50, 0.22), 2.0 * s)
-    draw_circle(top, 2.6 * s, Color(0.96, 0.82, 0.40))
-    var w := 28.0 * s
-    var h := 17.0 * s
-    var t := top + Vector2(0, 1.0 * s)
-    draw_colored_polygon(PackedVector2Array([
-        t, t + Vector2(w, h * 0.22 + wave * h),
-        t + Vector2(w * 0.84, h * 0.55 + wave * h * 0.65),
-        t + Vector2(w, h * 0.92 + wave * h * 0.35),
-        t + Vector2(0, h)
-    ]), color)
-    draw_line(t + Vector2(1.0 * s, h * 0.18), t + Vector2(w * 0.82, h * 0.30 + wave * h * 0.8), Color(0.92, 0.76, 0.36, 0.85), 1.6 * s)
-    # gold roundel
-    draw_circle(t + Vector2(w * 0.42, h * 0.50 + wave * h * 0.4), 3.6 * s, Color(0.94, 0.78, 0.34))
-    draw_circle(t + Vector2(w * 0.42, h * 0.50 + wave * h * 0.4), 1.8 * s, color.darkened(0.25))
+    var royal := color.r > 0.42
+    var spr := "banner_royal_r" if royal else "banner_barbarian_r"
+    var sz := 55.0 * s
+    var flutter := 1.0 + 0.06 * wave
+    if battle_tex != null:
+        draw_texture_rect_region(battle_tex, Rect2(top - Vector2(0.29 * sz, 0.07 * sz), Vector2(sz * flutter, sz)), _battle_region(spr), Color(1.0, 1.0, 1.0, color.a))
 
 
 func _draw_marches(vp: Vector2) -> void:
@@ -996,18 +942,18 @@ func _draw_marches(vp: Vector2) -> void:
         var side := Vector2(-dir.y, dir.x)
         var s := zoom * 1.25
         var face := 1.0 if dir.x >= 0.0 else -1.0
-        # wide ground dust + marching shadows
-        _ellipse(center + Vector2(0, 10.0 * s), 34.0 * s, 12.0 * s, Color(0.02, 0.04, 0.06, 0.30))
+        # wide ground shadow + marching dust (batched sprites)
+        _bsp("scorch", center + Vector2(0, 10.0 * s), 78.0 * s, Color(0.70, 0.72, 0.74, 0.40))
         for i in 4:
             var ph := fposmod(elapsed * 1.15 + float(i) * 0.25, 1.0)
             var dpos := center - dir * ((26.0 + ph * 34.0) * s) + side * sin(float(i) * 2.1) * 9.0 * s
-            draw_circle(dpos + Vector2(0, 7.0 * s), (3.0 + ph * 8.0) * s, Color(0.80, 0.70, 0.52, (1.0 - ph) * 0.26))
-        # commander aura + portrait medallion
+            _bsp("dust", dpos + Vector2(0, 7.0 * s), (20.0 + ph * 26.0) * s, Color(0.86, 0.76, 0.56, (1.0 - ph) * 0.45))
+        # commander aura
         var has_cmd: bool = m.get("commander", null) != null
         if has_cmd:
             var cpl := 0.5 + 0.5 * sin(elapsed * 4.0)
-            draw_arc(center + Vector2(0, 6.0 * s), 26.0 * s, 0.0, TAU, 28, Color(1.0, 0.80, 0.36, 0.42 + cpl * 0.28), 1.8 * s)
-            _ellipse(center + Vector2(0, 6.0 * s), 22.0 * s, 8.0 * s, Color(1.0, 0.78, 0.32, 0.10 + cpl * 0.06))
+            _bsp("ring_gold", center + Vector2(0, 6.0 * s), 66.0 * s, Color(1.0, 0.88, 0.58, 0.50 + cpl * 0.32))
+            _bsp("glow", center + Vector2(0, 6.0 * s), 74.0 * s, Color(1.0, 0.78, 0.32, 0.14 + cpl * 0.08))
         # 5-soldier column in wedge formation
         var troops: Dictionary = m.get("troops", {})
         var kinds := ["infantry", "infantry", "archer", "infantry", "cavalry"] if int(troops.get("cavalry", 0)) > 0 else ["infantry", "infantry", "archer", "infantry", "infantry"]
@@ -1022,14 +968,8 @@ func _draw_marches(vp: Vector2) -> void:
         _draw_war_banner(front + Vector2(0, -46.0 * s), s * 1.05, sin(elapsed * 3.6) * 0.32, Color(0.60, 0.10, 0.15, 0.97))
         # commander portrait medallion floating above
         if has_cmd:
-            var tex := _commander_portrait(m.get("commander", null))
             var mp := front + Vector2(0, -92.0 * s)
-            var r := 17.0 * s
-            draw_circle(mp, r + 5.0 * s, Color(0.04, 0.06, 0.10, 0.9))
-            draw_arc(mp, r + 4.0 * s, 0.0, TAU, 28, Color(0.92, 0.76, 0.34), 2.4 * s)
-            if tex != null:
-                draw_texture_rect_region(tex, Rect2(mp - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), Rect2(34, 20, 444, 444))
-            draw_circle(mp + Vector2(-r * 0.7, -r * 0.7), 3.2 * s, Color(1.0, 0.88, 0.50, 0.75 + 0.25 * sin(elapsed * 5.0)))
+            _draw_portrait_badge(mp, 17.0 * s, m.get("commander", null), 0.5 + 0.5 * sin(elapsed * 5.0))
 
 
 func _draw_battles(vp: Vector2) -> void:
@@ -1046,35 +986,29 @@ func _draw_battles(vp: Vector2) -> void:
         var s := zoom * 1.25
         var pulse := 0.5 + 0.5 * sin(elapsed * 6.5)
         # scorched battlefield ground + dust haze
-        _ellipse(center + Vector2(0, 6.0 * s), 112.0 * s, 38.0 * s, Color(0.12, 0.08, 0.05, 0.26))
-        _ellipse(center + Vector2(0, 6.0 * s), 78.0 * s, 26.0 * s, Color(0.30, 0.16, 0.08, 0.16))
+        _bsp("scorch", center + Vector2(0, 6.0 * s), 236.0 * s, Color(0.78, 0.62, 0.48, 0.72))
+        _bsp("glow", center + Vector2(0, 4.0 * s), 170.0 * s, Color(0.62, 0.36, 0.18, 0.18))
         for i in 6:
             var ph := fposmod(elapsed * 0.55 + float(i) * 0.17, 1.0)
             var ang := float(i) * 1.05
             var dp := center + Vector2(cos(ang) * (44.0 + ph * 28.0) * s, sin(ang) * 15.0 * s + 4.0 * s - ph * 10.0 * s)
-            draw_circle(dp, (6.0 + ph * 12.0) * s, Color(0.72, 0.60, 0.44, (1.0 - ph) * 0.16))
+            _bsp("dust", dp, (24.0 + ph * 26.0) * s, Color(0.86, 0.74, 0.56, (1.0 - ph) * 0.34))
         # golden commander command ring
-        draw_arc(center + Vector2(0, 4.0 * s), (78.0 + pulse * 5.0) * s, 0.0, TAU, 40, Color(1.0, 0.82, 0.36, 0.16 + pulse * 0.10), 1.8 * s)
-        # skill: rotating rays + expanding rune rings + light burst
+        _bsp("ring_gold", center + Vector2(0, 4.0 * s), (186.0 + pulse * 8.0) * s, Color(1.0, 1.0, 1.0, 0.40 + pulse * 0.20))
+        # skill: rotating light burst + expanding rune rings + golden sparks
         if skill_on:
             var burst := 0.55 + 0.45 * sin(elapsed * 5.2)
-            draw_circle(center + Vector2(0, -6.0 * s), (54.0 + burst * 12.0) * s, Color(1.0, 0.74, 0.26, 0.11 + burst * 0.08))
-            draw_arc(center + Vector2(0, 4.0 * s), (96.0 + burst * 16.0) * s, 0.0, TAU, 40, Color(1.0, 0.88, 0.46, 0.62), 3.0 * s)
-            draw_arc(center + Vector2(0, 4.0 * s), (66.0 + burst * 9.0) * s, 0.0, TAU, 32, Color(1.0, 0.84, 0.40, 0.48), 2.0 * s)
-            for k in 10:
-                var a2 := elapsed * 1.4 + float(k) * TAU / 10.0
-                var p1 := center + Vector2(cos(a2) * 30.0, sin(a2) * 12.0 - 4.0) * s
-                var p2 := center + Vector2(cos(a2) * 88.0, sin(a2) * 34.0 - 4.0) * s
-                draw_line(p1, p2, Color(1.0, 0.86, 0.44, 0.20 + 0.25 * burst), 2.2 * s)
-            # golden rune star at the clash point
+            _bsp("glow", center + Vector2(0, -6.0 * s), (150.0 + burst * 30.0) * s, Color(1.0, 0.74, 0.26, 0.22 + burst * 0.16))
+            _bsp("skill_burst", center + Vector2(0, -4.0 * s), (168.0 + burst * 28.0) * s, Color(1.0, 0.94, 0.72, 0.55 + burst * 0.35))
+            _bsp("ring_gold", center + Vector2(0, 4.0 * s), (228.0 + burst * 36.0) * s, Color(1.0, 0.95, 0.74, 0.72))
             for k in 8:
                 var a3 := -elapsed * 1.8 + float(k) * TAU / 8.0
                 var sp := center + Vector2(cos(a3) * 30.0, sin(a3) * 11.0 - 8.0) * s
-                draw_circle(sp, (3.4 + 1.6 * burst) * s, Color(1.0, 0.86, 0.42, 0.8))
-        # marching dust & clash sparks
+                _bsp("spark", sp, (13.0 + 5.0 * burst) * s, Color(1.0, 0.88, 0.46, 0.85))
+        # marching dust
         for i in 4:
             var phs := fposmod(elapsed * 1.6 + float(i) * 0.25, 1.0)
-            draw_circle(center + Vector2((float(i) - 1.5) * 28.0 * s, 8.0 * s - phs * 14.0 * s), (3.0 + phs * 5.0) * s, Color(0.86, 0.76, 0.54, (1.0 - phs) * 0.28))
+            _bsp("dust", center + Vector2((float(i) - 1.5) * 28.0 * s, 8.0 * s - phs * 14.0 * s), (14.0 + phs * 12.0) * s, Color(0.90, 0.80, 0.60, (1.0 - phs) * 0.42))
         # attacker line (left, 6 figures in 2 ranks) + defender line (right)
         var atk_kinds := ["infantry", "cavalry", "infantry", "archer", "infantry", "infantry"]
         var def_kinds := ["barbarian", "barbarian", "barbarian", "barbarian", "barbarian", "barbarian"]
@@ -1085,7 +1019,6 @@ func _draw_battles(vp: Vector2) -> void:
             var ax := (-30.0 - rank * 20.0 - (1.0 if i % 2 == 0 else 0.0) * 4.0) * s
             var dy := (row_i - 1.0) * 17.0 * s + (rank * 8.0 * s) + 2.0 * s
             var dx := (34.0 + rank * 20.0 + (1.0 if i % 2 == 0 else 0.0) * 4.0) * s
-            # attackers lunge toward center alternating per rank
             var atk_phase := elapsed * 4.6 + float(i) * 0.85
             var atk_lunge := maxf(0.0, sin(atk_phase))
             var def_phase := elapsed * 4.2 + float(i) * 1.05 + 1.7
@@ -1097,9 +1030,8 @@ func _draw_battles(vp: Vector2) -> void:
                 var meet := center + Vector2((ax + dx) * 0.5 + (row_i - 1.0) * 3.0 * s, (ay + dy) * 0.5 - 14.0 * s)
                 if int(elapsed * 6.0 + i) % 3 == 0:
                     var fl := 0.5 + 0.5 * sin(elapsed * 14.0 + float(i))
-                    draw_circle(meet, (3.0 + fl * 3.0) * s, Color(1.0, 0.92, 0.62, 0.55 + 0.35 * fl))
-                    draw_line(meet + Vector2(-7.0, 3.0) * s, meet + Vector2(7.0, -4.0) * s, Color(1.0, 0.94, 0.72, 0.7), 1.8 * s)
-                    draw_line(meet + Vector2(-5.0, -6.0) * s, meet + Vector2(6.0, 5.0) * s, Color(1.0, 0.82, 0.48, 0.6), 1.4 * s)
+                    _bsp("spark", meet, (20.0 + fl * 12.0) * s, Color(1.0, 0.90, 0.58, 0.70 + 0.30 * fl))
+                    _bsp("slash", meet, (26.0 + fl * 10.0) * s, Color(1.0, 0.94, 0.72, 0.55 + 0.35 * fl))
         # banners behind each line
         _draw_war_banner(center + Vector2(-58.0 * s, -22.0 * s), s * 1.12, sin(elapsed * 3.4) * 0.34, Color(0.60, 0.10, 0.15, 0.97))
         _draw_war_banner(center + Vector2(50.0 * s, -22.0 * s), s * 1.12, sin(elapsed * 3.0 + 1.2) * 0.30, Color(0.30, 0.20, 0.12, 0.97))
@@ -1108,36 +1040,24 @@ func _draw_battles(vp: Vector2) -> void:
             var ph := fposmod(elapsed * 0.85 + float(i) * 0.17, 1.0)
             var start := center + Vector2(-74.0, -40.0 - float(i) * 3.0) * s
             var end := center + Vector2(44.0 + float(i) * 3.0, -4.0 + float(i % 3) * 4.0) * s
-            var mid := start.lerp(end, ph) + Vector2(0, -30.0 * sin(ph * PI) * s)
-            var dir2 := (end - start).normalized()
-            for k in 3:
-                var tp := clampf(ph - float(k) * 0.035, 0.0, 1.0)
-                var tpos := start.lerp(end, tp) + Vector2(0, -30.0 * sin(tp * PI) * s)
-                draw_line(tpos, tpos + dir2 * (7.0 - float(k) * 2.0) * s, Color(0.94, 0.86, 0.68, (0.7 - float(k) * 0.2) * sin(ph * PI)), maxf(1.0, 1.4 * s))
-            draw_colored_polygon(PackedVector2Array([
-                mid + dir2 * 6.0 * s, mid - dir2 * 4.0 * s + Vector2(-dir2.y, dir2.x) * 2.4 * s, mid - dir2 * 4.0 * s - Vector2(-dir2.y, dir2.x) * 2.4 * s
-            ]), Color(0.96, 0.92, 0.80, 0.95 * sin(ph * PI)))
+            var vis := sin(ph * PI)
+            if vis > 0.04:
+                for k in 2:
+                    var tp := clampf(ph - float(k) * 0.045, 0.0, 1.0)
+                    var tpos := start.lerp(end, tp) + Vector2(0, -30.0 * sin(tp * PI) * s)
+                    _bsp("arrow", tpos, 30.0 * s, Color(1.0, 0.96, 0.84, vis * (1.0 - float(k) * 0.45)))
         # rotating clash sparks
         for i in 10:
             var a := elapsed * 2.2 + float(i) * 0.63
             var rr := (14.0 + 16.0 * (0.5 + 0.5 * sin(elapsed * 4.6 + float(i)))) * s
             var sp := center + Vector2(cos(a) * rr * 1.5, sin(a) * rr * 0.55 - 10.0 * s)
-            var sc := 1.8 + 1.2 * sin(elapsed * 7.0 + float(i))
-            draw_circle(sp, sc * s, Color(1.0, 0.84, 0.40, 0.62 + 0.3 * sin(a * 2.0)))
-        # commander presence: portrait medallion at the heart of the army with command halo
-        var ctex := _commander_portrait(b.get("commander", null))
+            var sc := 0.5 + 0.5 * sin(elapsed * 7.0 + float(i))
+            _bsp("spark", sp, (12.0 + 8.0 * sc) * s, Color(1.0, 0.84, 0.40, 0.55 + 0.35 * sin(a * 2.0)))
+        # commander presence: portrait medallion at the heart of the army
         var mp := center + Vector2(0, -142.0 * s)
-        var med_r := 21.0 * s
-        draw_circle(mp, med_r + 7.0 * s, Color(1.0, 0.76, 0.30, 0.10 + 0.06 * pulse))
-        draw_circle(mp, med_r + 4.0 * s, Color(0.04, 0.06, 0.10, 0.92))
-        draw_arc(mp, med_r + 3.5 * s, 0.0, TAU, 32, Color(0.94, 0.78, 0.34), 2.6 * s)
-        draw_arc(mp, med_r + 7.0 * s, -0.6 + pulse * 0.4, 0.6 + pulse * 0.4, 12, Color(1.0, 0.92, 0.62, 0.9), 2.0 * s)
-        if ctex != null:
-            draw_texture_rect_region(ctex, Rect2(mp - Vector2(med_r, med_r), Vector2(med_r * 2.0, med_r * 2.0)), Rect2(34, 20, 444, 444))
-        # crossed swords emblem under medallion
-        draw_line(mp + Vector2(-6.0, med_r + 5.0), mp + Vector2(6.0, med_r + 15.0), Color(0.90, 0.76, 0.38), 2.0)
-        draw_line(mp + Vector2(6.0, med_r + 5.0), mp + Vector2(-6.0, med_r + 15.0), Color(0.90, 0.76, 0.38), 2.0)
-        # big dual health bars with gold frame and crowns
+        _draw_portrait_badge(mp, 21.0 * s, b.get("commander", null), pulse)
+        _bsp("glow", mp + Vector2(0, 24.0 * s), 34.0 * s, Color(1.0, 0.80, 0.36, 0.30))
+        # big dual health bars with gold frame
         var at := int(b.get("attacker_total", 0))
         var am := maxi(1, int(b.get("attacker_max", 1)))
         var dt := int(b.get("defender_total", 0))
@@ -1145,21 +1065,24 @@ func _draw_battles(vp: Vector2) -> void:
         var bw := 132.0 * s
         var bh := 9.0 * s
         var bp := center + Vector2(-bw * 0.5, -104.0 * s)
-        draw_rect(Rect2(bp - Vector2(3.0, 3.0) * s, Vector2(bw + 6.0 * s, bh * 2.0 + 10.0 * s)), Color(0.03, 0.04, 0.06, 0.88), true)
-        draw_rect(Rect2(bp - Vector2(3.0, 3.0) * s, Vector2(bw + 6.0 * s, bh * 2.0 + 10.0 * s)), Color(0.86, 0.68, 0.28, 0.9), false, 1.8 * s)
-        draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.10, 0.08, 0.06, 0.95), true)
-        draw_rect(Rect2(bp + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(at) / float(am)), bh - 2.0 * s)), Color(0.92, 0.72, 0.26), true)
+        _bsolid(bp - Vector2(5.0, 5.0) * s, Vector2(bw + 10.0 * s, bh * 2.0 + 16.0 * s), Color(0.92, 0.74, 0.32, 0.95))
+        _bsolid(bp - Vector2(3.5, 3.5) * s, Vector2(bw + 7.0 * s, bh * 2.0 + 13.0 * s), Color(0.03, 0.04, 0.06, 0.92))
+        _bsolid(bp, Vector2(bw, bh), Color(0.10, 0.08, 0.06, 0.95))
+        _bsolid(bp + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(at) / float(am)), bh - 2.0 * s), Color(0.92, 0.72, 0.26))
         var bp2 := bp + Vector2(0, bh + 5.0 * s)
-        draw_rect(Rect2(bp2, Vector2(bw, bh)), Color(0.10, 0.08, 0.06, 0.95), true)
-        draw_rect(Rect2(bp2 + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(dt) / float(dm)), bh - 2.0 * s)), Color(0.74, 0.16, 0.16), true)
+        _bsolid(bp2, Vector2(bw, bh), Color(0.10, 0.08, 0.06, 0.95))
+        _bsolid(bp2 + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(dt) / float(dm)), bh - 2.0 * s), Color(0.74, 0.16, 0.16))
         if bold_font != null:
             var txt_a := "%d" % at
             var txt_d := "%d" % dt
             draw_string(bold_font, bp + Vector2(-42.0 * s, bh), txt_a, HORIZONTAL_ALIGNMENT_LEFT, 38.0 * s, int(11.0 * s), Color(1.0, 0.90, 0.62))
             draw_string(bold_font, bp2 + Vector2(bw + 5.0 * s, bh), txt_d, HORIZONTAL_ALIGNMENT_LEFT, 38.0 * s, int(11.0 * s), Color(1.0, 0.76, 0.70))
-            # round indicator above medallion
             var rtxt := "R%d" % round_n
-            draw_string(bold_font, mp + Vector2(-14.0 * s, -med_r - 9.0 * s), rtxt, HORIZONTAL_ALIGNMENT_CENTER, 28.0 * s, int(12.0 * s), Color(1.0, 0.88, 0.54))
+            draw_string(bold_font, mp + Vector2(-14.0 * s, -med_r_offset(mp, 21.0 * s, s)), rtxt, HORIZONTAL_ALIGNMENT_CENTER, 28.0 * s, int(12.0 * s), Color(1.0, 0.88, 0.54))
+
+
+func med_r_offset(mp: Vector2, r: float, s: float) -> float:
+    return r + 9.0 * s
 
 
 func _draw_report_flashes(vp: Vector2) -> void:
@@ -1173,8 +1096,9 @@ func _draw_report_flashes(vp: Vector2) -> void:
         if center.x < -60.0 or center.x > vp.x + 60.0 or center.y < -60.0 or center.y > vp.y + 60.0:
             continue
         var t := age / 1.6
-        var col := Color(1.0, 0.82, 0.36, (1.0 - t) * 0.85) if bool(rf.get("victory", true)) else Color(0.78, 0.22, 0.22, (1.0 - t) * 0.8)
-        draw_arc(center + Vector2(0, 2.0) * zoom, (24.0 + t * 46.0) * zoom, 0.0, TAU, 24, col, (2.4 - t * 1.4) * zoom)
+        var col := Color(1.0, 1.0, 1.0, (1.0 - t) * 0.9) if bool(rf.get("victory", true)) else Color(1.0, 0.45, 0.42, (1.0 - t) * 0.9)
+        _bsp("ring_gold", center + Vector2(0, 2.0) * zoom, (64.0 + t * 108.0) * zoom, col)
+        _bsp("glow", center + Vector2(0, 2.0) * zoom, (60.0 + t * 80.0) * zoom, Color(1.0, 0.82, 0.36, (1.0 - t) * 0.25))
 
 
 func _draw_tile_outline(tile: Vector2i, color: Color, width: float) -> void:
