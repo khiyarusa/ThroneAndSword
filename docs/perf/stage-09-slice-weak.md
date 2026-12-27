@@ -12,8 +12,8 @@ Profile: 1280x720, GL Compatibility, `--quality=weak`, software llvmpipe on Moz3
 | City (fa) | 129 | 63.4 | 40.9 | 133.3 | 149.9 |
 | City live economy (fa) | 133 | 63.7 | 40.9 | 131.4 | 148.5 |
 | Commanders (fa) | 145 | 69.0 | 47.1 | 118.8 | 146.9 |
-| Map march HUD (fa) | 144 | 69.4 | 46.3 | 133.3 | 147.5 |
-| Map battle active (fa) | 101 | 69.5 | 46.3 | 130.5 | 145.5 |
+| Map march HUD (fa) | 138 | 71.0 | 46.5 | 129.9 | 148.1 |
+| Map battle active (fa) | 97 | 71.0 | 46.5 | 128.8 | 146.7 |
 | Alliance & chat (fa) | 81 | 70.7 | 46.8 | 127.8 | 143.6 |
 
 Client art/audio/font asset footprint: **5.22 MB** (raw files; initial download target <=150 MB, hard cap 250 MB).

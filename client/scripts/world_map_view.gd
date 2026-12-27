@@ -275,7 +275,7 @@ func _build_motion_pools() -> void:
             _glints.append({"tile": Vector2(x + 0.35 + float(idx % 5) * 0.06, y + 0.4 + float(idx % 3) * 0.07), "phase": float(idx) * 0.37, "size": 0.035 + float(idx % 4) * 0.012})
             n += 1
     _birds.clear()
-    for i in 3:
+    for i in 1:
         _birds.append({"phase": float(i) * 2.3, "speed": 0.055 + float(i) * 0.015, "yoff": 0.18 + float(i) * 0.07, "amp": 0.06})
     _smoke.clear()
     for f in features:
@@ -785,7 +785,7 @@ func _draw_tile_outline(tile: Vector2i, color: Color, width: float) -> void:
 
 func _draw_water_life(vp: Vector2, lod: int) -> int:
     var drawn := 0
-    var limit := 28 if lod == 0 else 14
+    var limit := 6 if lod == 0 else 3
     for g in _glints:
         if drawn >= limit:
             break
@@ -827,7 +827,7 @@ func _draw_river_boat(lod: int) -> void:
 
 
 func _draw_caravans(lod: int) -> void:
-    var max_c := 4 if lod == 0 else 2
+    var max_c := 2 if lod == 0 else 1
     for i in mini(max_c, _caravans.size()):
         var c: Dictionary = _caravans[i]
         var route: Array = c["route"]
