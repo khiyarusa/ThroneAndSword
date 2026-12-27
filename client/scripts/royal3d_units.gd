@@ -121,6 +121,12 @@ func _apply_transforms(t: Dictionary) -> void:
 				leg_mm.set_instance_transform(i * legs_per + li, world_t)
 
 
+func set_time(t: float) -> void:
+	time = t
+	for name in types.keys():
+		_apply_transforms(types[name])
+
+
 func update(delta: float) -> void:
 	time += delta
 	for name in types.keys():

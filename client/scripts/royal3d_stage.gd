@@ -34,6 +34,8 @@ var stats_meshes: int = 0
 var scene_root: Node3D = null
 var units = null
 var _built: bool = false
+var _particles: Array = []
+var frozen_time: float = -1.0
 
 
 func begin_scene() -> Node3D:
@@ -55,6 +57,10 @@ func set_active(active: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if frozen_time >= 0.0:
+		if units != null:
+			units.set_time(frozen_time)
+		return
 	if units != null:
 		units.update(delta)
 
@@ -120,6 +126,35 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	_built = true
 
 
+var _tracked_materials: Array = []
+
+
+func _track_material(mat: Material) -> void:
+	if mat != null and not _tracked_materials.has(mat):
+		_tracked_materials.append(mat)
+
+
+func freeze_at(t: float) -> void:
+	# Pin every time-driven visual to a canonical timestamp for golden captures.
+	frozen_time = t
+	for mat in _tracked_materials:
+		if mat is ShaderMaterial:
+			var sm: ShaderMaterial = mat
+			sm.set_shader_parameter("anim_time", t)
+		elif mat is StandardMaterial3D:
+			var std: StandardMaterial3D = mat
+			std.emission_energy_multiplier = 1.9 if std.emission_enabled else 1.0
+	for i in _particles.size():
+		var p: CPUParticles3D = _particles[i]
+		if is_instance_valid(p):
+			p.speed_scale = 0.0
+			p.use_fixed_seed = true
+			p.seed = 4242 + i
+			p.preprocess = 0.85
+	if units != null:
+		units.set_time(t)
+
+
 func _build_materials() -> void:
 	var surf := ShaderMaterial.new()
 	surf.shader = load(SURFACE_SHADER)
@@ -153,6 +188,8 @@ func _build_materials() -> void:
 	var water := ShaderMaterial.new()
 	water.shader = load(WATER_SHADER)
 	materials["water"] = water
+	for k in materials.keys():
+		_track_material(materials[k])
 	# Painted matte / satin buckets (foliage, fabric, figures) keep vertex paint
 	# while still receiving real 3D sun + shadows.
 	for pair in [["foliage", 0.92, 0.08], ["fabric", 0.86, 0.10], ["figure", 0.58, 0.28], ["wood", 0.88, 0.05], ["steel", 0.32, 0.55]]:
@@ -164,6 +201,7 @@ func _build_materials() -> void:
 		sm.metallic = 0.65 if str(pair[0]) == "steel" else 0.0
 		sm.metallic_specular = float(pair[2])
 		materials[str(pair[0])] = sm
+		_track_material(sm)
 	# Wind-animated royal flag buckets (one shared cloth shader per faction colour).
 	for fp in [
 		["flag_crimson", Color(0.55, 0.08, 0.10), Color(0.88, 0.68, 0.26), 0.0],
@@ -177,6 +215,7 @@ func _build_materials() -> void:
 		fm.set_shader_parameter("phase", fp[3])
 		fm.set_shader_parameter("wave_amp", 0.11)
 		materials[str(fp[0])] = fm
+		_track_material(fm)
 	scene_root = null
 	units = null
 
@@ -203,6 +242,7 @@ func make_ground_material(tex_path: String, cloud_strength: float = 0.16, tint: 
 	mat.set_shader_parameter("albedo_tex", tex)
 	mat.set_shader_parameter("cloud_strength", cloud_strength)
 	mat.set_shader_parameter("tint", tint)
+	_track_material(mat)
 	return mat
 
 
@@ -217,6 +257,7 @@ func make_flag_material(cloth: Color, trim: Color, phase: float = 0.0, amp: floa
 	mat.set_shader_parameter("phase", phase)
 	mat.set_shader_parameter("wave_amp", amp)
 	flag_materials[key] = mat
+	_track_material(mat)
 	return mat
 
 
@@ -308,7 +349,11 @@ func make_particles(kind: String, pos: Vector3, amount: int = 8, lifetime: float
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if p.get("visibility_aabb") != null:
 		p.set("visibility_aabb", AABB(Vector3(-3, -2, -3), Vector3(6, 6, 6)))
-	world.add_child(p)
+	if scene_root != null:
+		scene_root.add_child(p)
+	else:
+		world.add_child(p)
+	_particles.append(p)
 	return p
 
 

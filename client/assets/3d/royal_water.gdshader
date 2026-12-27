@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 uniform vec4 deep_color : source_color = vec4(0.05, 0.20, 0.29, 1.0);
 uniform vec4 shallow_color : source_color = vec4(0.17, 0.52, 0.56, 1.0);
+uniform float anim_time = -1.0;
 
 varying vec3 wpos;
 
@@ -13,7 +14,7 @@ void vertex() {
 }
 
 void fragment() {
-    float t = TIME;
+    float t = anim_time >= 0.0 ? anim_time : TIME;
     float r1 = sin(wpos.x * 7.0 + wpos.z * 3.0 + t * 1.6) * 0.5 + 0.5;
     float r2 = sin(wpos.x * 4.0 - wpos.z * 6.5 + t * 1.1) * 0.5 + 0.5;
     float r3 = sin(wpos.x * 13.0 + wpos.z * 11.0 - t * 2.3) * 0.5 + 0.5;

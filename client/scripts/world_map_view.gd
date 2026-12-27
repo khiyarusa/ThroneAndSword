@@ -25,6 +25,7 @@ const TILE_W := 128.0
 const TILE_H := 64.0
 const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
 const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
+const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
 var stage3d = null
 var use_3d: bool = true
 var _3d_ready: bool = false
@@ -595,13 +596,18 @@ func _process(delta: float) -> void:
         if stage3d != null and _3d_ready:
             stage3d.set_active(false)
         return
-    elapsed += delta
+    if CaptureFreeze.enabled:
+        elapsed = CaptureFreeze.fixed_time
+    else:
+        elapsed += delta
     if use_3d and not _3d_ready:
         ensure_3d()
     if _3d_ready:
         stage3d.set_active(is_visible_in_tree())
         _sync_3d_camera()
         _update_3d_life(delta)
+        if CaptureFreeze.enabled:
+            stage3d.freeze_at(CaptureFreeze.fixed_time)
     # Keyboard pan (WASD / arrows) while the map is visible.
     if is_visible_in_tree():
         var pan_speed := 420.0

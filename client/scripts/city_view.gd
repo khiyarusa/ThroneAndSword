@@ -1,4 +1,6 @@
 extends Control
+
+const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
 ## Stage 04 living royal city scene. Renders the authoritative Rust city
 ## snapshot (six buildings, levels, upgrade timers, production) on procedural
 ## original royal art with continuous animation. One canvas item, batched
@@ -479,13 +481,18 @@ func _process(delta: float) -> void:
         if stage3d != null and _3d_ready:
             stage3d.set_active(false)
         return
-    elapsed += delta
+    if CaptureFreeze.enabled:
+        elapsed = CaptureFreeze.fixed_time
+    else:
+        elapsed += delta
     if use_3d and not _3d_ready:
         ensure_3d()
     if _3d_ready:
         stage3d.set_active(true)
         _sync_3d_camera()
         _update_3d_life(delta)
+        if CaptureFreeze.enabled:
+            stage3d.freeze_at(CaptureFreeze.fixed_time)
     queue_redraw()
 
 

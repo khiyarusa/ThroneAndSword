@@ -9,6 +9,7 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_disabl
 uniform float cloud_strength = 0.16;
 uniform float cloud_speed = 0.012;
 uniform vec3 tint : source_color = vec3(1.0, 1.0, 1.0);
+uniform float anim_time = -1.0;
 
 varying vec3 wpos;
 
@@ -35,7 +36,8 @@ void vertex() {
 
 void fragment() {
     vec3 base = texture(albedo_tex, UV).rgb * tint;
-    vec2 cp = wpos.xz * 0.10 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.55);
+    float tm = anim_time >= 0.0 ? anim_time : TIME;
+    vec2 cp = wpos.xz * 0.10 + vec2(tm * cloud_speed, tm * cloud_speed * 0.55);
     float cl = vnoise2(cp) * 0.62 + vnoise2(cp * 2.3 + vec2(3.1, 1.7)) * 0.38;
     float shadow = smoothstep(0.44, 0.78, cl);
     base *= 1.0 - cloud_strength * shadow;

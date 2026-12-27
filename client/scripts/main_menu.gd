@@ -213,6 +213,13 @@ var cmd_roster_box: VBoxContainer
 var cmd_roster_buttons: Dictionary = {}
 var cmd_portrait: TextureRect
 var cmd_portrait_glow: TextureRect
+const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
+const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
+const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
+const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur"]
+var cmd_stage3d = null
+var cmd_stage_variant: int = -1
+var turntable_active: bool = false
 var cmd_particles: CPUParticles2D
 var cmd_name_label: Label
 var cmd_title_label: Label
@@ -292,7 +299,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-    _motion_time += delta
+    if CaptureFreeze.enabled:
+        _motion_time = CaptureFreeze.fixed_time
+    else:
+        _motion_time += delta
     var hud_visible := true
     if gate_overlay != null and gate_overlay.visible:
         hud_visible = false
@@ -434,7 +444,13 @@ func _handle_cli() -> void:
     var map_zoom := 1.0
     var motion_dir := ""
     var motion_frames := 14
+    var turntable_dir := ""
+    var turntable_frames := 24
     for arg in OS.get_cmdline_user_args():
+        if arg.begins_with("--turntable="):
+            turntable_dir = arg.trim_prefix("--turntable=")
+        elif arg.begins_with("--turntable-frames="):
+            turntable_frames = int(arg.trim_prefix("--turntable-frames="))
         if arg.begins_with("--shot="):
             shot_path = arg.trim_prefix("--shot=")
         elif arg.begins_with("--perf="):
@@ -507,6 +523,8 @@ func _handle_cli() -> void:
             motion_warmup = maxi(0, int(arg.trim_prefix("--motion-warmup=")))
         elif arg.begins_with("--perf-samples="):
             perf_samples = maxi(4, int(arg.trim_prefix("--perf-samples=")))
+    if shot_path != "":
+        CaptureFreeze.enabled = true
     if open_settings_flag:
         open_settings(0.0)
     if open_sim_flag:
@@ -659,6 +677,9 @@ func _handle_cli() -> void:
     if motion_dir != "":
         await _run_motion_capture(motion_dir, motion_frames)
         return
+    if turntable_dir != "":
+        await _run_turntable_capture(turntable_dir, turntable_frames)
+        return
     if shot_path != "":
         await _capture_screenshot(shot_path)
     elif perf_path != "":
@@ -736,6 +757,66 @@ func _run_motion_capture(dir: String, frame_count: int) -> void:
             return
         await get_tree().create_timer(0.09).timeout
     print("MOTION_FRAMES_SAVED %s count=%d" % [dir, frame_count])
+    get_tree().quit(0)
+
+
+func _run_turntable_capture(dir: String, frame_count: int) -> void:
+    # Real orbit-camera frames around the 3D scene to prove geometry/depth/shadows.
+    DirAccess.make_dir_recursive_absolute(dir)
+    for i in motion_warmup:
+        await get_tree().process_frame
+    var stage = null
+    var mode := "city"
+    if city_overlay != null and city_overlay.visible and city_view != null and city_view.stage3d != null:
+        stage = city_view.stage3d
+        mode = "city"
+    elif commanders_overlay != null and commanders_overlay.visible and cmd_stage3d != null:
+        stage = cmd_stage3d
+        mode = "commander"
+    elif map_view != null and map_view.stage3d != null:
+        stage = map_view.stage3d
+        mode = "map"
+    if stage == null:
+        push_error("turntable: no 3D stage active")
+        get_tree().quit(1)
+        return
+    await RenderingServer.frame_post_draw
+    var stats: Dictionary = stage.count_stats()
+    print("TURNTABLE_STATS mode=%s meshes=%d triangles=%d materials=%d" % [mode, int(stats["meshes"]), int(stats["triangles"]), stage.materials.size()])
+    # Pause the per-frame view camera sync so the orbit camera sticks.
+    turntable_active = true
+    var city_was_processing := city_view != null and city_view.is_processing()
+    var map_was_processing := map_view != null and map_view.is_processing()
+    if mode == "city" and city_view != null:
+        city_view.set_process(false)
+    elif mode == "map" and map_view != null:
+        map_view.set_process(false)
+    for i in frame_count:
+        var az := float(i) * 360.0 / float(frame_count)
+        if mode == "city":
+            stage.orbit_camera(Vector3(5.6, 1.35, 5.6), az + 45.0, 28.0, 48.0, 11.0)
+        elif mode == "commander":
+            _update_cmd_stage_camera(0.0, true, az)
+        else:
+            var cx := float(map_view.city_x) + 0.5
+            var cy := float(map_view.city_y) + 0.5
+            stage.orbit_camera(Vector3(cx, 0.6, cy), az + 45.0, 30.0, 46.0, 9.6)
+        for _w in 2:
+            await get_tree().process_frame
+        await RenderingServer.frame_post_draw
+        var image := get_viewport().get_texture().get_image()
+        var target := dir.path_join("frame_%02d.png" % i)
+        var err := image.save_png(target)
+        if err != OK:
+            push_error("turntable frame save failed: %s (%d)" % [target, err])
+            get_tree().quit(1)
+            return
+    if mode == "city" and city_view != null and city_was_processing:
+        city_view.set_process(true)
+    elif mode == "map" and map_view != null and map_was_processing:
+        map_view.set_process(true)
+    turntable_active = false
+    print("TURNTABLE_FRAMES_SAVED %s count=%d mode=%s" % [dir, frame_count, mode])
     get_tree().quit(0)
 
 
@@ -1487,6 +1568,12 @@ func _animate_motion(_delta: float) -> void:
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_portrait_glow != null:
             cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
+        if cmd_stage3d != null:
+            cmd_stage3d.set_active(true)
+            if not turntable_active:
+                _update_cmd_stage_camera(t, false)
+            if CaptureFreeze.enabled:
+                cmd_stage3d.freeze_at(CaptureFreeze.fixed_time)
         var cur_cmd: Dictionary = _cmd_current()
         if not cur_cmd.is_empty():
             var st_count := int(cur_cmd.get("stars", 0))
@@ -1510,6 +1597,8 @@ func _animate_motion(_delta: float) -> void:
         hud_quest_bar.value = 42.0 + 2.0 * sin(t * 1.4)
     if hud_chat_preview2 != null:
         hud_chat_preview2.modulate.a = 0.72 + 0.28 * sin(t * 1.7)
+    if cmd_stage3d != null:
+        cmd_stage3d.set_active(commanders_overlay != null and commanders_overlay.visible)
     if map_minimap != null and map_overlay != null and map_overlay.visible:
         pass
 
@@ -3381,6 +3470,31 @@ func _cmd_current() -> Dictionary:
     return _cmd_by_template(cmd_selected_template)
 
 
+func _ensure_cmd_stage3d(template: String) -> void:
+    var v := CMD_TEMPLATES.find(template)
+    if v < 0:
+        v = 0
+    if cmd_stage3d == null:
+        cmd_stage3d = Royal3DStage.new()
+        cmd_stage3d.name = "RoyalCommander3D"
+        add_child(cmd_stage3d)
+        cmd_stage3d.setup(Vector2i(512, 512), quality_tier)
+        cmd_stage3d.set_active(false)
+    if v != cmd_stage_variant:
+        cmd_stage_variant = v
+        Royal3DScenes.build_commander_bust(cmd_stage3d, v)
+        _update_cmd_stage_camera(0.0, false)
+    if cmd_portrait != null:
+        cmd_portrait.texture = cmd_stage3d.get_texture()
+
+
+func _update_cmd_stage_camera(t: float, force_az: bool = false, az_deg: float = 0.0) -> void:
+    if cmd_stage3d == null:
+        return
+    var az := az_deg if force_az else (58.0 + sin(t * 0.45) * 16.0)
+    cmd_stage3d.orbit_camera(Vector3(0.0, 1.86, 0.0), az, 12.0, 24.0, 4.65)
+
+
 func _portrait_tex(template: String) -> Texture2D:
     if _portrait_cache.has(template):
         return _portrait_cache[template]
@@ -3620,6 +3734,7 @@ func _update_commander_detail(animate_stats: bool = true) -> void:
     var ptex := _portrait_tex(template)
     if ptex != null:
         cmd_portrait.texture = ptex
+    _ensure_cmd_stage3d(template)
     var stars := int(cur.get("stars", 0))
     for i in cmd_star_icons.size():
         var si: TextureRect = cmd_star_icons[i]
