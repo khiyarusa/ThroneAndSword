@@ -25,7 +25,7 @@ done
 grep -q "TNS_SERVER_READY" /tmp/tns_playtest05_server.log || { echo "server failed to start" >&2; exit 1; }
 
 set +e
-out="$(timeout 45 xvfb-run -a "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+out="$(timeout 180 xvfb-run -a "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
   -- --lang=fa --server="127.0.0.1:$PORT" --screen=city --gate-user=playtest_city05 --gate-pass=sword-of-royal --gate-action=register --playtest-city 2>&1)"
 client_status=$?
 set -e

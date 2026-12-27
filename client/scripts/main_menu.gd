@@ -519,9 +519,7 @@ func _handle_cli() -> void:
             map_view.zoom = clampf(map_zoom, 0.55, 1.85)
             map_view.queue_redraw()
     if open_city_flag:
-        print("DBG_CLI early_open_city")
         open_city(0.0)
-        print("DBG_CLI early_open_city_done")
     if open_commanders_flag:
         cmd_cycle = cmd_cycle_flag
         open_commanders(0.0)
@@ -533,21 +531,20 @@ func _handle_cli() -> void:
             open_gate(0.0)
         gate_username_edit.text = gate_user
         gate_password_edit.text = gate_pass
-        print("DBG_CLI before_gate")
         if gate_action == "login":
             await gate_login(gate_user, gate_pass)
         else:
             await gate_register(gate_user, gate_pass)
-        print("DBG_CLI after_gate")
         if gate_order:
             await gate_send_order(false)
             await gate_send_order(true)
+        if _gate_token == "":
+            printerr("CLI_AUTH_FAILED status=" + gate_status_label.text)
+            get_tree().quit(1)
+            return
         if open_city_flag and _gate_token != "":
-            print("DBG_CLI entering_open_city")
             open_city(0.0)
-            print("DBG_CLI open_city_done")
             await _city_sync_async()
-            print("DBG_CLI sync1_done")
             if city_live_upgrade != "":
                 city_selected_kind = city_live_upgrade
                 city_view.selected_kind = city_live_upgrade
@@ -2367,7 +2364,7 @@ func _map_send_intent(intent: Dictionary) -> Dictionary:
     if _gate_token == "":
         _set_map_status(t("city.login_required"), true)
         return {}
-    if not await _tcp_lock_acquire(5000):
+    if not await _tcp_lock_acquire(15000):
         _set_map_status(t("gate.offline"), true)
         return {}
     var req_id := "map_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
@@ -2382,7 +2379,7 @@ func _map_send_intent(intent: Dictionary) -> Dictionary:
         _tcp_lock_release()
         _set_map_status(t("gate.offline"), true)
         return {}
-    var reply: Dictionary = await _await_reply(5000)
+    var reply: Dictionary = await _await_reply(15000)
     _tcp_lock_release()
     if not reply.has("response"):
         _set_map_status(t("gate.failed"), true)
@@ -2876,9 +2873,9 @@ func _city_sync_async() -> void:
     if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
         return
     city_sync_busy = true
-    if await _tcp_lock_acquire(3000):
+    if await _tcp_lock_acquire(15000):
         if _tcp_send({"type": "sync", "token": _gate_token, "protocol_version": 1}):
-            var reply: Dictionary = await _await_reply(2500)
+            var reply: Dictionary = await _await_reply(15000)
             if str(reply.get("type", "")) == "sync_ok" and reply.get("snapshot") is Dictionary:
                 _apply_city_snapshot(reply["snapshot"])
                 _set_city_status(t("city.live_connected"), false)
@@ -2903,7 +2900,7 @@ func _send_city_upgrade(kind: String, replay_same: bool = false) -> bool:
         "request_id": _last_request_id,
         "intent": {"type": "start_upgrade", "building": kind},
     }
-    if not await _tcp_lock_acquire(5000):
+    if not await _tcp_lock_acquire(15000):
         _set_city_status(t("gate.offline"), true)
         return false
     var send_ok := _tcp_send(msg)
@@ -2911,7 +2908,7 @@ func _send_city_upgrade(kind: String, replay_same: bool = false) -> bool:
         _tcp_lock_release()
         _set_city_status(t("gate.offline"), true)
         return false
-    var reply: Dictionary = await _await_reply(5000)
+    var reply: Dictionary = await _await_reply(15000)
     _tcp_lock_release()
     if not reply.has("response"):
         _set_city_status(t("gate.failed"), true)
@@ -3758,7 +3755,7 @@ func _cmd_send_intent(intent: Dictionary) -> Dictionary:
     if _gate_token == "":
         _set_cmd_status(t("cmd.login_required"), true)
         return {}
-    if not await _tcp_lock_acquire(5000):
+    if not await _tcp_lock_acquire(15000):
         _set_cmd_status(t("gate.offline"), true)
         return {}
     var req_id := "cmd_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
@@ -3773,7 +3770,7 @@ func _cmd_send_intent(intent: Dictionary) -> Dictionary:
         _tcp_lock_release()
         _set_cmd_status(t("gate.offline"), true)
         return {}
-    var reply: Dictionary = await _await_reply(5000)
+    var reply: Dictionary = await _await_reply(15000)
     _tcp_lock_release()
     if not reply.has("response"):
         _set_cmd_status(t("gate.failed"), true)
@@ -4378,7 +4375,7 @@ func _ally_send_intent(intent: Dictionary) -> Dictionary:
     if _gate_token == "":
         _set_ally_status(t("city.login_required"), true)
         return {}
-    if not await _tcp_lock_acquire(5000):
+    if not await _tcp_lock_acquire(15000):
         _set_ally_status(t("gate.offline"), true)
         return {}
     var req_id := "ally_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
@@ -4393,7 +4390,7 @@ func _ally_send_intent(intent: Dictionary) -> Dictionary:
         _tcp_lock_release()
         _set_ally_status(t("gate.offline"), true)
         return {}
-    var reply: Dictionary = await _await_reply(5000)
+    var reply: Dictionary = await _await_reply(15000)
     _tcp_lock_release()
     if not reply.has("response"):
         _set_ally_status(t("gate.failed"), true)
@@ -4731,7 +4728,7 @@ func _parse_server_addr() -> Array:
     return [host, port]
 
 
-func _tcp_lock_acquire(timeout_ms: int = 6000) -> bool:
+func _tcp_lock_acquire(timeout_ms: int = 15000) -> bool:
     var started := Time.get_ticks_msec()
     while _tcp_lock and Time.get_ticks_msec() - started < timeout_ms:
         await get_tree().process_frame
@@ -4790,29 +4787,35 @@ func _tcp_send(msg: Dictionary) -> bool:
     return int(_tcp.put_data(line.to_utf8_buffer())) == OK
 
 
-func gate_connect(timeout_ms: int = 4000) -> bool:
+func gate_connect(timeout_ms: int = 15000) -> bool:
     if _tcp != null and _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTED:
         return true
     if not _ensure_tcp():
         return false
     var started := Time.get_ticks_msec()
-    while Time.get_ticks_msec() - started < timeout_ms:
+    # Poll before checking the deadline: a slow first 3D frame on weak/CI
+    # software renderers must not make a healthy TCP connect look offline.
+    while true:
         _tcp.poll()
         var status := _tcp.get_status()
         if status == StreamPeerTCP.STATUS_CONNECTED:
             return true
         if status == StreamPeerTCP.STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE:
             return false
+        if Time.get_ticks_msec() - started >= timeout_ms:
+            return false
         await get_tree().process_frame
     return false
 
 
-func _await_reply(timeout_ms: int = 5000) -> Dictionary:
+func _await_reply(timeout_ms: int = 15000) -> Dictionary:
     var started := Time.get_ticks_msec()
-    while Time.get_ticks_msec() - started < timeout_ms:
+    while true:
         _poll_tcp_read()
         if not _tcp_replies.is_empty():
             return _tcp_replies.pop_front()
+        if Time.get_ticks_msec() - started >= timeout_ms:
+            return {}
         await get_tree().process_frame
     return {}
 

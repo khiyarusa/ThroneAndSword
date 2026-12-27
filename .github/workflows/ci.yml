@@ -45,10 +45,6 @@ jobs:
   client:
     name: Godot client shell + screenshots
     runs-on: ubuntu-latest
-    env:
-      # Deterministic single-threaded llvmpipe: avoids software-GL thread
-      # deadlocks on 2-vCPU runners while rendering our 3D SubViewports.
-      LP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

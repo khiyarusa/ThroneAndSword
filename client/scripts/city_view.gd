@@ -140,14 +140,11 @@ func ensure_3d() -> void:
 
 
 func _setup_3d() -> void:
-    print("DBG_CITY3D start")
     stage3d = Royal3DStage.new()
     stage3d.name = "RoyalCity3D"
     add_child(stage3d)
     stage3d.setup(Vector2i(1280, 720), "weak")
-    print("DBG_CITY3D stage_setup_done")
     Royal3DScenes.build_city(stage3d, sim_data)
-    print("DBG_CITY3D build_done")
     _3d_ready = true
     _sync_3d_camera()
     _update_3d_life(0.0)
