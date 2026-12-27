@@ -7,6 +7,12 @@ extends Control
 signal building_selected(kind: String)
 
 const GROUND_ATLAS := "res://assets/city/city_ground_atlas.png"
+const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
+const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
+
+var stage3d = null
+var use_3d: bool = true
+var _3d_ready: bool = false
 const GROUND_META := "res://assets/city/city_ground_atlas.json"
 const CITY_ATLAS := "res://assets/city/city_sprites_atlas.png"
 const CITY_META := "res://assets/city/city_sprites_atlas.json"
@@ -123,6 +129,71 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
     _build_ground()
     _build_city_layout()
     _build_motion_pools()
+    if use_3d:
+        _setup_3d()
+
+
+func _setup_3d() -> void:
+    stage3d = Royal3DStage.new()
+    stage3d.name = "RoyalCity3D"
+    add_child(stage3d)
+    stage3d.setup(Vector2i(1280, 720), "weak")
+    Royal3DScenes.build_city(stage3d, sim_data)
+    _3d_ready = true
+    _sync_3d_camera()
+    _update_3d_life(0.0)
+
+
+func _sync_3d_camera() -> void:
+    if not _3d_ready or stage3d == null:
+        return
+    # City 2D view had a -8px vertical offset; shift the 3D ortho target to match.
+    var cam := cam_iso + Vector2(0.0, 8.0 / maxf(zoom, 0.05))
+    stage3d.set_iso_camera(cam, zoom, 0.0)
+
+
+func _update_3d_life(_delta: float) -> void:
+    if not _3d_ready or stage3d == null or stage3d.units == null:
+        return
+    # 3D living routes: outside gate caravans/guards, plaza fountain ring,
+    # farm/gold workers and gate roads (clear of 3D building footprints).
+    var ring: Array = []
+    for i in 6:
+        var a := TAU * float(i) / 6.0
+        ring.append(Vector2(7.15 + cos(a) * 0.62, 6.20 + sin(a) * 0.50))
+    var routes: Array = [
+        ["camel", [Vector2(4.2, 12.6), Vector2(4.2, 11.1), Vector2(5.9, 11.1), Vector2(5.9, 12.6)], 0.050, 0.0, 0.46],
+        ["camel", [Vector2(10.9, 4.2), Vector2(12.5, 4.2), Vector2(12.5, 5.9), Vector2(10.9, 5.9)], 0.045, 0.5, 0.46],
+        ["camel", [Vector2(3.4, 12.9), Vector2(8.0, 12.9), Vector2(8.0, 11.4), Vector2(3.4, 11.4)], 0.042, 0.25, 0.44],
+        ["soldier", [Vector2(4.6, 11.35), Vector2(6.4, 11.35), Vector2(6.4, 10.55), Vector2(4.6, 10.55)], 0.060, 0.1, 0.42],
+        ["soldier", [Vector2(10.55, 4.6), Vector2(10.55, 6.4), Vector2(11.35, 6.4), Vector2(11.35, 4.6)], 0.058, 0.4, 0.42],
+        ["soldier", ring, 0.085, 0.0, 0.42],
+        ["soldier", ring, 0.085, 0.5, 0.42],
+        ["citizen", ring, 0.072, 0.2, 0.42],
+        ["citizen", ring, 0.076, 0.65, 0.42],
+        ["citizen", ring, 0.080, 0.85, 0.42],
+        ["citizen", [Vector2(2.0, 4.5), Vector2(4.2, 4.5), Vector2(4.2, 5.6), Vector2(2.0, 5.6)], 0.052, 0.15, 0.42],
+        ["citizen", [Vector2(2.0, 4.5), Vector2(4.2, 4.5), Vector2(4.2, 5.6), Vector2(2.0, 5.6)], 0.052, 0.65, 0.42],
+        ["citizen", [Vector2(1.8, 1.9), Vector2(8.6, 1.9), Vector2(8.6, 2.6), Vector2(1.8, 2.6)], 0.050, 0.3, 0.42],
+        ["citizen", [Vector2(1.8, 1.9), Vector2(8.6, 1.9), Vector2(8.6, 2.6), Vector2(1.8, 2.6)], 0.050, 0.75, 0.42],
+        ["citizen", [Vector2(9.55, 1.8), Vector2(9.55, 8.2), Vector2(9.25, 8.2), Vector2(9.25, 1.8)], 0.048, 0.1, 0.42],
+        ["citizen", [Vector2(1.45, 2.6), Vector2(1.45, 8.4), Vector2(1.75, 8.4), Vector2(1.75, 2.6)], 0.046, 0.55, 0.42],
+        ["citizen", [Vector2(6.9, 6.9), Vector2(8.6, 8.6), Vector2(7.0, 9.0), Vector2(6.6, 7.4)], 0.050, 0.35, 0.42],
+    ]
+    var lists := {"soldier": [], "citizen": [], "camel": []}
+    for wi in routes.size():
+        var r: Array = routes[wi]
+        var route: Array = r[1]
+        var t := elapsed * float(r[2]) + float(r[3])
+        var p := _route_pos(route, t)
+        var p2 := _route_pos(route, t + 0.012)
+        var dir := p2 - p
+        if dir.length_squared() < 0.000001:
+            dir = Vector2(1, 0)
+        var heading := atan2(dir.y, dir.x)
+        lists[str(r[0])].append({"pos": Vector3(p.x, 0.0, p.y), "heading": heading, "phase": float(wi) * 0.9, "scale": float(r[4]), "moving": 1.0})
+    for k in lists.keys():
+        stage3d.units.set_instances(k, lists[k])
 
 
 func update_snapshot(data: Dictionary) -> void:
@@ -399,8 +470,14 @@ func _draw_object_dest(obj: Dictionary) -> Rect2:
 
 func _process(delta: float) -> void:
     if not visible:
+        if stage3d != null and _3d_ready:
+            stage3d.set_active(false)
         return
     elapsed += delta
+    if _3d_ready:
+        stage3d.set_active(true)
+        _sync_3d_camera()
+        _update_3d_life(delta)
     queue_redraw()
 
 
@@ -459,7 +536,37 @@ func _ground_pick(name: String) -> Rect2:
     return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 
 
+func _draw_3d_frame() -> void:
+    # Real 3D rendered city (SubViewport) + 2D royal HUD overlays (bars, plates).
+    var vp := size
+    draw_texture_rect(stage3d.get_texture(), Rect2(Vector2.ZERO, vp), false)
+    _layout_labels()
+    for obj in objects:
+        var kind := str(obj["kind"])
+        if building_states.has(kind):
+            _draw_building_state(kind, tile_to_screen(Vector2(float(obj["x"]), float(obj["y"]))))
+    if hover_kind != "" and building_objects.has(hover_kind):
+        var hobj: Dictionary = building_objects[hover_kind]
+        var hc := tile_to_screen(Vector2(float(hobj["x"]), float(hobj["y"])))
+        var pulse := 0.5 + 0.5 * sin(elapsed * 4.0)
+        draw_arc(hc, 50.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.82, 0.36, 0.45 + pulse * 0.25), 2.2 * zoom)
+    for kind2 in building_objects.keys():
+        if str(kind2) == selected_kind:
+            continue
+        var lobj: Dictionary = building_objects[kind2]
+        _draw_one_label(str(kind2), tile_to_screen(Vector2(float(lobj["x"]), float(lobj["y"]))), false)
+    if building_objects.has(selected_kind):
+        var sobj: Dictionary = building_objects[selected_kind]
+        _draw_one_label(selected_kind, tile_to_screen(Vector2(float(sobj["x"]), float(sobj["y"]))), true)
+    last_ground_draws = 1
+    last_sprite_draws = 0
+    last_prop_draws = 0
+
+
 func _draw() -> void:
+    if _3d_ready and stage3d != null and stage3d.get_texture() != null:
+        _draw_3d_frame()
+        return
     if ground_tex == null or city_tex == null:
         return
     draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.07, 0.075), true)

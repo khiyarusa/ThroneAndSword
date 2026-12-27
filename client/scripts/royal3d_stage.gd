@@ -31,7 +31,32 @@ var vp_size: Vector2i = Vector2i(1280, 720)
 var quality: String = "weak"
 var stats_triangles: int = 0
 var stats_meshes: int = 0
+var scene_root: Node3D = null
+var units = null
 var _built: bool = false
+
+
+func begin_scene() -> Node3D:
+	# Fresh content root under the persistent camera/lights/environment.
+	if scene_root != null:
+		world.remove_child(scene_root)
+		scene_root.queue_free()
+	scene_root = Node3D.new()
+	scene_root.name = "SceneContent"
+	world.add_child(scene_root)
+	units = null
+	return scene_root
+
+
+func set_active(active: bool) -> void:
+	if viewport == null:
+		return
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active else SubViewport.UPDATE_DISABLED
+
+
+func _process(delta: float) -> void:
+	if units != null:
+		units.update(delta)
 
 
 func setup(size_px: Vector2i, tier: String = "weak") -> void:
@@ -62,8 +87,8 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "RoyalSun"
 	sun.rotation_degrees = Vector3(-50.0, -38.0, 0.0)
-	sun.light_color = Color(1.0, 0.92, 0.80)
-	sun.light_energy = 1.20
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.02
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 26.0
@@ -83,10 +108,10 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.035, 0.060, 0.080, 1.0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.56, 0.60, 0.68)
-	e.ambient_light_energy = 0.55
+	e.ambient_light_color = Color(0.62, 0.66, 0.74)
+	e.ambient_light_energy = 0.62
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.04
+	e.tonemap_exposure = 1.0
 	env.environment = e
 	world.add_child(env)
 	# Weak-tier shadow atlas cap (light memory + fill cost).
@@ -105,8 +130,8 @@ func _build_materials() -> void:
 	materials["surface"] = surf
 	var glaze := ShaderMaterial.new()
 	glaze.shader = load(GLAZE_SHADER)
-	glaze.set_shader_parameter("tile_scale", 6.5)
-	glaze.set_shader_parameter("gold_amount", 0.78)
+	glaze.set_shader_parameter("tile_scale", 7.0)
+	glaze.set_shader_parameter("gold_amount", 0.28)
 	materials["glaze"] = glaze
 	var gold := StandardMaterial3D.new()
 	gold.albedo_color = Color(1, 1, 1)
@@ -130,14 +155,30 @@ func _build_materials() -> void:
 	materials["water"] = water
 	# Painted matte / satin buckets (foliage, fabric, figures) keep vertex paint
 	# while still receiving real 3D sun + shadows.
-	for pair in [["foliage", 0.92, 0.08], ["fabric", 0.86, 0.10], ["figure", 0.62, 0.25]]:
+	for pair in [["foliage", 0.92, 0.08], ["fabric", 0.86, 0.10], ["figure", 0.58, 0.28], ["wood", 0.88, 0.05], ["steel", 0.32, 0.55]]:
 		var sm := StandardMaterial3D.new()
 		sm.albedo_color = Color(1, 1, 1)
 		sm.vertex_color_use_as_albedo = true
 		sm.vertex_color_is_srgb = true
 		sm.roughness = float(pair[1])
+		sm.metallic = 0.65 if str(pair[0]) == "steel" else 0.0
 		sm.metallic_specular = float(pair[2])
 		materials[str(pair[0])] = sm
+	# Wind-animated royal flag buckets (one shared cloth shader per faction colour).
+	for fp in [
+		["flag_crimson", Color(0.55, 0.08, 0.10), Color(0.88, 0.68, 0.26), 0.0],
+		["flag_navy", Color(0.07, 0.12, 0.22), Color(0.88, 0.68, 0.26), 1.7],
+		["flag_turq", Color(0.10, 0.42, 0.44), Color(0.88, 0.68, 0.26), 3.1],
+	]:
+		var fm := ShaderMaterial.new()
+		fm.shader = load(FLAG_SHADER)
+		fm.set_shader_parameter("cloth_color", fp[1])
+		fm.set_shader_parameter("trim_color", fp[2])
+		fm.set_shader_parameter("phase", fp[3])
+		fm.set_shader_parameter("wave_amp", 0.11)
+		materials[str(fp[0])] = fm
+	scene_root = null
+	units = null
 
 
 func flag_bucket(cloth: Color, trim: Color, phase: float = 0.0, amp: float = 0.13) -> String:
