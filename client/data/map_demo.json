@@ -702,7 +702,7 @@
     4,
     1,
     2,
-    1,
+    4,
     4,
     4,
     4,
@@ -711,46 +711,6 @@
     4,
     5,
     5,
-    5,
-    4,
-    4,
-    4,
-    4,
-    4,
-    3,
-    3,
-    3,
-    3,
-    3,
-    4,
-    4,
-    4,
-    5,
-    5,
-    5,
-    5,
-    4,
-    4,
-    4,
-    4,
-    3,
-    4,
-    4,
-    4,
-    4,
-    4,
-    4,
-    4,
-    1,
-    2,
-    1,
-    4,
-    4,
-    4,
-    4,
-    4,
-    4,
-    4,
     5,
     4,
     4,
@@ -774,7 +734,7 @@
     4,
     4,
     3,
-    3,
+    4,
     4,
     4,
     4,
@@ -792,6 +752,46 @@
     4,
     4,
     5,
+    4,
+    4,
+    4,
+    4,
+    4,
+    3,
+    3,
+    3,
+    3,
+    3,
+    4,
+    4,
+    4,
+    5,
+    5,
+    5,
+    5,
+    4,
+    4,
+    4,
+    4,
+    3,
+    3,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    1,
+    2,
+    1,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    4,
+    5,
     5,
     4,
     4,
@@ -906,7 +906,7 @@
     4,
     1,
     2,
-    1,
+    4,
     4,
     4,
     5,
@@ -987,7 +987,7 @@
     4,
     4,
     2,
-    1,
+    4,
     4,
     4,
     4,
@@ -6626,6 +6626,150 @@
     },
     {
       "id": 24,
+      "kind": "player_city",
+      "x": 16,
+      "y": 18,
+      "level": 4,
+      "faction": 1,
+      "name_key": "map.city.12"
+    },
+    {
+      "id": 25,
+      "kind": "player_city",
+      "x": 23,
+      "y": 17,
+      "level": 5,
+      "faction": 1,
+      "name_key": "map.city.13"
+    },
+    {
+      "id": 26,
+      "kind": "player_city",
+      "x": 26,
+      "y": 20,
+      "level": 6,
+      "faction": 1,
+      "name_key": "map.city.14"
+    },
+    {
+      "id": 27,
+      "kind": "player_city",
+      "x": 21,
+      "y": 24,
+      "level": 4,
+      "faction": 1,
+      "name_key": "map.city.15"
+    },
+    {
+      "id": 28,
+      "kind": "player_city",
+      "x": 17,
+      "y": 22,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.city.16"
+    },
+    {
+      "id": 29,
+      "kind": "player_city",
+      "x": 23,
+      "y": 15,
+      "level": 5,
+      "faction": 1,
+      "name_key": "map.city.17"
+    },
+    {
+      "id": 30,
+      "kind": "player_city",
+      "x": 27,
+      "y": 22,
+      "level": 5,
+      "faction": 1,
+      "name_key": "map.city.18"
+    },
+    {
+      "id": 31,
+      "kind": "player_city",
+      "x": 19,
+      "y": 25,
+      "level": 4,
+      "faction": 1,
+      "name_key": "map.city.19"
+    },
+    {
+      "id": 32,
+      "kind": "farm_estate",
+      "x": 19,
+      "y": 17,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.feature.farm_estate"
+    },
+    {
+      "id": 33,
+      "kind": "farm_estate",
+      "x": 26,
+      "y": 21,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.feature.farm_estate"
+    },
+    {
+      "id": 34,
+      "kind": "farm_estate",
+      "x": 15,
+      "y": 19,
+      "level": 2,
+      "faction": 1,
+      "name_key": "map.feature.farm_estate"
+    },
+    {
+      "id": 35,
+      "kind": "lumber_camp",
+      "x": 27,
+      "y": 20,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.feature.lumber_camp"
+    },
+    {
+      "id": 36,
+      "kind": "stone_outcrop",
+      "x": 18,
+      "y": 24,
+      "level": 2,
+      "faction": 1,
+      "name_key": "map.feature.stone_outcrop"
+    },
+    {
+      "id": 37,
+      "kind": "gold_vein",
+      "x": 28,
+      "y": 17,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.feature.gold_vein"
+    },
+    {
+      "id": 38,
+      "kind": "merchant_village",
+      "x": 13,
+      "y": 17,
+      "level": 3,
+      "faction": 1,
+      "name_key": "map.feature.merchant_village"
+    },
+    {
+      "id": 39,
+      "kind": "oasis",
+      "x": 26,
+      "y": 25,
+      "level": 2,
+      "faction": 1,
+      "name_key": "map.feature.oasis"
+    },
+    {
+      "id": 40,
       "kind": "farm_estate",
       "x": 11,
       "y": 8,
@@ -6634,7 +6778,7 @@
       "name_key": "map.feature.farm_estate"
     },
     {
-      "id": 25,
+      "id": 41,
       "kind": "farm_estate",
       "x": 29,
       "y": 21,
@@ -6643,7 +6787,7 @@
       "name_key": "map.feature.farm_estate"
     },
     {
-      "id": 26,
+      "id": 42,
       "kind": "farm_estate",
       "x": 4,
       "y": 22,
@@ -6652,7 +6796,7 @@
       "name_key": "map.feature.farm_estate"
     },
     {
-      "id": 27,
+      "id": 43,
       "kind": "farm_estate",
       "x": 24,
       "y": 8,
@@ -6661,7 +6805,7 @@
       "name_key": "map.feature.farm_estate"
     },
     {
-      "id": 28,
+      "id": 44,
       "kind": "lumber_camp",
       "x": 17,
       "y": 9,
@@ -6670,7 +6814,7 @@
       "name_key": "map.feature.lumber_camp"
     },
     {
-      "id": 29,
+      "id": 45,
       "kind": "lumber_camp",
       "x": 33,
       "y": 29,
@@ -6679,7 +6823,7 @@
       "name_key": "map.feature.lumber_camp"
     },
     {
-      "id": 30,
+      "id": 46,
       "kind": "lumber_camp",
       "x": 8,
       "y": 24,
@@ -6688,7 +6832,7 @@
       "name_key": "map.feature.lumber_camp"
     },
     {
-      "id": 31,
+      "id": 47,
       "kind": "lumber_camp",
       "x": 28,
       "y": 12,
@@ -6697,7 +6841,7 @@
       "name_key": "map.feature.lumber_camp"
     },
     {
-      "id": 32,
+      "id": 48,
       "kind": "stone_outcrop",
       "x": 27,
       "y": 10,
@@ -6706,7 +6850,7 @@
       "name_key": "map.feature.stone_outcrop"
     },
     {
-      "id": 33,
+      "id": 49,
       "kind": "stone_outcrop",
       "x": 27,
       "y": 31,
@@ -6715,7 +6859,7 @@
       "name_key": "map.feature.stone_outcrop"
     },
     {
-      "id": 34,
+      "id": 50,
       "kind": "stone_outcrop",
       "x": 10,
       "y": 12,
@@ -6724,7 +6868,7 @@
       "name_key": "map.feature.stone_outcrop"
     },
     {
-      "id": 35,
+      "id": 51,
       "kind": "stone_outcrop",
       "x": 35,
       "y": 30,
@@ -6733,7 +6877,7 @@
       "name_key": "map.feature.stone_outcrop"
     },
     {
-      "id": 36,
+      "id": 52,
       "kind": "gold_vein",
       "x": 31,
       "y": 17,
@@ -6742,7 +6886,7 @@
       "name_key": "map.feature.gold_vein"
     },
     {
-      "id": 37,
+      "id": 53,
       "kind": "gold_vein",
       "x": 21,
       "y": 32,
@@ -6751,7 +6895,7 @@
       "name_key": "map.feature.gold_vein"
     },
     {
-      "id": 38,
+      "id": 54,
       "kind": "gold_vein",
       "x": 23,
       "y": 5,
@@ -6760,7 +6904,7 @@
       "name_key": "map.feature.gold_vein"
     },
     {
-      "id": 39,
+      "id": 55,
       "kind": "gold_vein",
       "x": 7,
       "y": 18,
@@ -6769,7 +6913,7 @@
       "name_key": "map.feature.gold_vein"
     },
     {
-      "id": 40,
+      "id": 56,
       "kind": "merchant_village",
       "x": 12,
       "y": 10,
@@ -6778,7 +6922,7 @@
       "name_key": "map.feature.merchant_village"
     },
     {
-      "id": 41,
+      "id": 57,
       "kind": "merchant_village",
       "x": 28,
       "y": 15,
@@ -6787,7 +6931,7 @@
       "name_key": "map.feature.merchant_village"
     },
     {
-      "id": 42,
+      "id": 58,
       "kind": "scout_camp",
       "x": 18,
       "y": 31,
@@ -6796,7 +6940,7 @@
       "name_key": "map.feature.scout_camp"
     },
     {
-      "id": 43,
+      "id": 59,
       "kind": "pass_watchtower",
       "x": 31,
       "y": 24,
@@ -6805,7 +6949,7 @@
       "name_key": "map.feature.pass_watchtower"
     },
     {
-      "id": 44,
+      "id": 60,
       "kind": "oasis",
       "x": 36,
       "y": 8,
@@ -6814,7 +6958,7 @@
       "name_key": "map.feature.oasis"
     },
     {
-      "id": 45,
+      "id": 61,
       "kind": "oasis",
       "x": 13,
       "y": 33,
@@ -7591,6 +7735,102 @@
     [
       25,
       36
+    ],
+    [
+      16,
+      19
+    ],
+    [
+      16,
+      18
+    ],
+    [
+      23,
+      19
+    ],
+    [
+      23,
+      18
+    ],
+    [
+      23,
+      17
+    ],
+    [
+      21,
+      21
+    ],
+    [
+      21,
+      22
+    ],
+    [
+      21,
+      23
+    ],
+    [
+      21,
+      24
+    ],
+    [
+      23,
+      16
+    ],
+    [
+      23,
+      15
+    ],
+    [
+      19,
+      21
+    ],
+    [
+      19,
+      22
+    ],
+    [
+      19,
+      23
+    ],
+    [
+      19,
+      24
+    ],
+    [
+      19,
+      25
+    ],
+    [
+      13,
+      19
+    ],
+    [
+      13,
+      18
+    ],
+    [
+      13,
+      17
+    ],
+    [
+      26,
+      21
+    ],
+    [
+      26,
+      22
+    ],
+    [
+      26,
+      23
+    ],
+    [
+      26,
+      24
+    ],
+    [
+      26,
+      25
     ],
     [
       12,

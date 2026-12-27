@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Paint one continuous pre-blended isometric ground image for the royal city scene.
 
-Matches the fixed 12x12 city layout in client/scripts/city_view.gd (canal border,
-stone ring paths, plaza with glazed royal medallion, garden beds, grass corners)
-but blends everything organically with continuous noise, stone paving patterns,
-flower beds, water ripples and foam banks (no visible tile grid). Original
+Matches the fixed 12x12 city layout in client/scripts/city_view.gd (walled royal
+district with terraced orchards/gardens outside the walls, stone ring paths,
+plaza with glazed royal medallion, garden beds) but blends everything organically
+with continuous noise, hand-cut sandstone paving, flower beds, hedges, orchard
+rows, warm sunlight and contact shading (no visible tile grid). Original
 procedural art. Output: client/assets/city/city_ground_world.png + json.
 """
 import json
@@ -22,14 +23,12 @@ TILE_W, TILE_H = 128.0, 64.0
 
 def ground_kind_at(x, y):
     # Mirrors city_view._ground_kind_at exactly.
-    if x == 0 or y == 0:
-        return 0  # water
-    if x == 11 or y == 11:
-        return 4 if (x + y) % 2 == 0 else 3  # grass / garden
+    if x == 0 or y == 0 or x == 11 or y == 11:
+        return 4 if ((x * 3 + y * 5) % 3) != 0 else 3  # outer gardens/orchards
     if x == 1 or y == 1 or x == 10 or y == 10:
-        return 1  # path
+        return 1  # ring road
     if (x == 2 and y == 2) or (x == 2 and y == 9) or (x == 9 and y == 2) or (x == 9 and y == 9):
-        return 3  # garden
+        return 3
     if (x == 5 and y == 2) or (x == 2 and y == 5) or (x == 5 and y == 9) or (x == 9 and y == 5):
         return 3
     if (x + y) % 7 == 0:
@@ -97,150 +96,161 @@ def main():
     Y = 0.5 * (b - a)
     shape = (out_h, out_w)
 
-    # Organic domain warp so all ground transitions flow like hand painting.
-    jx = (smooth_noise(211, shape, (5, 9)) - 0.5) * 0.85 + (smooth_noise(217, shape, (18, 30)) - 0.5) * 0.22
-    jy = (smooth_noise(213, shape, (5, 9)) - 0.5) * 0.85 + (smooth_noise(219, shape, (18, 30)) - 0.5) * 0.22
+    # Organic warp so all transitions flow like hand painting (no grid edges).
+    jx = (smooth_noise(211, shape, (5, 9)) - 0.5) * 1.15 + (smooth_noise(217, shape, (18, 30)) - 0.5) * 0.30
+    jy = (smooth_noise(213, shape, (5, 9)) - 0.5) * 1.15 + (smooth_noise(219, shape, (18, 30)) - 0.5) * 0.30
     masks = {}
     for idx in range(6):
         field = (kinds == idx).astype(np.float32)
         fm = bilinear_field(field, X + jx, Y + jy)
-        arr = np.asarray(Image.fromarray(np.clip(fm * 255, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(5)), dtype=np.float32) / 255.0
+        arr = np.asarray(Image.fromarray(np.clip(fm * 255, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(4)), dtype=np.float32) / 255.0
         masks[idx] = arr
     total = sum(masks.values()) + 1e-5
     for k in masks:
         masks[k] /= total
 
     n_low = smooth_noise(301, shape, (6, 11))
-    n_mid = smooth_noise(302, shape, (22, 38))
-    n_hi = smooth_noise(303, shape, (70, 122))
+    n_mid = smooth_noise(302, shape, (24, 42))
+    n_hi = smooth_noise(303, shape, (78, 136))
+    brush_a = smooth_noise(307, shape, (90, 20))
+    brush_b = smooth_noise(308, shape, (20, 90))
+    brush = 0.55 * brush_a + 0.45 * brush_b
     rng = np.random.default_rng(404)
     speck = rng.random(shape, dtype=np.float32)
-    col = np.zeros((out_h, out_w, 3), dtype=np.float32)
 
-    # --- canal water ---
-    deep = np.array([0.045, 0.160, 0.205], dtype=np.float32)
-    teal = np.array([0.090, 0.300, 0.330], dtype=np.float32)
-    foam = np.array([0.790, 0.910, 0.880], dtype=np.float32)
-    wave = 0.5 + 0.5 * np.sin(iso_x * 0.06 + iso_y * 0.11 + n_low * 6.0)
-    water_col = mix(deep, teal, np.clip(n_mid * 0.8 + n_low * 0.3, 0, 1))
-    water_col = mix(water_col, foam, np.clip((wave - 0.86) * 1.6, 0, 0.13) * (0.5 + 0.5 * n_hi))
-
-    # --- grass / garden ---
-    grass_dark = np.array([0.165, 0.290, 0.160], dtype=np.float32)
-    grass_mid = np.array([0.275, 0.420, 0.220], dtype=np.float32)
-    grass_warm = np.array([0.420, 0.455, 0.245], dtype=np.float32)
-    garden_dark = np.array([0.120, 0.250, 0.150], dtype=np.float32)
-    garden_hi = np.array([0.270, 0.450, 0.250], dtype=np.float32)
-    veg = 0.55 * n_low + 0.5 * n_mid + 0.2 * n_hi
+    # --- outer lush gardens / orchards (no dark water moat) ---
+    grass_dark = np.array([0.080, 0.205, 0.105], dtype=np.float32)
+    grass_mid = np.array([0.190, 0.355, 0.160], dtype=np.float32)
+    grass_warm = np.array([0.360, 0.430, 0.195], dtype=np.float32)
+    grass_dry = np.array([0.520, 0.455, 0.270], dtype=np.float32)
+    veg = 0.55 * n_low + 0.50 * n_mid + 0.22 * n_hi
     grass_col = mix(grass_dark, grass_mid, np.clip(veg * 1.25, 0, 1))
-    grass_col = mix(grass_col, grass_warm, np.clip((n_low - 0.5) * 1.5, 0, 0.6))
-    # wildflower / blossom flecks on grass
-    fleck = (speck > 0.992).astype(np.float32)
+    grass_col = mix(grass_col, grass_warm, np.clip((n_low - 0.50) * 1.6, 0, 0.65))
+    grass_col = mix(grass_col, grass_dry, np.clip((n_mid - 0.62) * 1.8, 0, 0.55))
+    grass_col = grass_col * (0.86 + 0.28 * brush)[..., None]
+    blades = np.clip((smooth_noise(312, shape, (140, 56)) - 0.58) * 2.8, 0, 1)
+    grass_col = mix(grass_col, np.array([0.50, 0.61, 0.26], dtype=np.float32), blades * 0.30)
+    fleck = (speck > 0.991).astype(np.float32)
     fleck_col = np.where((rng.random(shape) > 0.5)[..., None],
-                         np.array([0.90, 0.76, 0.36], dtype=np.float32),
-                         np.array([0.86, 0.46, 0.42], dtype=np.float32))
-    grass_col = grass_col * (1 - fleck[..., None] * 0.75) + fleck_col * fleck[..., None] * 0.75
-    tuft = (speck < 0.02).astype(np.float32)
-    grass_col = mix(grass_col, np.array([0.42, 0.55, 0.28], dtype=np.float32), tuft * 0.4)
+                         np.array([0.94, 0.80, 0.38], dtype=np.float32),
+                         np.array([0.90, 0.48, 0.44], dtype=np.float32))
+    grass_col = grass_col * (1 - fleck[..., None] * 0.8) + fleck_col * fleck[..., None] * 0.8
+    # orchard groves on the outer ring: clustered canopies with faint planted rows
+    outer = np.clip(masks[4] + masks[3] * 0.5, 0, 1)
+    grove_field = smooth_noise(316, shape, (42, 66))
+    row_phase = np.sin((X * 1.1 + Y * 1.1 + (n_low - 0.5) * 0.8) * 5.2)
+    canopy = np.clip((grove_field - 0.56) * 4.5, 0, 1)
+    tree_dots = canopy * np.clip((row_phase - 0.10) * 1.6, 0, 1) * outer
+    tree_shade = canopy * np.clip(1.0 - (row_phase - 0.10) * 1.6, 0, 1) * outer * 0.30
+    grass_col = mix(grass_col, np.array([0.075, 0.185, 0.090], dtype=np.float32), np.clip(tree_dots * 0.55 + tree_shade, 0, 0.62))
+    # softly edged terraced fields in a few outer parcels (no repeating grid)
+    band = 0.5 + 0.5 * np.sin((X + Y + (n_mid - 0.5) * 0.7) * 9.0)
+    parcel_pick = np.clip((smooth_noise(317, shape, (6, 10)) - 0.57) * 4.5, 0, 1)
+    crop_mask = outer * parcel_pick * 0.34
+    crop_col = mix(np.array([0.38, 0.50, 0.20], dtype=np.float32), np.array([0.76, 0.62, 0.26], dtype=np.float32), band)
+    grass_col = mix(grass_col, crop_col, crop_mask)
 
-    # formal garden beds: rows of flowers / low hedges
-    bed_noise = 0.5 + 0.5 * np.sin(iso_x * 0.10 + iso_y * 0.22 + n_mid * 3.0) * np.sin(iso_y * 0.18 - iso_x * 0.04)
-    garden_col = mix(garden_dark, garden_hi, np.clip(n_mid * 1.1, 0, 1))
-    flower_spots = ((bed_noise > 0.70) & (speck > 0.78)).astype(np.float32)
+    # --- formal gardens (flower beds, clipped hedges, lawn) ---
+    garden_dark = np.array([0.095, 0.225, 0.130], dtype=np.float32)
+    garden_hi = np.array([0.265, 0.450, 0.240], dtype=np.float32)
+    bed_noise = smooth_noise(321, shape, (16, 28)) * 0.6 + smooth_noise(322, shape, (34, 58)) * 0.4
+    garden_col = mix(garden_dark, garden_hi, np.clip(n_mid * 1.1 + (brush - 0.5) * 0.35, 0, 1))
+    flower_spots = ((bed_noise > 0.60) & (speck > 0.72)).astype(np.float32)
     flower_col = np.where((rng.random(shape) > 0.5)[..., None],
-                          np.array([0.92, 0.54, 0.42], dtype=np.float32),
+                          np.array([0.93, 0.50, 0.40], dtype=np.float32),
                           np.array([0.96, 0.82, 0.42], dtype=np.float32))
-    garden_col = garden_col * (1 - flower_spots[..., None] * 0.85) + flower_col * flower_spots[..., None] * 0.85
-    # low clipped hedge edging around gardens
-    hedge = np.clip((masks[3] * 1.4) * (1 - np.abs(bed_noise - 0.42) * 4.0), 0, 1)
-    garden_col = mix(garden_col, np.array([0.105, 0.215, 0.125], dtype=np.float32), hedge * 0.55)
+    garden_col = garden_col * (1 - flower_spots[..., None] * 0.82) + flower_col * flower_spots[..., None] * 0.82
+    hedge = np.clip((smooth_noise(323, shape, (20, 34)) - 0.58) * 4.0, 0, 1) * np.clip(masks[3] * 1.6, 0, 1)
+    garden_col = mix(garden_col, np.array([0.085, 0.185, 0.105], dtype=np.float32), np.clip(hedge * 0.55, 0, 0.6))
 
-    # --- cobbled royal plaza: staggered stone paving + warm light ---
-    plaza_a = np.array([0.560, 0.500, 0.405], dtype=np.float32)
-    plaza_b = np.array([0.690, 0.630, 0.520], dtype=np.float32)
-    # diamond paving cells ~0.42 tile, offset rows
-    pu = X * 2.35 + Y * 0.08
-    pv = Y * 2.35 - X * 0.05
+    # --- royal sandstone plaza: hand-cut irregular slabs, warm and subtle ---
+    plaza_a = np.array([0.600, 0.515, 0.380], dtype=np.float32)
+    plaza_b = np.array([0.760, 0.665, 0.495], dtype=np.float32)
+    pu = X * 1.75 + Y * 0.10 + (n_mid - 0.5) * 0.25
+    pv = Y * 1.75 - X * 0.06 + (n_low - 0.5) * 0.25
     row = np.floor(pv)
     pu_off = pu + (row % 2) * 0.5
     cx = np.floor(pu_off)
     fx = pu_off - cx
     fy = pv - row
-    stone_id = np.sin(cx * 12.9898 + row * 78.233) * 43758.5453
+    stone_id = np.sin(cx * 12.9898 + row * 78.233 + np.floor(n_mid * 4.0) * 3.1) * 43758.5453
     stone_rnd = stone_id - np.floor(stone_id)
-    plaza_col = mix(plaza_a, plaza_b, np.clip(0.25 + stone_rnd * 0.6 + (n_mid - 0.5) * 0.35, 0, 1))
-    # stone bevel: highlight top-left inside cell, dark grout lines
+    plaza_col = mix(plaza_a, plaza_b, np.clip(0.20 + stone_rnd * 0.62 + (n_mid - 0.5) * 0.42, 0, 1))
     edge_x = np.minimum(fx, 1.0 - fx)
     edge_y = np.minimum(fy, 1.0 - fy)
-    grout = np.clip(1.0 - np.minimum(edge_x * 7.5, edge_y * 11.0), 0, 1)
-    plaza_col = plaza_col * (1.0 - grout[..., None] * 0.42)
-    bevel = np.clip(1.0 - (fx * 4.5 + fy * 5.5), 0, 1) * (1.0 - grout)
-    plaza_col = plaza_col + np.array([0.10, 0.09, 0.07], dtype=np.float32) * bevel[..., None]
-    # damp / warm variation and tiny moss in cracks
-    plaza_col = mix(plaza_col, np.array([0.30, 0.33, 0.22], dtype=np.float32), np.clip((n_hi - 0.66) * 2.0, 0, 1) * grout * 0.5)
+    grout = np.clip(1.0 - np.minimum(edge_x * 10.0, edge_y * 14.0), 0, 1)
+    plaza_col = plaza_col * (1.0 - grout[..., None] * 0.26)
+    bevel = np.clip(1.0 - (fx * 5.0 + fy * 6.0), 0, 1) * (1.0 - grout)
+    plaza_col = plaza_col + np.array([0.085, 0.075, 0.055], dtype=np.float32) * bevel[..., None]
+    # weathered tonal patches, moss in joints, drifted sand at edges
+    plaza_col = mix(plaza_col, np.array([0.52, 0.49, 0.38], dtype=np.float32), np.clip((n_low - 0.52) * 1.6, 0, 0.35))
+    plaza_col = mix(plaza_col, np.array([0.29, 0.33, 0.22], dtype=np.float32), np.clip((n_hi - 0.64) * 2.0, 0, 1) * grout * 0.55)
+    drift = np.clip((masks[4] * 1.2 - 0.18) * 2.2, 0, 1) * np.clip(0.5 + n_mid, 0, 1) * 0.55
+    plaza_col = mix(plaza_col, np.array([0.80, 0.70, 0.50], dtype=np.float32), drift)
+    # warm dappled sunlight + soft shadow mottling across the plaza
+    plaza_col *= (0.92 + 0.16 * n_mid + 0.08 * brush)[..., None]
 
-    # central glazed royal medallion near the keep plaza
-    mx, my = 320.0, 340.0  # iso coords (city center-ish); medallion center
+    # central glazed royal medallion on the palace axis (iso center of the city)
+    mx, my = 0.0, 384.0
     dx = iso_x - mx
-    dy = (iso_y - my) * 1.9
+    dy = (iso_y - my) * 1.95
     dr = np.sqrt(dx * dx + dy * dy)
     ang = np.arctan2(dy, dx)
-    in_med = np.clip((92.0 - dr) * 0.35, 0, 1)
-    ring_col = np.where(((dr // 1) % 2 == 0)[..., None], np.array([0.78, 0.62, 0.30], dtype=np.float32), np.array([0.10, 0.32, 0.36], dtype=np.float32))
-    star = np.cos(ang * 8.0)
-    med_col = mix(np.array([0.120, 0.240, 0.300], dtype=np.float32), np.array([0.800, 0.640, 0.300], dtype=np.float32),
-                  np.clip((star * 0.6 + 0.4) * (0.35 + 0.65 * (dr / 92.0)), 0, 1))
-    med_col = mix(med_col, np.array([0.10, 0.42, 0.44], dtype=np.float32), np.clip((24.0 - dr) * 0.08, 0, 1))
-    med_ring = ((dr > 72.0) & (dr < 92.0)).astype(np.float32)
-    med_col = mix(med_col, np.array([0.84, 0.68, 0.32], dtype=np.float32), med_ring * 0.75)
+    in_med = np.clip((104.0 - dr) * 0.30, 0, 1)
+    star = np.cos(ang * 10.0)
+    ring01 = ((dr > 74.0) & (dr < 104.0)).astype(np.float32)
+    ring02 = ((dr > 46.0) & (dr < 60.0)).astype(np.float32)
+    med_base = mix(np.array([0.10, 0.22, 0.28], dtype=np.float32), np.array([0.80, 0.64, 0.30], dtype=np.float32),
+                   np.clip((star * 0.7 + 0.4) * (0.30 + 0.70 * (dr / 104.0)), 0, 1))
+    med_col = mix(med_base, np.array([0.84, 0.68, 0.32], dtype=np.float32), np.clip(ring01 + ring02, 0, 1) * 0.85)
+    med_col = mix(med_col, np.array([0.10, 0.44, 0.46], dtype=np.float32), np.clip((30.0 - dr) * 0.09, 0, 1))
+    med_col = mix(med_col, np.array([0.90, 0.78, 0.44], dtype=np.float32), np.clip((7.0 - dr) * 0.25, 0, 1))
+    # soft cast shadow to lower-right of the medallion
+    med_shadow = np.clip((dr - 104.0) * 0.3, 0, 1) * np.exp(-((dr - 112.0) ** 2) / 260.0)
+    plaza_col *= (1.0 - 0.28 * med_shadow)[..., None]
     plaza_col = mix(plaza_col, med_col, in_med)
-    # medallion shadow rim
-    plaza_col *= (1.0 - 0.25 * np.exp(-((dr - 94.0) ** 2) / 30.0))[..., None]
 
-    # --- paths: warmer packed earth with slab edges ---
-    path_a = np.array([0.630, 0.535, 0.395], dtype=np.float32)
-    path_b = np.array([0.760, 0.660, 0.490], dtype=np.float32)
-    path_col = mix(path_a, path_b, np.clip(0.3 + n_mid * 0.7, 0, 1))
-    rut = np.abs(np.sin((X - Y) * 3.1))
-    path_col = path_col * (0.94 + 0.07 * rut)[..., None]
-    slabs = ((np.floor((X + Y) * 2.2) + np.floor((X - Y) * 2.2)) % 2).astype(np.float32)
-    path_col = path_col * (0.95 + 0.06 * slabs)[..., None]
-    path_col = mix(path_col, np.array([0.80, 0.71, 0.54], dtype=np.float32), (speck > 0.975).astype(np.float32) * 0.3)
+    # --- ring road / paths: packed warm earth with worn slabs ---
+    path_a = np.array([0.575, 0.455, 0.305], dtype=np.float32)
+    path_b = np.array([0.760, 0.640, 0.440], dtype=np.float32)
+    path_col = mix(path_a, path_b, np.clip(0.30 + n_mid * 0.72 + (brush - 0.5) * 0.35, 0, 1))
+    slabs = ((np.floor((X + Y) * 2.4) + np.floor((X - Y) * 2.4)) % 2).astype(np.float32)
+    path_col = path_col * (0.95 + (0.05 + 0.05 * slabs))[..., None]
+    path_col = path_col * (0.90 + 0.20 * brush)[..., None]
+    path_col = mix(path_col, np.array([0.82, 0.73, 0.55], dtype=np.float32), (speck > 0.975).astype(np.float32) * 0.30)
+    # wheel ruts and stone kerb hints along the ring road
+    path_col = mix(path_col, np.array([0.44, 0.34, 0.22], dtype=np.float32), np.clip((np.abs(np.sin((X - Y) * 2.4)) < 0.10).astype(np.float32) * 0.25, 0, 1))
 
     # combine land layers
     land_w = masks[2] + masks[3] + masks[4] + masks[1]
     land_col = grass_col.copy()
     garden_t = np.clip(masks[3] / np.maximum(masks[3] + masks[4] + masks[1] + masks[2], 1e-4), 0, 1)
-    land_col = mix(land_col, garden_col, np.clip(garden_t * 1.15, 0, 1))
+    land_col = mix(land_col, garden_col, np.clip(garden_t * 1.25, 0, 1))
     path_t = np.clip(masks[1] / np.maximum(masks[1] + masks[2] + masks[3] + masks[4], 1e-4), 0, 1)
     land_col = mix(land_col, path_col, np.clip(path_t * 1.15, 0, 1))
     plaza_t = np.clip(masks[2] / np.maximum(masks[1] + masks[2] + masks[3] + masks[4], 1e-4), 0, 1)
     land_col = mix(land_col, plaza_col, np.clip(plaza_t * 1.18, 0, 1))
+    col = land_col
 
-    # combine water/land with stone bank + foam
-    water_w = masks[0]
-    shore_t = land_w / np.maximum(land_w + water_w, 1e-5)
-    shore = np.clip((shore_t - 0.45) * 9.0, 0, 1)
-    col[:] = water_col
-    col[:] = col * (1.0 - shore[..., None]) + land_col * shore[..., None]
-    # bank stone curb
-    rim = np.exp(-((shore_t - 0.44) ** 2) / 0.0015)
-    col = mix(col, np.array([0.60, 0.54, 0.44], dtype=np.float32), rim * 0.35 * land_w)
-    # foam line at water side
-    foam_band = np.exp(-((shore_t - 0.50) ** 2) / 0.00012)
-    broken = np.clip(0.35 + 0.65 * np.sin(iso_x * 0.09 + iso_y * 0.16 + n_mid * 8.0) + (n_hi - 0.5) * 1.2, 0, 1)
-    col = mix(col, foam, foam_band * broken * 0.55)
-    # subtle ambient occlusion near the outer wall ring (x/y == 1 or 10)
+    # subtle ambient occlusion under the outer wall ring (walls around x/y=1..10)
     dxw = np.abs(X - 5.5)
     dyw = np.abs(Y - 5.5)
-    wall_ao = np.exp(-((np.maximum(dxw, dyw) - 4.55) ** 2) / 0.12)
-    col *= (1.0 - 0.16 * wall_ao)[..., None]
+    wall_ao = np.exp(-((np.maximum(dxw, dyw) - 4.35) ** 2) / 0.16)
+    col *= (1.0 - 0.20 * wall_ao)[..., None]
+    # soft cast shadows along inner walls (sun from upper-left)
+    col *= (1.0 - 0.10 * np.clip((np.maximum(dxw, dyw) - 4.0) * 4.0, 0, 1) * (dxw > dyw))[..., None]
 
-    # warm sunlight from upper-left + gentle vignette + grain
-    light = 1.06 - 0.16 * (px / out_w)[None, :] - 0.10 * (py / out_h)[:, None]
+    # golden-hour grading: warm highlights upper-left, cooler shade lower-right
+    light = 1.07 - 0.15 * (px / out_w)[None, :] - 0.11 * (py / out_h)[:, None]
     col *= light[..., None]
-    col[..., 0] += 0.035
-    col[..., 2] -= 0.012
+    col[..., 0] += 0.040
+    col[..., 1] += 0.018
+    col[..., 2] -= 0.014
+    col = np.clip(col, 0, 1.2)
+    col = (col - 0.5) * 1.10 + 0.5
+    lum = col[..., 0:1] * 0.30 + col[..., 1:2] * 0.59 + col[..., 2:3] * 0.11
+    col = lum + (col - lum) * 1.16
+    # painterly grain
     grain_rng = np.random.default_rng(919)
     g1 = grain_rng.normal(0.0, 1.0, (out_h // 2, out_w // 2)).astype(np.float32)
     gimg = Image.fromarray(np.clip(g1 * 22 + 128, 0, 255).astype(np.uint8)).resize((out_w, out_h), Image.BILINEAR)
@@ -249,7 +259,7 @@ def main():
     col = col + (grain + g2)[..., None]
 
     out = Image.fromarray((np.clip(col, 0, 1) * 255.0).astype(np.uint8), "RGB")
-    out = out.filter(ImageFilter.GaussianBlur(0.3)).filter(ImageFilter.UnsharpMask(radius=1.4, percent=55, threshold=2))
+    out = out.filter(ImageFilter.UnsharpMask(radius=1.5, percent=70, threshold=2))
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out.save(OUT_DIR / "city_ground_world.png", optimize=True)
     meta = {

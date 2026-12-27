@@ -319,5 +319,14 @@
   "map.city.10": "Tabaristan — [Crown]",
   "map.city.11": "Kerman — [Lions]",
   "map.feature.player_city": "Governor city",
-  "map.battle_round": "Battle • Round %s"
+  "map.battle_round": "Battle • Round %s",
+  "map.city.12": "Anshan — [Lions]",
+  "map.city.13": "Isfahan — [Sun Shield]",
+  "map.city.14": "Hamadan — [Star]",
+  "map.city.15": "Bam — [Crown]",
+  "map.city.16": "Tabriz — [Eagles]",
+  "map.city.17": "Qazvin — [Lions]",
+  "map.city.18": "Yazd — [Star]",
+  "map.city.19": "Kashan — [Sun Shield]",
+  "map.level_short": "Lv %s"
 }
