@@ -10,6 +10,12 @@ const GROUND_ATLAS := "res://assets/city/city_ground_atlas.png"
 const GROUND_META := "res://assets/city/city_ground_atlas.json"
 const CITY_ATLAS := "res://assets/city/city_sprites_atlas.png"
 const CITY_META := "res://assets/city/city_sprites_atlas.json"
+const SCENE_ATLAS := "res://assets/city/scene_atlas.png"
+const SCENE_META := "res://assets/city/scene_atlas.json"
+const GROUND_WORLD_IMAGE := "res://assets/city/city_ground_world.png"
+const GROUND_WORLD_META := "res://assets/city/city_ground_world.json"
+const PROPS_ATLAS := "res://assets/city/city_props_atlas.png"
+const PROPS_META := "res://assets/city/city_props_atlas.json"
 
 const TILE_W := 128.0
 const TILE_H := 64.0
@@ -34,6 +40,13 @@ var city_tex: Texture2D
 var ground_rects: Dictionary = {}
 var city_rects: Dictionary = {}
 var sprite_anchor: Vector2 = Vector2(160, 238)
+var ground_world_tex: Texture2D = null
+var ground_iso_min: Vector2 = Vector2(-768, 0)
+var ground_iso_size: Vector2 = Vector2(1536, 768)
+var props_tex: Texture2D = null
+var props_rects: Dictionary = {}
+var props_anchor: Vector2 = Vector2(64, 108)
+var last_prop_draws: int = 0
 
 var strings: Dictionary = {}
 var rtl: bool = true
@@ -56,6 +69,8 @@ var _torches: Array = []
 var _banners: Array = []
 var _birds: Array = []
 var _sparkles: Array = []
+var _lanterns: Array = []
+var _motes: Array = []
 
 
 func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: Font, is_rtl: bool) -> void:
@@ -70,11 +85,39 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
     city_tex = load(CITY_ATLAS)
     var gm = JSON.parse_string(FileAccess.get_file_as_string(GROUND_META))
     ground_rects = gm.get("tiles", gm) if gm is Dictionary else {}
-    var cm = JSON.parse_string(FileAccess.get_file_as_string(CITY_META))
-    city_rects = cm.get("sprites", {}) if cm is Dictionary else {}
-    if cm is Dictionary:
-        var a = cm.get("anchor", [160, 238])
-        sprite_anchor = Vector2(float(a[0]), float(a[1]))
+    if ResourceLoader.exists(SCENE_ATLAS) and FileAccess.file_exists(SCENE_META):
+        # Combined scene atlas: buildings + painted props share one texture (batched).
+        city_tex = load(SCENE_ATLAS)
+        var cm2 = JSON.parse_string(FileAccess.get_file_as_string(SCENE_META))
+        city_rects = cm2.get("sprites", {}) if cm2 is Dictionary else {}
+        props_rects = cm2.get("props", {}) if cm2 is Dictionary else {}
+        if cm2 is Dictionary:
+            var a2 = cm2.get("anchor", [160, 238])
+            sprite_anchor = Vector2(float(a2[0]), float(a2[1]))
+            var pa2: Array = cm2.get("props_anchor", [64, 108])
+            props_anchor = Vector2(float(pa2[0]), float(pa2[1]))
+        props_tex = city_tex
+    else:
+        var cm = JSON.parse_string(FileAccess.get_file_as_string(CITY_META))
+        city_rects = cm.get("sprites", {}) if cm is Dictionary else {}
+        if cm is Dictionary:
+            var a = cm.get("anchor", [160, 238])
+            sprite_anchor = Vector2(float(a[0]), float(a[1]))
+        if ResourceLoader.exists(PROPS_ATLAS) and FileAccess.file_exists(PROPS_META):
+            props_tex = load(PROPS_ATLAS)
+            var pm = JSON.parse_string(FileAccess.get_file_as_string(PROPS_META))
+            if pm is Dictionary:
+                props_rects = pm.get("sprites", {})
+                var pa: Array = pm.get("anchor", [64, 108])
+                props_anchor = Vector2(float(pa[0]), float(pa[1]))
+    if ResourceLoader.exists(GROUND_WORLD_IMAGE) and FileAccess.file_exists(GROUND_WORLD_META):
+        ground_world_tex = load(GROUND_WORLD_IMAGE)
+        var gmeta = JSON.parse_string(FileAccess.get_file_as_string(GROUND_WORLD_META))
+        if gmeta is Dictionary:
+            var gmin: Array = gmeta.get("iso_min", [-768, 0])
+            var gsize: Array = gmeta.get("iso_size", [1536, 768])
+            ground_iso_min = Vector2(float(gmin[0]), float(gmin[1]))
+            ground_iso_size = Vector2(float(gsize[0]), float(gsize[1]))
     _parse_buildings()
     _build_ground()
     _build_city_layout()
@@ -204,6 +247,33 @@ func _build_city_layout() -> void:
         _add_obj("wall", "wall_y", "city", 1.0, float(y), 0.84, false, false)
     for corner in [[1.0, 1.0], [10.0, 1.0], [1.0, 10.0], [10.0, 10.0]]:
         _add_obj("tower", "tower", "city", corner[0], corner[1], 0.82, false, false)
+    # Art pass 1: dense painted micro-detail and life inside the walls.
+    var props := [
+        ["cypress_big", 2.35, 2.05, 0.62], ["cypress_big", 8.85, 2.10, 0.58], ["cypress_big", 2.20, 8.75, 0.60],
+        ["cypress_big", 9.05, 8.85, 0.62], ["cypress_big", 3.55, 7.55, 0.55], ["cypress_big", 7.65, 8.80, 0.58],
+        ["cypress_big", 6.35, 1.85, 0.56], ["cypress_big", 9.20, 4.90, 0.54],
+        ["tree_round", 3.25, 2.05, 0.64], ["tree_round", 7.95, 3.45, 0.60], ["tree_round", 6.45, 6.15, 0.62],
+        ["tree_round", 2.55, 5.15, 0.58], ["tree_round", 8.55, 5.75, 0.58], ["tree_round", 4.55, 8.85, 0.58],
+        ["palm_small", 9.15, 3.25, 0.60], ["palm_small", 2.15, 4.10, 0.58],
+        ["flowerbed", 2.95, 4.45, 0.58], ["flowerbed", 6.85, 2.45, 0.58], ["flowerbed", 4.30, 5.85, 0.56],
+        ["flowerbed", 8.35, 6.15, 0.58], ["flowerbed", 3.05, 8.05, 0.56], ["flowerbed", 7.25, 7.35, 0.56],
+        ["flowerbed", 6.05, 3.20, 0.54], ["flowerbed", 4.75, 4.25, 0.52],
+        ["bush_big", 3.55, 2.65, 0.52], ["bush_big", 7.20, 2.75, 0.50], ["bush_big", 2.75, 6.75, 0.52],
+        ["bush_big", 8.65, 3.90, 0.50], ["bush_big", 5.05, 9.10, 0.50], ["bush_big", 6.75, 8.55, 0.52],
+        ["pot_plant", 4.85, 5.35, 0.48], ["pot_plant", 6.35, 5.35, 0.48], ["pot_plant", 5.15, 6.35, 0.46],
+        ["pot_plant", 6.15, 6.25, 0.46], ["pot_plant", 4.35, 7.20, 0.44], ["pot_plant", 8.05, 4.95, 0.44],
+        ["lantern_post", 4.65, 6.65, 0.52], ["lantern_post", 6.45, 6.90, 0.52], ["lantern_post", 4.20, 9.45, 0.52],
+        ["lantern_post", 6.10, 9.45, 0.52], ["lantern_post", 9.45, 4.20, 0.52], ["lantern_post", 9.45, 6.00, 0.52],
+        ["market_stall", 3.35, 5.80, 0.56], ["market_stall", 4.75, 7.05, 0.54],
+        ["rug", 3.90, 6.35, 0.50], ["rug", 5.35, 7.25, 0.48],
+        ["barrels", 3.55, 6.35, 0.46], ["barrels", 8.75, 6.55, 0.44], ["crates", 4.45, 6.95, 0.44],
+        ["crates", 2.95, 3.60, 0.42], ["sacks", 4.55, 7.45, 0.44], ["sacks", 7.75, 4.55, 0.42],
+        ["cart", 5.10, 9.35, 0.50], ["haystack", 7.40, 8.25, 0.46], ["statue", 5.35, 6.45, 0.52],
+        ["banner_pole", 2.75, 9.35, 0.54], ["banner_pole", 7.75, 9.35, 0.54], ["banner_pole", 2.55, 3.25, 0.52],
+        ["banner_pole", 9.15, 7.55, 0.52], ["horse", 6.25, 7.85, 0.46], ["camel", 4.55, 9.75, 0.46],
+    ]
+    for pr in props:
+        _add_obj("prop_" + str(pr[0]), str(pr[0]), "props", float(pr[1]), float(pr[2]), float(pr[3]), false, false)
     objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         if absf(float(a["depth"]) - float(b["depth"])) < 0.001:
             return false
@@ -222,6 +292,19 @@ func _build_motion_pools() -> void:
     _walkers.append({"sprite": "worker", "route": [Vector2(3.1, 6.9), Vector2(4.9, 6.4), Vector2(4.9, 7.0), Vector2(3.1, 7.5)], "speed": 0.052, "phase": 0.7, "reverse": false})
     _walkers.append({"sprite": "camel", "route": [Vector2(4.4, 11.3), Vector2(4.4, 10.0), Vector2(5.6, 10.0), Vector2(5.6, 11.3)], "speed": 0.05, "phase": 0.2, "reverse": false})
     _walkers.append({"sprite": "camel", "route": [Vector2(10.0, 4.4), Vector2(9.3, 4.4), Vector2(9.3, 5.6), Vector2(10.0, 5.6)], "speed": 0.04, "phase": 0.6, "reverse": true})
+    _walkers.append({"sprite": "citizen_a", "route": [Vector2(4.0, 4.9), Vector2(6.6, 4.9), Vector2(6.6, 6.0), Vector2(4.0, 6.0)], "speed": 0.038, "phase": 0.15, "reverse": false})
+    _walkers.append({"sprite": "citizen_b", "route": [Vector2(4.0, 4.9), Vector2(6.6, 4.9), Vector2(6.6, 6.0), Vector2(4.0, 6.0)], "speed": 0.036, "phase": 0.62, "reverse": true})
+    _walkers.append({"sprite": "citizen_c", "route": [Vector2(3.6, 6.9), Vector2(5.2, 6.2), Vector2(6.8, 6.9), Vector2(5.2, 7.6)], "speed": 0.045, "phase": 0.4, "reverse": false})
+    _walkers.append({"sprite": "citizen_a", "route": [Vector2(8.4, 4.4), Vector2(9.0, 5.2), Vector2(8.4, 6.2), Vector2(7.6, 5.2)], "speed": 0.042, "phase": 0.8, "reverse": false})
+    _walkers.append({"sprite": "citizen_b", "route": [Vector2(2.6, 4.6), Vector2(3.6, 3.8), Vector2(4.8, 4.4), Vector2(3.8, 5.2)], "speed": 0.05, "phase": 0.5, "reverse": false})
+    _walkers.append({"sprite": "soldier", "route": [Vector2(5.0, 9.55), Vector2(6.0, 9.55), Vector2(6.0, 8.9), Vector2(5.0, 8.9)], "speed": 0.055, "phase": 0.25, "reverse": true})
+    _walkers.append({"sprite": "soldier", "route": [Vector2(4.0, 9.0), Vector2(7.2, 9.0), Vector2(7.2, 8.4), Vector2(4.0, 8.4)], "speed": 0.048, "phase": 0.05, "reverse": false})
+    _lanterns.clear()
+    for lp in [Vector2(4.65, 6.65), Vector2(6.45, 6.90), Vector2(4.20, 9.45), Vector2(6.10, 9.45), Vector2(9.45, 4.20), Vector2(9.45, 6.00)]:
+        _lanterns.append({"pos": lp, "phase": float(_lanterns.size()) * 1.3})
+    _motes.clear()
+    for i in 18:
+        _motes.append({"phase": float(i) * 0.37, "x": 0.08 + float((i * 37) % 84) / 100.0, "y": 0.22 + float((i * 53) % 55) / 100.0, "speed": 0.018 + float(i % 5) * 0.004, "size": 1.6 + float(i % 3) * 0.6})
     _smokes.clear()
     _smokes.append({"pos": Vector2(7.35, 4.30), "h": 0.82, "phase": 0.2, "size": 1.0})
     _smokes.append({"pos": Vector2(3.85, 2.70), "h": 0.62, "phase": 1.4, "size": 0.8})
@@ -251,7 +334,12 @@ func tile_to_screen(tile: Vector2) -> Vector2:
     return size * 0.5 + Vector2(0.0, -8.0) + (iso - cam_iso) * zoom
 
 
-func _sprite_rect(_source: String, name: String) -> Rect2:
+func _sprite_rect(source: String, name: String) -> Rect2:
+    if source == "props":
+        var pr = props_rects.get(name, null)
+        if pr == null:
+            return Rect2(0, 0, 128, 128)
+        return Rect2(float(pr[0]), float(pr[1]), float(pr[2]), float(pr[3]))
     var r = city_rects.get(name, null)
     if r == null:
         return Rect2(0, 0, 320, 320)
@@ -260,18 +348,29 @@ func _sprite_rect(_source: String, name: String) -> Rect2:
 
 func _sprite_dest(center: Vector2, sprite_name: String, scale_f: float) -> Rect2:
     var eff := scale_f * zoom
-    var src := _sprite_rect("city", sprite_name)
-    var sz := Vector2(src.size.x, src.size.y) * eff
-    var anchor := sprite_anchor * eff
+    var is_prop := props_rects.has(sprite_name)
+    var src := _sprite_rect("props" if is_prop else "city", sprite_name)
+    var anchor := (props_anchor if is_prop else sprite_anchor) * eff
+    var sz := Vector2(src.size.x, src.size.y) * eff if not is_prop else Vector2(128.0, 128.0) * eff
     return Rect2(center - anchor, sz)
+
+
+func _prop_dest(center: Vector2, scale_f: float) -> Rect2:
+    var eff := scale_f * zoom
+    return Rect2(center - props_anchor * eff, Vector2(128.0, 128.0) * eff)
+
+
+func iso_to_screen_city(iso: Vector2) -> Vector2:
+    return size * 0.5 + Vector2(0.0, -8.0) + (iso - cam_iso) * zoom
 
 
 func _draw_object_dest(obj: Dictionary) -> Rect2:
     var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
     var eff: float = float(obj["scale"]) * zoom * (1.035 if str(obj["kind"]) == hover_kind else 1.0)
     var src := _sprite_rect(str(obj["source"]), str(obj["sprite"]))
+    var is_prop := str(obj["source"]) == "props"
     var sz := Vector2(src.size.x, src.size.y) * eff
-    var anchor := sprite_anchor * eff
+    var anchor := (props_anchor if is_prop else sprite_anchor) * eff
     return Rect2(center - anchor, sz)
 
 
@@ -346,49 +445,64 @@ func _draw() -> void:
     var tile_size := Vector2(TILE_W + 2.0, TILE_H + 1.0) * zoom
     var ground_draws := 0
     var base_rect := _ground_rect_for(0)
-    # Ground tiles in back-to-front order.
-    for oi in draw_order.size():
-        var idx := draw_order[oi]
-        var x := idx % GRID
-        var y := idx / GRID
-        var k := ground_kind[idx]
-        var v := ground_variant[idx]
-        var center := tile_to_screen(Vector2(float(x), float(y)))
-        if center.x < -half_tile.x - 8.0 or center.x > vp.x + half_tile.x + 8.0:
-            continue
-        if center.y < -half_tile.y - 8.0 or center.y > vp.y + half_tile.y + 8.0:
-            continue
-        var dest := Rect2(center - half_tile - Vector2(1.0, 0.5) * zoom, tile_size)
-        var rect := base_rect
-        match k:
-            GROUND_WATER:
-                rect = _ground_pick("water_%d" % (v % 2))
-            GROUND_PATH:
-                rect = _ground_pick("path_%d" % (v % 2))
-            GROUND_GARDEN:
-                rect = _ground_pick("garden_%d" % (v % 2))
-            GROUND_GRASS:
-                rect = _ground_pick("grass_%d" % (v % 2))
-            GROUND_SAND:
-                rect = _ground_pick("sand_%d" % (v % 2))
-            _:
-                rect = _ground_pick("plaza_%d" % (v % 4))
-        draw_texture_rect_region(ground_tex, dest, rect)
-        # soft shadow under the outer walls
-        if x == 1 or y == 1 or x == 10 or y == 10:
-            draw_texture_rect_region(ground_tex, dest, rect, Color(0.72, 0.70, 0.66, 1.0))
-        ground_draws += 1
+    if ground_world_tex != null:
+        # One painted continuous ground image: blended paving/gardens/canal (no grid).
+        var g_tl := iso_to_screen_city(ground_iso_min)
+        var g_size := ground_iso_size * zoom
+        draw_texture_rect(ground_world_tex, Rect2(g_tl, g_size), false)
+        ground_draws = GRID * GRID
+        # Soft darkening under the outer wall ring for grounding/shadow depth.
+        draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.04, 0.06, 0.05), true)
+    else:
+        # Fallback tile atlas in back-to-front order.
+        for oi in draw_order.size():
+            var idx := draw_order[oi]
+            var x := idx % GRID
+            var y := idx / GRID
+            var k := ground_kind[idx]
+            var v := ground_variant[idx]
+            var center := tile_to_screen(Vector2(float(x), float(y)))
+            if center.x < -half_tile.x - 8.0 or center.x > vp.x + half_tile.x + 8.0:
+                continue
+            if center.y < -half_tile.y - 8.0 or center.y > vp.y + half_tile.y + 8.0:
+                continue
+            var dest := Rect2(center - half_tile - Vector2(1.0, 0.5) * zoom, tile_size)
+            var rect := base_rect
+            match k:
+                GROUND_WATER:
+                    rect = _ground_pick("water_%d" % (v % 2))
+                GROUND_PATH:
+                    rect = _ground_pick("path_%d" % (v % 2))
+                GROUND_GARDEN:
+                    rect = _ground_pick("garden_%d" % (v % 2))
+                GROUND_GRASS:
+                    rect = _ground_pick("grass_%d" % (v % 2))
+                GROUND_SAND:
+                    rect = _ground_pick("sand_%d" % (v % 2))
+                _:
+                    rect = _ground_pick("plaza_%d" % (v % 4))
+            draw_texture_rect_region(ground_tex, dest, rect)
+            if x == 1 or y == 1 or x == 10 or y == 10:
+                draw_texture_rect_region(ground_tex, dest, rect, Color(0.72, 0.70, 0.66, 1.0))
+            ground_draws += 1
 
     # Buildings and city structures in depth order.
     var sprite_draws := 0
+    var prop_draws := 0
     for obj in objects:
         var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
         var dest := _draw_object_dest(obj)
         if dest.end.x < -20.0 or dest.position.x > vp.x + 20.0 or dest.end.y < -20.0 or dest.position.y > vp.y + 20.0:
             continue
-        var src := _sprite_rect("city", str(obj["sprite"]))
-        draw_texture_rect_region(city_tex, dest, src)
+        var is_prop_obj := str(obj.get("source", "city")) == "props"
+        var tex: Texture2D = props_tex if is_prop_obj else city_tex
+        if tex == null:
+            continue
+        var src := _sprite_rect("props" if is_prop_obj else "city", str(obj["sprite"]))
+        draw_texture_rect_region(tex, dest, src)
         sprite_draws += 1
+        if is_prop_obj:
+            prop_draws += 1
         var kind := str(obj["kind"])
         if building_states.has(kind):
             _draw_building_state(kind, center)
@@ -403,6 +517,8 @@ func _draw() -> void:
         _draw_torches()
         _draw_banners()
         _draw_sparkles()
+        _draw_lanterns()
+        _draw_motes(vp)
         _draw_birds(vp)
 
     # Hover ring + upgrade markers above sprites
@@ -418,7 +534,8 @@ func _draw() -> void:
         _draw_one_label(selected_kind, tile_to_screen(Vector2(float(sobj["x"]), float(sobj["y"]))), true)
 
     last_ground_draws = ground_draws
-    last_sprite_draws = sprite_draws
+    last_sprite_draws = sprite_draws + prop_draws
+    last_prop_draws = prop_draws
 
 
 func _draw_building_state(kind: String, center: Vector2) -> void:
@@ -508,7 +625,12 @@ func _draw_walkers() -> void:
         var dest := _sprite_dest(center - Vector2(0, bob), str(w["sprite"]), scale_f / zoom)
         if dest.end.x < -10.0 or dest.position.x > size.x + 10.0 or dest.end.y < -10.0 or dest.position.y > size.y + 10.0:
             continue
-        draw_texture_rect_region(city_tex, dest, _sprite_rect("city", str(w["sprite"])))
+        var sp_name := str(w["sprite"])
+        var is_prop_walker := props_rects.has(sp_name)
+        var wtex: Texture2D = props_tex if is_prop_walker else city_tex
+        if wtex == null:
+            continue
+        draw_texture_rect_region(wtex, dest, _sprite_rect("props" if is_prop_walker else "city", sp_name))
 
 
 func _draw_smoke() -> void:
@@ -595,3 +717,24 @@ func _draw_birds(vp: Vector2) -> void:
         var col := Color(0.05, 0.07, 0.10, 0.62)
         var w := 6.5
         draw_polyline(PackedVector2Array([Vector2(x - w, y + flap * 0.3), Vector2(x, y), Vector2(x + w, y + flap * 0.3)]), col, 1.4)
+
+
+func _draw_lanterns() -> void:
+    for ln in _lanterns:
+        var base := tile_to_screen(ln["pos"])
+        var phase: float = float(ln["phase"])
+        var flick := 0.72 + 0.28 * sin(elapsed * 7.5 + phase) + 0.1 * sin(elapsed * 13.0 + phase * 2.0)
+        var p := base + Vector2(0, -58.0) * zoom
+        draw_circle(p, 24.0 * zoom * (0.85 + 0.15 * flick), Color(1.0, 0.72, 0.30, 0.07 + 0.05 * flick))
+        draw_circle(p, 9.0 * zoom, Color(1.0, 0.80, 0.38, 0.34 + 0.18 * flick))
+        draw_circle(p, 3.2 * zoom, Color(1.0, 0.94, 0.66, 0.95))
+
+
+func _draw_motes(vp: Vector2) -> void:
+    for m in _motes:
+        var t := fposmod(elapsed * float(m["speed"]) + float(m["phase"]), 1.0)
+        var x := fposmod(float(m["x"]) + sin(elapsed * 0.35 + float(m["phase"]) * 3.0) * 0.03, 1.0) * vp.x
+        var y := fposmod(float(m["y"]) - t * 0.35 + 1.0, 1.0) * vp.y
+        var a := sin(t * PI) * 0.55
+        var s: float = float(m["size"]) * zoom
+        draw_circle(Vector2(x, y), s, Color(1.0, 0.88, 0.58, a * 0.65))

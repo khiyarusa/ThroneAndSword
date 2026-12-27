@@ -1,0 +1,23 @@
+{
+  "draw_calls": 71.0,
+  "elapsed_ms": 8502.187,
+  "fps_avg": 14.0993715087655,
+  "frame_time_ms_avg": 70.9251472222222,
+  "frame_time_ms_p50": 66.8983333333333,
+  "frame_time_ms_p95": 98.7540000000001,
+  "locale": "fa",
+  "node_count": 629.0,
+  "object_count": 3094.0,
+  "profile": "weak",
+  "renderer": "gl_compatibility",
+  "resolution": [
+    1280.0,
+    720.0
+  ],
+  "samples": 120,
+  "stage": "stage-02",
+  "static_memory_max_mb": 77.8170509338379,
+  "static_memory_mb": 72.3775844573975,
+  "texture_memory_mb": 72.0048046112061,
+  "video_memory_mb": 78.1444072723389
+}

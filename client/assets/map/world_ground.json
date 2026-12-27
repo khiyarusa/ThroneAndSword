@@ -1,0 +1,17 @@
+{
+  "image": "world_ground.png",
+  "pixel_size": [
+    2560,
+    1312
+  ],
+  "iso_min": [
+    -2560.0,
+    -32.0
+  ],
+  "iso_size": [
+    5120.0,
+    2624.0
+  ],
+  "tile_w": 128,
+  "tile_h": 64
+}

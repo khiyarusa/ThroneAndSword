@@ -1,0 +1,17 @@
+{
+  "image": "city_ground_world.png",
+  "pixel_size": [
+    1536,
+    768
+  ],
+  "iso_min": [
+    -768.0,
+    0.0
+  ],
+  "iso_size": [
+    1536.0,
+    768.0
+  ],
+  "tile_w": 128.0,
+  "tile_h": 64.0
+}

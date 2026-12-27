@@ -77,6 +77,32 @@ var emblem_glow: TextureRect
 var caravan_a: TextureRect
 var caravan_b: TextureRect
 var _motion_time: float = 0.0
+var main_shell_nodes: Array = []
+var _icons_atlas: Texture2D = null
+var _icons_meta: Dictionary = {}
+var _icon_cache: Dictionary = {}
+var hud_bar_panel: PanelContainer
+var hud_res_panel: PanelContainer
+var hud_quest_panel: PanelContainer
+var hud_chat_panel: PanelContainer
+var hud_player_name: Label
+var hud_power_label: Label
+var hud_vip_label: Label
+var hud_quest_title: Label
+var hud_quest_lines: Array = []
+var hud_quest_reward: Label
+var hud_chat_title: Label
+var hud_chat_online: Label
+var hud_chat_preview: Label
+var hud_chat_preview2: Label
+var hud_avatar_frame: TextureRect
+var hud_quest_icon: TextureRect
+var hud_chat_icon: TextureRect
+var hud_res_amount: Dictionary = {}
+var hud_gem_amount: Label
+var hud_quest_bar: ProgressBar
+var map_minimap: Control
+var map_minimap_title: Label
 
 # Stage 02: authoritative server gate (real TCP JSON-lines client)
 var gate_overlay: Control
@@ -267,6 +293,38 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     _motion_time += delta
+    var hud_visible := true
+    if gate_overlay != null and gate_overlay.visible:
+        hud_visible = false
+    if sim_overlay != null and sim_overlay.visible:
+        hud_visible = false
+    if map_overlay != null and map_overlay.visible:
+        hud_visible = false
+    if city_overlay != null and city_overlay.visible:
+        hud_visible = false
+    if commanders_overlay != null and commanders_overlay.visible:
+        hud_visible = false
+    if alliance_overlay != null and alliance_overlay.visible:
+        hud_visible = false
+    var opaque_overlay := false
+    if map_overlay != null and map_overlay.visible:
+        opaque_overlay = true
+    if city_overlay != null and city_overlay.visible:
+        opaque_overlay = true
+    if commanders_overlay != null and commanders_overlay.visible:
+        opaque_overlay = true
+    if alliance_overlay != null and alliance_overlay.visible:
+        opaque_overlay = true
+    for hp in [hud_bar_panel, hud_quest_panel, hud_chat_panel]:
+        if hp != null and hp.visible != hud_visible:
+            hp.visible = hud_visible
+    for sn in main_shell_nodes:
+        if sn != null and is_instance_valid(sn):
+            var want_vis := not opaque_overlay
+            if sn is CPUParticles2D:
+                (sn as CPUParticles2D).emitting = want_vis
+            if sn.visible != want_vis:
+                sn.visible = want_vis
     if living_shader != null:
         # Shader uses TIME; quality uniform drives octave count for weak phones.
         living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
@@ -743,17 +801,77 @@ func _style_box(bg: Color, border: Color, width: int, radius: int) -> StyleBoxFl
     return box
 
 
+func _texture_style(path: String, margin: int, pad_h: int, pad_v: int) -> StyleBoxTexture:
+    var sb := StyleBoxTexture.new()
+    if ResourceLoader.exists(path):
+        sb.texture = load(path)
+    sb.texture_margin_left = margin
+    sb.texture_margin_right = margin
+    sb.texture_margin_top = margin
+    sb.texture_margin_bottom = margin
+    sb.content_margin_left = pad_h
+    sb.content_margin_right = pad_h
+    sb.content_margin_top = pad_v
+    sb.content_margin_bottom = pad_v
+    return sb
+
+
+func _tex(path: String) -> Texture2D:
+    if ResourceLoader.exists(path):
+        return load(path)
+    return null
+
+
+func _icon_tex(icon_name: String) -> Texture2D:
+    if _icon_cache.has(icon_name):
+        return _icon_cache[icon_name]
+    if _icons_atlas == null and ResourceLoader.exists("res://assets/theme/icons_atlas.png"):
+        _icons_atlas = load("res://assets/theme/icons_atlas.png")
+        var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://assets/theme/icons_atlas.json"))
+        if parsed is Dictionary:
+            _icons_meta = parsed.get("icons", {})
+    if _icons_atlas != null and _icons_meta.has(icon_name):
+        var r: Array = _icons_meta[icon_name]
+        var at := AtlasTexture.new()
+        at.atlas = _icons_atlas
+        at.region = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+        _icon_cache[icon_name] = at
+        return at
+    return _tex("res://assets/theme/%s.png" % icon_name)
+
+
+func _roundify(btn: Button) -> void:
+    # Circular button sprite stretched to a square button (no 9-slice) stays perfectly round.
+    for st_name in ["normal", "hover", "pressed"]:
+        var sb := StyleBoxTexture.new()
+        var tex_path := "res://assets/theme/round_button.png" if st_name == "normal" else "res://assets/theme/round_button_hover.png"
+        if ResourceLoader.exists(tex_path):
+            sb.texture = load(tex_path)
+        sb.content_margin_left = 2
+        sb.content_margin_right = 2
+        sb.content_margin_top = 2
+        sb.content_margin_bottom = 2
+        btn.add_theme_stylebox_override(st_name, sb)
+    btn.add_theme_color_override("font_color", _color("gold_400"))
+    btn.add_theme_font_size_override("font_size", 18)
+
+
 func _build_theme(rtl: bool) -> Theme:
     var th := Theme.new()
     var ui_font := _font("fa_ui" if rtl else "en_ui")
     th.default_font = ui_font
     th.default_font_size = 18
-    th.set_stylebox("normal", "Button", _style_box(Color(0.08, 0.13, 0.20, 0.92), _color("gold_700"), 1, 6))
-    th.set_stylebox("hover", "Button", _style_box(Color(0.12, 0.19, 0.28, 0.98), _color("gold_400"), 2, 6))
-    th.set_stylebox("pressed", "Button", _style_box(Color(0.06, 0.10, 0.16, 1.0), _color("gold_500"), 2, 6))
+    th.set_stylebox("normal", "Button", _texture_style("res://assets/theme/button_gold.png", 20, 16, 9))
+    th.set_stylebox("hover", "Button", _texture_style("res://assets/theme/button_gold_hover.png", 20, 16, 9))
+    th.set_stylebox("pressed", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
+    th.set_stylebox("disabled", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
     th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+    th.set_stylebox("panel", "PanelContainer", _texture_style("res://assets/theme/panel_royal.png", 26, 16, 12))
+    th.set_stylebox("panel", "Panel", _texture_style("res://assets/theme/panel_royal.png", 26, 14, 10))
     th.set_color("font_color", "Button", _color("text_primary"))
     th.set_color("font_hover_color", "Button", _color("gold_400"))
+    th.set_color("font_pressed_color", "Button", _color("gold_400"))
+    th.set_color("font_disabled_color", "Button", _color("stone_500"))
     var edit_normal := _style_box(Color(0.03, 0.06, 0.10, 0.96), _color("gold_700"), 1, 6)
     var edit_focus := _style_box(Color(0.05, 0.09, 0.15, 0.98), _color("gold_400"), 2, 6)
     th.set_stylebox("normal", "LineEdit", edit_normal)
@@ -843,8 +961,8 @@ func _build_ui() -> void:
     banner_left = TextureRect.new()
     banner_left.name = "BannerLeft"
     banner_left.texture = load("res://assets/theme/banner.svg")
-    banner_left.position = Vector2(26, 92)
-    banner_left.size = Vector2(112, 192)
+    banner_left.position = Vector2(20, 116)
+    banner_left.size = Vector2(104, 178)
     banner_left.pivot_offset = Vector2(56, 8)
     banner_left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     banner_left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -854,8 +972,8 @@ func _build_ui() -> void:
     banner_right = TextureRect.new()
     banner_right.name = "BannerRight"
     banner_right.texture = load("res://assets/theme/banner.svg")
-    banner_right.position = Vector2(1142, 92)
-    banner_right.size = Vector2(112, 192)
+    banner_right.position = Vector2(1156, 116)
+    banner_right.size = Vector2(104, 178)
     banner_right.pivot_offset = Vector2(56, 8)
     banner_right.flip_h = true
     banner_right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -867,8 +985,8 @@ func _build_ui() -> void:
     torch_left = TextureRect.new()
     torch_left.name = "TorchLeft"
     torch_left.texture = load("res://assets/theme/torch.svg")
-    torch_left.position = Vector2(22, 384)
-    torch_left.size = Vector2(84, 148)
+    torch_left.position = Vector2(20, 520)
+    torch_left.size = Vector2(76, 132)
     torch_left.pivot_offset = Vector2(42, 118)
     torch_left.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     torch_left.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -878,8 +996,8 @@ func _build_ui() -> void:
     torch_right = TextureRect.new()
     torch_right.name = "TorchRight"
     torch_right.texture = load("res://assets/theme/torch.svg")
-    torch_right.position = Vector2(1174, 384)
-    torch_right.size = Vector2(84, 148)
+    torch_right.position = Vector2(1184, 520)
+    torch_right.size = Vector2(76, 132)
     torch_right.pivot_offset = Vector2(42, 118)
     torch_right.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     torch_right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -917,10 +1035,10 @@ func _build_ui() -> void:
     top_margin.anchor_right = 1.0
     top_margin.anchor_top = 0.0
     top_margin.anchor_bottom = 0.0
-    top_margin.offset_bottom = 84
+    top_margin.offset_bottom = 118
     top_margin.add_theme_constant_override("margin_left", 36)
     top_margin.add_theme_constant_override("margin_right", 36)
-    top_margin.add_theme_constant_override("margin_top", 24)
+    top_margin.add_theme_constant_override("margin_top", 62)
     add_child(top_margin)
 
     top_bar = HBoxContainer.new()
@@ -986,8 +1104,8 @@ func _build_ui() -> void:
     center.anchor_right = 1.0
     center.anchor_top = 0.0
     center.anchor_bottom = 1.0
-    center.offset_top = 36
-    center.offset_bottom = -44
+    center.offset_top = 68
+    center.offset_bottom = -40
     add_child(center)
 
     var column := VBoxContainer.new()
@@ -1088,6 +1206,7 @@ func _build_ui() -> void:
     version_label.add_theme_color_override("font_color", _color("stone_500"))
     bottom_bar.add_child(version_label)
 
+    _build_hud()
     _build_settings_overlay()
     _build_sim_overlay()
     _build_gate_overlay()
@@ -1095,12 +1214,237 @@ func _build_ui() -> void:
     _build_city_overlay()
     _build_commanders_overlay()
     _build_alliance_overlay()
+    main_shell_nodes = [backdrop, pattern, living_layer, emblem_glow, dust, banner_left, banner_right, torch_left, torch_right, caravan_a, caravan_b, top_margin, center, bottom_margin]
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
     _emblem_tween = create_tween().set_loops()
     _emblem_tween.tween_property(emblem, "position:y", -5.0, 1.9).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     _emblem_tween.tween_property(emblem, "position:y", 5.0, 1.9).as_relative().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _build_hud() -> void:
+    # Top royal resource bar (display-only HUD, fed by the Rust snapshot which loads after locale).
+    hud_bar_panel = PanelContainer.new()
+    hud_bar_panel.name = "HudResourceBar"
+    hud_bar_panel.anchor_left = 0.0
+    hud_bar_panel.anchor_right = 1.0
+    hud_bar_panel.offset_left = 16
+    hud_bar_panel.offset_right = -16
+    hud_bar_panel.offset_top = 6
+    hud_bar_panel.offset_bottom = 58
+    hud_bar_panel.add_theme_stylebox_override("panel", _texture_style("res://assets/theme/hud_bar.png", 24, 18, 4))
+    hud_bar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(hud_bar_panel)
+    var hrow := HBoxContainer.new()
+    hrow.name = "HudRow"
+    hrow.add_theme_constant_override("separation", 12)
+    hrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud_bar_panel.add_child(hrow)
+    hud_avatar_frame = TextureRect.new()
+    hud_avatar_frame.texture = _tex("res://assets/theme/avatar_frame.png")
+    hud_avatar_frame.custom_minimum_size = Vector2(40, 40)
+    hud_avatar_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hud_avatar_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    hud_avatar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hrow.add_child(hud_avatar_frame)
+    var pcol := VBoxContainer.new()
+    pcol.add_theme_constant_override("separation", 0)
+    pcol.custom_minimum_size = Vector2(262, 0)
+    pcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hrow.add_child(pcol)
+    hud_player_name = Label.new()
+    hud_player_name.add_theme_color_override("font_color", _color("parchment_200"))
+    hud_player_name.add_theme_font_size_override("font_size", 14)
+    hud_player_name.clip_text = false
+    pcol.add_child(hud_player_name)
+    var prow := HBoxContainer.new()
+    prow.add_theme_constant_override("separation", 7)
+    pcol.add_child(prow)
+    var picon := TextureRect.new()
+    picon.texture = _icon_tex("icon_power")
+    picon.custom_minimum_size = Vector2(18, 18)
+    picon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    picon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    prow.add_child(picon)
+    hud_power_label = Label.new()
+    hud_power_label.add_theme_color_override("font_color", _color("gold_400"))
+    hud_power_label.add_theme_font_size_override("font_size", 13)
+    prow.add_child(hud_power_label)
+    var vicon := TextureRect.new()
+    vicon.texture = _icon_tex("icon_vip")
+    vicon.custom_minimum_size = Vector2(22, 20)
+    vicon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    vicon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    prow.add_child(vicon)
+    hud_vip_label = Label.new()
+    hud_vip_label.add_theme_color_override("font_color", _color("turquoise_400"))
+    hud_vip_label.add_theme_font_size_override("font_size", 13)
+    prow.add_child(hud_vip_label)
+    var sp := Control.new()
+    sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hrow.add_child(sp)
+    for kind in ["food", "wood", "stone", "gold"]:
+        var chip := HBoxContainer.new()
+        chip.add_theme_constant_override("separation", 4)
+        chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        hrow.add_child(chip)
+        var ic := TextureRect.new()
+        ic.texture = _icon_tex("icon_" + kind)
+        ic.custom_minimum_size = Vector2(28, 28)
+        ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        chip.add_child(ic)
+        var amt := Label.new()
+        amt.add_theme_color_override("font_color", _color("gold_400"))
+        amt.add_theme_font_size_override("font_size", 17)
+        amt.custom_minimum_size = Vector2(56, 0)
+        chip.add_child(amt)
+        hud_res_amount[kind] = amt
+    var gem_chip := HBoxContainer.new()
+    gem_chip.add_theme_constant_override("separation", 4)
+    gem_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    hrow.add_child(gem_chip)
+    var gic := TextureRect.new()
+    gic.texture = _icon_tex("icon_gem")
+    gic.custom_minimum_size = Vector2(26, 26)
+    gic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    gic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    gem_chip.add_child(gic)
+    hud_gem_amount = Label.new()
+    hud_gem_amount.add_theme_color_override("font_color", _color("turquoise_400"))
+    hud_gem_amount.add_theme_font_size_override("font_size", 16)
+    gem_chip.add_child(hud_gem_amount)
+
+    # Left: royal missions panel (ornate parchment-dark card).
+    hud_quest_panel = PanelContainer.new()
+    hud_quest_panel.name = "HudMissions"
+    hud_quest_panel.anchor_left = 0.0
+    hud_quest_panel.anchor_right = 0.0
+    hud_quest_panel.offset_left = 16
+    hud_quest_panel.offset_right = 272
+    hud_quest_panel.offset_top = 304
+    hud_quest_panel.offset_bottom = 486
+    hud_quest_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    hud_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(hud_quest_panel)
+    var qcol := VBoxContainer.new()
+    qcol.add_theme_constant_override("separation", 4)
+    qcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud_quest_panel.add_child(qcol)
+    var qhead := HBoxContainer.new()
+    qhead.add_theme_constant_override("separation", 6)
+    qcol.add_child(qhead)
+    hud_quest_icon = TextureRect.new()
+    hud_quest_icon.texture = _icon_tex("icon_quest")
+    hud_quest_icon.custom_minimum_size = Vector2(26, 26)
+    hud_quest_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hud_quest_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    hud_quest_icon.pivot_offset = Vector2(13, 13)
+    qhead.add_child(hud_quest_icon)
+    hud_quest_title = Label.new()
+    hud_quest_title.add_theme_color_override("font_color", _color("gold_400"))
+    hud_quest_title.add_theme_font_size_override("font_size", 15)
+    qhead.add_child(hud_quest_title)
+    var star_tex := _tex("res://assets/theme/star.svg")
+    for i in 3:
+        var mrow := HBoxContainer.new()
+        mrow.add_theme_constant_override("separation", 6)
+        qcol.add_child(mrow)
+        var st := TextureRect.new()
+        st.texture = star_tex
+        st.custom_minimum_size = Vector2(14, 14)
+        st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        st.modulate = Color(1.0, 0.84, 0.36, 0.95)
+        mrow.add_child(st)
+        var ml := Label.new()
+        ml.add_theme_color_override("font_color", _color("parchment_200"))
+        ml.add_theme_font_size_override("font_size", 12)
+        ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        ml.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        mrow.add_child(ml)
+        hud_quest_lines.append(ml)
+    hud_quest_bar = _make_progress_bar(_color("gold_500"))
+    hud_quest_bar.custom_minimum_size = Vector2(0, 6)
+    hud_quest_bar.value = 42.0
+    qcol.add_child(hud_quest_bar)
+    hud_quest_reward = Label.new()
+    hud_quest_reward.add_theme_color_override("font_color", _color("gold_500"))
+    hud_quest_reward.add_theme_font_size_override("font_size", 11)
+    qcol.add_child(hud_quest_reward)
+
+    # Right: live kingdom chat ticker card.
+    hud_chat_panel = PanelContainer.new()
+    hud_chat_panel.name = "HudChat"
+    hud_chat_panel.anchor_left = 1.0
+    hud_chat_panel.anchor_right = 1.0
+    hud_chat_panel.offset_left = -272
+    hud_chat_panel.offset_right = -16
+    hud_chat_panel.offset_top = 304
+    hud_chat_panel.offset_bottom = 456
+    hud_chat_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    hud_chat_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(hud_chat_panel)
+    var ccol := VBoxContainer.new()
+    ccol.add_theme_constant_override("separation", 3)
+    ccol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud_chat_panel.add_child(ccol)
+    var chead := HBoxContainer.new()
+    chead.add_theme_constant_override("separation", 6)
+    ccol.add_child(chead)
+    hud_chat_icon = TextureRect.new()
+    hud_chat_icon.texture = _icon_tex("icon_chat")
+    hud_chat_icon.custom_minimum_size = Vector2(24, 24)
+    hud_chat_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    hud_chat_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    hud_chat_icon.pivot_offset = Vector2(12, 12)
+    chead.add_child(hud_chat_icon)
+    hud_chat_title = Label.new()
+    hud_chat_title.add_theme_color_override("font_color", _color("gold_400"))
+    hud_chat_title.add_theme_font_size_override("font_size", 14)
+    chead.add_child(hud_chat_title)
+    hud_chat_online = Label.new()
+    hud_chat_online.add_theme_color_override("font_color", _color("turquoise_400"))
+    hud_chat_online.add_theme_font_size_override("font_size", 10)
+    ccol.add_child(hud_chat_online)
+    hud_chat_preview = Label.new()
+    hud_chat_preview.add_theme_color_override("font_color", _color("parchment_200"))
+    hud_chat_preview.add_theme_font_size_override("font_size", 11)
+    hud_chat_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ccol.add_child(hud_chat_preview)
+    hud_chat_preview2 = Label.new()
+    hud_chat_preview2.add_theme_color_override("font_color", _color("sandstone_400"))
+    hud_chat_preview2.add_theme_font_size_override("font_size", 11)
+    hud_chat_preview2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ccol.add_child(hud_chat_preview2)
+
+
+func _update_hud_copy() -> void:
+    if hud_player_name == null:
+        return
+    hud_player_name.text = t("hud.player_name")
+    hud_power_label.text = "%s %s" % [t("hud.power"), _fmt_int(1944)]
+    hud_vip_label.text = t("hud.vip")
+    hud_quest_title.text = t("hud.missions")
+    for i in hud_quest_lines.size():
+        hud_quest_lines[i].text = t("hud.mission_%d" % (i + 1))
+    hud_quest_reward.text = t("hud.mission_reward")
+    hud_chat_title.text = t("hud.chat_title")
+    hud_chat_online.text = t("hud.chat_online")
+    hud_chat_preview.text = t("hud.chat_preview")
+    hud_chat_preview2.text = t("hud.chat_preview_2")
+    hud_gem_amount.text = _fmt_int(1200)
+    var resources: Array = sim_data.get("resources", []) if sim_data is Dictionary else []
+    for kind in ["food", "wood", "stone", "gold"]:
+        var amt := 0
+        var entry := _find_entry(resources, "kind", kind)
+        if not entry.is_empty():
+            amt = int(entry.get("amount", 0))
+        if hud_res_amount.has(kind):
+            hud_res_amount[kind].text = _fmt_int(amt)
 
 
 func _animate_motion(_delta: float) -> void:
@@ -1148,6 +1492,20 @@ func _animate_motion(_delta: float) -> void:
     if gate_overlay != null and gate_overlay.visible and gate_session_panel != null:
         # Gentle pulse on an open live session panel.
         gate_session_panel.modulate = Color(1, 1, 1, 0.94 + 0.06 * sin(t * 2.4))
+    # Living HUD: breathing avatar medallion, quest/chat icons, chat ticker pulse, mission bar shimmer.
+    if hud_avatar_frame != null:
+        hud_avatar_frame.modulate = Color(1.0, 0.97 + 0.03 * sin(t * 2.0), 0.90 + 0.08 * sin(t * 2.0), 1.0)
+    if hud_quest_icon != null:
+        hud_quest_icon.scale = Vector2.ONE * (1.0 + 0.07 * sin(t * 3.1))
+    if hud_chat_icon != null:
+        hud_chat_icon.scale = Vector2.ONE * (1.0 + 0.08 * sin(t * 3.6 + 1.0))
+        hud_chat_icon.modulate = Color(1.0, 1.0, 1.0, 0.82 + 0.18 * sin(t * 2.2))
+    if hud_quest_bar != null:
+        hud_quest_bar.value = 42.0 + 2.0 * sin(t * 1.4)
+    if hud_chat_preview2 != null:
+        hud_chat_preview2.modulate.a = 0.72 + 0.28 * sin(t * 1.7)
+    if map_minimap != null and map_overlay != null and map_overlay.visible:
+        pass
 
 
 func _wire_button_motion(node: Node) -> void:
@@ -1815,22 +2173,48 @@ func _build_map_overlay() -> void:
     map_status_label.add_theme_font_size_override("font_size", 12)
     map_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     march_row.add_child(map_status_label)
+    _roundify(map_zoom_in_button)
+    _roundify(map_zoom_out_button)
+    map_zoom_in_button.custom_minimum_size = Vector2(44, 44)
+    map_zoom_out_button.custom_minimum_size = Vector2(44, 44)
+    for kind in map_troop_minus.keys():
+        _roundify(map_troop_minus[kind])
+        _roundify(map_troop_plus[kind])
+        map_troop_minus[kind].custom_minimum_size = Vector2(40, 40)
+        map_troop_plus[kind].custom_minimum_size = Vector2(40, 40)
+
+    # Minimap panel (display-only) bottom-right of top bar area
+    var mm_panel := PanelContainer.new()
+    mm_panel.name = "MapMinimapPanel"
+    mm_panel.anchor_left = 1.0
+    mm_panel.anchor_right = 1.0
+    mm_panel.offset_left = -214
+    mm_panel.offset_right = -22
+    mm_panel.offset_top = 100
+    mm_panel.offset_bottom = 330
+    mm_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    mm_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    map_overlay.add_child(mm_panel)
+    var mm_col := VBoxContainer.new()
+    mm_col.add_theme_constant_override("separation", 2)
+    mm_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    mm_panel.add_child(mm_col)
+    map_minimap_title = Label.new()
+    map_minimap_title.add_theme_color_override("font_color", _color("gold_400"))
+    map_minimap_title.add_theme_font_size_override("font_size", 13)
+    mm_col.add_child(map_minimap_title)
+    map_minimap = Control.new()
+    map_minimap.name = "WorldMinimap"
+    map_minimap.set_script(load("res://scripts/minimap.gd"))
+    map_minimap.custom_minimum_size = Vector2(170, 174)
+    map_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    mm_col.add_child(map_minimap)
+    map_minimap.setup(map_data, map_view)
     _wire_button_motion(map_overlay)
 
 
-func _map_hud_style() -> StyleBoxFlat:
-    var box := StyleBoxFlat.new()
-    box.bg_color = Color(0.035, 0.072, 0.112, 0.90)
-    box.border_color = _color("gold_700")
-    box.set_border_width_all(1)
-    box.set_corner_radius_all(6)
-    box.shadow_color = Color(0, 0, 0, 0.45)
-    box.shadow_size = 8
-    box.content_margin_left = 14
-    box.content_margin_right = 14
-    box.content_margin_top = 8
-    box.content_margin_bottom = 8
-    return box
+func _map_hud_style() -> StyleBoxTexture:
+    return _texture_style("res://assets/theme/panel_royal.png", 26, 14, 9)
 
 
 func _on_map_tile_selected(tile: Vector2i) -> void:
@@ -2173,6 +2557,8 @@ func _apply_map_copy() -> void:
     map_button.text = t("nav.map")
     map_legend_label.text = t("map.legend")
     map_send_button.text = t("map.send_march")
+    if map_minimap_title != null:
+        map_minimap_title.text = t("hud.minimap")
     for kind in ["infantry", "archer", "cavalry"]:
         var lbl: Label = map_troop_labels[kind]
         lbl.text = t("sim.troop_" + kind)
@@ -2267,17 +2653,27 @@ func _build_city_overlay() -> void:
     res_row.add_theme_constant_override("separation", 12)
     res_col.add_child(res_row)
     for kind in ["food", "wood", "stone", "gold"]:
-        var chip := VBoxContainer.new()
-        chip.add_theme_constant_override("separation", 0)
+        var chip := HBoxContainer.new()
+        chip.add_theme_constant_override("separation", 5)
         res_row.add_child(chip)
+        var ric := TextureRect.new()
+        ric.texture = _icon_tex("icon_" + kind)
+        ric.custom_minimum_size = Vector2(28, 28)
+        ric.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        chip.add_child(ric)
+        var chip_col := VBoxContainer.new()
+        chip_col.add_theme_constant_override("separation", 0)
+        chip.add_child(chip_col)
         var rn := Label.new()
         rn.add_theme_color_override("font_color", _color("text_muted"))
         rn.add_theme_font_size_override("font_size", 11)
-        chip.add_child(rn)
+        chip_col.add_child(rn)
         var ra := Label.new()
         ra.add_theme_color_override("font_color", _color("gold_400"))
         ra.add_theme_font_size_override("font_size", 18)
-        chip.add_child(ra)
+        chip_col.add_child(ra)
         city_res_name[kind] = rn
         city_res_amount[kind] = ra
 
@@ -2756,17 +3152,7 @@ func _build_commanders_overlay() -> void:
     hero_panel.add_child(hero_col)
     var frame := PanelContainer.new()
     frame.custom_minimum_size = Vector2(392, 404)
-    var frame_style := StyleBoxFlat.new()
-    frame_style.bg_color = Color(0.02, 0.035, 0.06, 0.95)
-    frame_style.border_color = _color("gold_500")
-    frame_style.set_border_width_all(2)
-    frame_style.set_corner_radius_all(8)
-    frame_style.shadow_color = Color(0, 0, 0, 0.5)
-    frame_style.shadow_size = 12
-    frame_style.content_margin_left = 5
-    frame_style.content_margin_right = 5
-    frame_style.content_margin_top = 5
-    frame_style.content_margin_bottom = 5
+    var frame_style := _texture_style("res://assets/theme/panel_royal.png", 26, 6, 6)
     frame.add_theme_stylebox_override("panel", frame_style)
     hero_col.add_child(frame)
     var portrait_holder := Control.new()
@@ -4725,6 +5111,7 @@ func _apply_sim_copy() -> void:
         sim_resource_cap[kind].text = "/ %s %s" % [
             _fmt_int(int(entry.get("cap", 0))), t("sim.capacity")
         ]
+    _update_hud_copy()
 
     var buildings: Array = sim_data.get("buildings", [])
     for kind in ["keep", "farm", "lumber_mill", "quarry", "gold_mine", "barracks"]:
@@ -4956,16 +5343,13 @@ func _apply_fonts() -> void:
 
 
 func _paint_buttons() -> void:
-    # Primary button: crimson fill with antique gold border
-    var primary_normal := _style_box(_color("crimson_600"), _color("gold_500"), 2, 6)
-    primary_normal.content_margin_top = 12
-    primary_normal.content_margin_bottom = 12
-    var primary_hover := _style_box(_color("crimson_500"), _color("gold_400"), 2, 6)
-    primary_hover.content_margin_top = 12
-    primary_hover.content_margin_bottom = 12
-    enter_button.add_theme_stylebox_override("normal", primary_normal)
-    enter_button.add_theme_stylebox_override("hover", primary_hover)
-    enter_button.add_theme_stylebox_override("pressed", primary_hover)
+    # Primary button: crimson royal frame with antique gold trim
+    var pn := _texture_style("res://assets/theme/button_crimson.png", 22, 20, 13)
+    var ph := _texture_style("res://assets/theme/button_crimson_hover.png", 22, 20, 13)
+    var pp := _texture_style("res://assets/theme/button_crimson_pressed.png", 22, 20, 13)
+    enter_button.add_theme_stylebox_override("normal", pn)
+    enter_button.add_theme_stylebox_override("hover", ph)
+    enter_button.add_theme_stylebox_override("pressed", pp)
     enter_button.add_theme_color_override("font_color", _color("parchment_200"))
     enter_button.add_theme_color_override("font_hover_color", Color.WHITE)
 
@@ -5029,6 +5413,7 @@ func _apply_copy() -> void:
     creator_text.text = t("shell.creator_text")
     close_button.text = t("shell.close")
     _apply_sim_copy()
+    _update_hud_copy()
     _apply_gate_copy()
     _apply_map_copy()
     _apply_city_copy()

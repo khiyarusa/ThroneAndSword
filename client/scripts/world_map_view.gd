@@ -10,6 +10,12 @@ const TERRAIN_ATLAS := "res://assets/map/terrain_atlas.png"
 const TERRAIN_META := "res://assets/map/terrain_atlas.json"
 const SPRITES_ATLAS := "res://assets/map/sprites_atlas.png"
 const SPRITES_META := "res://assets/map/sprites_atlas.json"
+const SCENE_ATLAS := "res://assets/map/scene_atlas.png"
+const SCENE_META := "res://assets/map/scene_atlas.json"
+const GROUND_IMAGE := "res://assets/map/world_ground.png"
+const GROUND_META := "res://assets/map/world_ground.json"
+const PROPS_ATLAS := "res://assets/map/props_atlas.png"
+const PROPS_META := "res://assets/map/props_atlas.json"
 
 const TILE_W := 128.0
 const TILE_H := 64.0
@@ -31,16 +37,16 @@ const FEATURE_SPRITES := {
     "scout_camp": "scout_camp",
 }
 const FEATURE_SCALES := {
-    "royal_city": 0.88,
-    "oasis": 0.70,
-    "farm_estate": 0.68,
-    "lumber_camp": 0.68,
-    "stone_outcrop": 0.66,
-    "gold_vein": 0.68,
-    "barbarian_camp": 0.72,
-    "pass_watchtower": 0.74,
-    "merchant_village": 0.66,
-    "scout_camp": 0.64,
+    "royal_city": 1.04,
+    "oasis": 0.86,
+    "farm_estate": 0.84,
+    "lumber_camp": 0.84,
+    "stone_outcrop": 0.82,
+    "gold_vein": 0.84,
+    "barbarian_camp": 0.92,
+    "pass_watchtower": 0.92,
+    "merchant_village": 0.84,
+    "scout_camp": 0.80,
 }
 
 var map_width: int = 0
@@ -63,6 +69,20 @@ var terrain_rects: Dictionary = {}
 var sprites_tex: Texture2D
 var sprite_rects: Dictionary = {}
 var sprite_anchor: Vector2 = Vector2(160, 238)
+
+# Painted continuous ground layer + dense prop atlas (art pass 1).
+var ground_tex: Texture2D = null
+var ground_iso_min: Vector2 = Vector2.ZERO
+var ground_iso_size: Vector2 = Vector2(5120, 2624)
+var props_tex: Texture2D = null
+var props_rects: Dictionary = {}
+var props_anchor: Vector2 = Vector2(64, 108)
+var last_prop_draws: int = 0
+
+# Art pass 1 battle/march presentation state.
+var ui_font: Font = null
+var bold_font: Font = null
+var commander_templates: Dictionary = {}
 
 var city_x: int = 0
 var city_y: int = 0
@@ -113,10 +133,41 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
         terrain_rects = tmeta.get("tiles", tmeta)
     else:
         terrain_rects = {}
-    var smeta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SPRITES_META))
-    sprite_rects = smeta.get("sprites", {})
-    var anchor_arr = smeta.get("anchor", [160, 238])
-    sprite_anchor = Vector2(float(anchor_arr[0]), float(anchor_arr[1]))
+    if ResourceLoader.exists(SCENE_ATLAS) and FileAccess.file_exists(SCENE_META):
+        # Combined scene atlas: features + painted props share one texture (batched).
+        sprites_tex = load(SCENE_ATLAS)
+        var smeta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SCENE_META))
+        sprite_rects = smeta.get("sprites", {})
+        var anchor_arr = smeta.get("anchor", [160, 238])
+        sprite_anchor = Vector2(float(anchor_arr[0]), float(anchor_arr[1]))
+        props_rects = smeta.get("props", {})
+        var panchor: Array = smeta.get("props_anchor", [64, 108])
+        props_anchor = Vector2(float(panchor[0]), float(panchor[1]))
+        props_tex = sprites_tex
+    else:
+        var smeta2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SPRITES_META))
+        sprite_rects = smeta2.get("sprites", {})
+        var anchor_arr2 = smeta2.get("anchor", [160, 238])
+        sprite_anchor = Vector2(float(anchor_arr2[0]), float(anchor_arr2[1]))
+        if ResourceLoader.exists(PROPS_ATLAS) and FileAccess.file_exists(PROPS_META):
+            props_tex = load(PROPS_ATLAS)
+            var pmeta = JSON.parse_string(FileAccess.get_file_as_string(PROPS_META))
+            if pmeta is Dictionary:
+                props_rects = pmeta.get("sprites", {})
+                var panchor2: Array = pmeta.get("anchor", [64, 108])
+                props_anchor = Vector2(float(panchor2[0]), float(panchor2[1]))
+    if ResourceLoader.exists(GROUND_IMAGE) and FileAccess.file_exists(GROUND_META):
+        ground_tex = load(GROUND_IMAGE)
+        var gmeta = JSON.parse_string(FileAccess.get_file_as_string(GROUND_META))
+        if gmeta is Dictionary:
+            var gmin: Array = gmeta.get("iso_min", [-2560, -32])
+            var gsize: Array = gmeta.get("iso_size", [5120, 2624])
+            ground_iso_min = Vector2(float(gmin[0]), float(gmin[1]))
+            ground_iso_size = Vector2(float(gsize[0]), float(gsize[1]))
+    if ResourceLoader.exists("res://assets/fonts/Vazirmatn-Regular.ttf"):
+        ui_font = load("res://assets/fonts/Vazirmatn-Regular.ttf")
+    if ResourceLoader.exists("res://assets/fonts/Vazirmatn-Bold.ttf"):
+        bold_font = load("res://assets/fonts/Vazirmatn-Bold.ttf")
     _load_map(map_data)
     _build_motion_pools()
     focus_on_city()
@@ -126,6 +177,10 @@ func update_world_state(snap: Dictionary) -> void:
     if snap.is_empty():
         return
     server_camps = snap.get("camps", [])
+    commander_templates.clear()
+    for c in snap.get("commanders", []):
+        if c is Dictionary:
+            commander_templates[int(c.get("id", 0))] = str(c.get("template", "ardeshir"))
     live_battles = snap.get("battles", [])
     live_reports = snap.get("reports_placeholder", snap.get("battle_reports", []))
     var active_m: Array = []
@@ -275,8 +330,8 @@ func _build_motion_pools() -> void:
             _glints.append({"tile": Vector2(x + 0.35 + float(idx % 5) * 0.06, y + 0.4 + float(idx % 3) * 0.07), "phase": float(idx) * 0.37, "size": 0.035 + float(idx % 4) * 0.012})
             n += 1
     _birds.clear()
-    for i in 1:
-        _birds.append({"phase": float(i) * 2.3, "speed": 0.055 + float(i) * 0.015, "yoff": 0.18 + float(i) * 0.07, "amp": 0.06})
+    for i in range(5):
+        _birds.append({"phase": float(i) * 1.9, "speed": 0.045 + float(i) * 0.012, "yoff": 0.14 + float(i) * 0.06, "amp": 0.05})
     _smoke.clear()
     for f in features:
         var kind := str(f.get("kind", ""))
@@ -450,11 +505,19 @@ func _draw() -> void:
     last_lod = lod
     var visible_tiles := 0
     var sprite_draws := 0
+    var prop_draws := 0
     var seen_chunks: Dictionary = {}
     var fog_rect := _pick_tile_rect("fog_0")
     var road_rect := _pick_tile_rect("road_0")
     var draw_motion := not reduced_motion
     var draw_full_detail := lod == 0
+
+    # One painted continuous ground texture replaces per-tile terrain quads
+    # (no checkerboard grid; rich blended biomes for a single draw).
+    if ground_tex != null:
+        var g_tl := iso_to_screen(ground_iso_min)
+        var g_size := ground_iso_size * zoom
+        draw_texture_rect(ground_tex, Rect2(g_tl, g_size), false)
 
     # Precomputed back-to-front order; off-screen tiles culled before drawing.
     for order_i in draw_order.size():
@@ -473,15 +536,21 @@ func _draw() -> void:
         var dest := Rect2(center - half_tile - Vector2(1.0, 0.5) * zoom, tile_size)
         var t := terrain[idx] if idx < terrain.size() else 4
         var v := variant[idx] if idx < variant.size() else 0
-        # Terrain tile (atlas-batched). Far LOD skips detail sprites/roads/motion.
-        draw_texture_rect_region(terrain_tex, dest, _terrain_rect_for(t, v), Color(0.92, 0.92, 0.92, 1.0) if lod < 2 else Color(0.88, 0.88, 0.88, 1.0))
         var is_explored := explored[idx] != 0
-        if not is_explored:
+        if ground_tex == null:
+            # Fallback tile atlas path.
+            draw_texture_rect_region(terrain_tex, dest, _terrain_rect_for(t, v), Color(0.92, 0.92, 0.92, 1.0) if lod < 2 else Color(0.88, 0.88, 0.88, 1.0))
+            if not is_explored:
+                draw_texture_rect_region(terrain_tex, dest, fog_rect)
+            elif road_mask[idx] != 0 and lod <= 1:
+                draw_texture_rect_region(terrain_tex, dest, road_rect, Color(0.92, 0.88, 0.78, 0.72))
+        elif not is_explored:
             draw_texture_rect_region(terrain_tex, dest, fog_rect)
-        elif road_mask[idx] != 0 and lod <= 1:
-            draw_texture_rect_region(terrain_tex, dest, road_rect, Color(0.92, 0.88, 0.78, 0.72))
 
-        # Feature sprite at this tile (depth-correct because tiles are ordered).
+        # Painted props + feature sprites at this tile (depth-correct order).
+        if is_explored and props_tex != null and lod <= 1:
+            var pd := _draw_tile_props(x, y, t, center)
+            prop_draws += pd
         if feature_at[idx] >= 0 and explored[idx] != 0:
             var feat: Dictionary = features[feature_at[idx]]
             var kind := str(feat.get("kind", ""))
@@ -567,6 +636,7 @@ func _draw() -> void:
     last_visible_tiles = visible_tiles
     last_chunks_visible = seen_chunks.size()
     last_sprite_draws = sprite_draws
+    last_prop_draws = prop_draws
 
 
 func _sprite_rect(name: String) -> Rect2:
@@ -574,6 +644,116 @@ func _sprite_rect(name: String) -> Rect2:
     if r == null:
         return Rect2(0, 0, 320, 320)
     return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+func _prop_rect(name: String) -> Rect2:
+    var r = props_rects.get(name, null)
+    if r == null:
+        return Rect2(0, 0, 128, 128)
+    return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
+
+func _draw_prop(center: Vector2, name: String, scale_f: float) -> void:
+    if props_tex == null:
+        return
+    var eff := scale_f * zoom
+    var sz := Vector2(128.0, 128.0) * eff
+    draw_texture_rect_region(props_tex, Rect2(center - props_anchor * eff, sz), _prop_rect(name))
+
+
+func _hash01(a: int, b: int, seed: int = 0) -> float:
+    var h := (a * 374761393 + b * 668265263 + seed * 2147483647) & 0x7fffffff
+    h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+    return float((h ^ (h >> 16)) & 0xffff) / 65535.0
+
+
+func _draw_tile_props(x: int, y: int, t: int, center: Vector2) -> int:
+    """Dense deterministic painted props: forests, palms, scrub, rocks, wildflowers."""
+    if props_tex == null:
+        return 0
+    var idx := y * map_width + x
+    var draws := 0
+    # Low-frequency forest clusters so trees gather into painterly groves instead of noise.
+    var fv := sin(float(x) * 0.62 + float(y) * 0.27) + cos(float(x) * 0.19 - float(y) * 0.53) + (_hash01(x / 3, y / 3, 9) - 0.5) * 0.8
+    var near_water := false
+    if x + 1 < map_width and terrain[idx + 1] <= 2:
+        near_water = true
+    elif x > 0 and terrain[idx - 1] <= 2:
+        near_water = true
+    elif y + 1 < map_height and terrain[idx + map_width] <= 2:
+        near_water = true
+    elif y > 0 and terrain[idx - map_width] <= 2:
+        near_water = true
+    if has_feature(idx):
+        # one tiny flourish around significant places
+        if t == 4 and _hash01(x, y, 3) > 0.55:
+            _draw_prop(center + Vector2(-20.0, 8.0) * zoom, "flowers" if _hash01(x, y, 4) > 0.5 else "grass_tuft", 0.42)
+            return 1
+        return 0
+    if t == 4:
+        if near_water:
+            if _hash01(x, y, 5) > 0.35:
+                var ox := 0.25 + _hash01(x, y, 6) * 0.5
+                var oy := 0.25 + _hash01(x, y, 7) * 0.5
+                _draw_prop(_tile_center_screen(float(x) + ox, float(y) + oy) + Vector2(0, 6), "reeds", 0.40 + _hash01(x, y, 8) * 0.12)
+                draws += 1
+            if _hash01(x, y, 12) > 0.82:
+                _draw_prop(_tile_center_screen(float(x) + 0.62, float(y) + 0.36), "palm", 0.50)
+                draws += 1
+            return draws
+        if fv > 0.95:
+            # grove: 1-2 trees + undergrowth
+            var n := 1 + int(_hash01(x, y, 21) * 2.0)
+            for k in n:
+                var tx := 0.28 + _hash01(x, y, 30 + k) * 0.44
+                var ty := 0.30 + _hash01(x, y, 40 + k) * 0.40
+                var tree_sel := _hash01(x, y, 50 + k)
+                var tname := "tree_oak"
+                if tree_sel > 0.72:
+                    tname = "tree_pine"
+                elif tree_sel > 0.56:
+                    tname = "cypress"
+                _draw_prop(_tile_center_screen(float(x) + tx, float(y) + ty) + Vector2(0, 4), tname, 0.46 + _hash01(x, y, 60 + k) * 0.12)
+                draws += 1
+            if _hash01(x, y, 70) > 0.5:
+                _draw_prop(_tile_center_screen(float(x) + 0.70, float(y) + 0.68), "bush" if _hash01(x, y, 71) > 0.5 else "flowers", 0.42)
+                draws += 1
+            return draws
+        var r := _hash01(x, y, 80)
+        if r > 0.72:
+            var names := ["bush", "flowers", "grass_tuft", "grass_tuft"]
+            var nm: String = names[int(_hash01(x, y, 81) * 3.99)]
+            _draw_prop(center + Vector2((_hash01(x, y, 82) - 0.5) * 48.0, (_hash01(x, y, 83) - 0.5) * 20.0 + 6.0) * zoom, nm, 0.36 + _hash01(x, y, 84) * 0.10)
+            draws += 1
+            if r > 0.90 and _hash01(x, y, 85) > 0.5:
+                _draw_prop(center + Vector2(22.0, -6.0) * zoom, "tree_oak" if _hash01(x, y, 86) > 0.5 else "cypress", 0.44)
+                draws += 1
+        return draws
+    if t == 3:
+        if _hash01(x, y, 90) > 0.82 and not near_water:
+            _draw_prop(center + Vector2(0, 4.0) * zoom, "rock" if _hash01(x, y, 91) > 0.4 else "bush", 0.40)
+            return 1
+        if near_water and _hash01(x, y, 92) > 0.55:
+            _draw_prop(center + Vector2(0, 5.0) * zoom, "reeds", 0.42)
+            return 1
+        return 0
+    if t == 5:
+        if _hash01(x, y, 95) > 0.58:
+            var rn := "rock" if _hash01(x, y, 96) > 0.45 else "boulder"
+            _draw_prop(center + Vector2(0, 5.0) * zoom, rn, 0.44 + _hash01(x, y, 97) * 0.16)
+            draws += 1
+            if _hash01(x, y, 98) > 0.7:
+                _draw_prop(center + Vector2(-18.0, 9.0) * zoom, "grass_tuft", 0.34)
+                draws += 1
+        return draws
+    if t == 6 and _hash01(x, y, 99) > 0.86:
+        _draw_prop(center + Vector2(6.0, 8.0) * zoom, "tree_pine", 0.42)
+        return 1
+    return 0
+
+
+func has_feature(idx: int) -> bool:
+    return idx >= 0 and idx < feature_at.size() and feature_at[idx] >= 0
 
 
 func _feature_dest(center: Vector2, sprite_name: String, extra_scale: float) -> Rect2:
@@ -636,6 +816,155 @@ func _draw_camp_status(vp: Vector2, lod: int) -> void:
             draw_rect(Rect2(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(total) / float(max_t), 3.0 * zoom)), Color(0.66, 0.16, 0.15, 0.95), true)
 
 
+func _ellipse(center: Vector2, rx: float, ry: float, color: Color) -> void:
+    var pts := PackedVector2Array()
+    for i in 12:
+        var a := float(i) / 12.0 * TAU
+        pts.append(center + Vector2(cos(a) * rx, sin(a) * ry))
+    draw_colored_polygon(pts, color)
+
+
+func _commander_portrait(cid) -> Texture2D:
+    if cid == null:
+        return null
+    var key := int(cid)
+    var tmpl := str(commander_templates.get(key, "ardeshir"))
+    var path := "res://assets/commanders/%s.png" % tmpl
+    if ResourceLoader.exists(path):
+        return load(path)
+    return null
+
+
+func _draw_figure(pos: Vector2, sc: float, face: float, kind: String, phase: float, attack: float) -> void:
+    """Painted-style battlefield soldier: legs, cloak, lamellar, helm, shield, spear/bow."""
+    var s := sc
+    var lunge := attack * 7.0 * s * face
+    var bob := absf(sin(elapsed * 8.5 + phase)) * 2.4 * s
+    var base := pos + Vector2(lunge, -bob)
+    # contact shadow
+    _ellipse(pos + Vector2(lunge * 0.4, 3.0 * s), 12.0 * s, 4.2 * s, Color(0.02, 0.03, 0.05, 0.42))
+    var barb := kind == "barbarian"
+    var archer := kind == "archer"
+    var cav := kind == "cavalry"
+    var tunic := Color(0.62, 0.13, 0.16) if not barb else Color(0.32, 0.24, 0.16)
+    var metal := Color(0.72, 0.62, 0.40) if not barb else Color(0.44, 0.42, 0.40)
+    var metal_d := Color(0.36, 0.30, 0.20) if not barb else Color(0.24, 0.22, 0.20)
+    var skin := Color(0.78, 0.58, 0.40) if not barb else Color(0.56, 0.42, 0.30)
+    var stride := sin(elapsed * 9.0 + phase) * 3.0 * s
+    if cav:
+        # horse body
+        _ellipse(base + Vector2(0, -14.0 * s), 18.0 * s, 9.0 * s, Color(0.38, 0.26, 0.16))
+        _ellipse(base + Vector2(0, -17.0 * s), 14.0 * s, 6.0 * s, Color(0.50, 0.35, 0.22))
+        draw_line(base + Vector2(14.0 * s * face, -18.0 * s), base + Vector2(24.0 * s * face, -28.0 * s), Color(0.44, 0.30, 0.18), 6.0 * s)
+        _ellipse(base + Vector2(26.0 * s * face, -30.0 * s), 7.0 * s, 5.0 * s, Color(0.48, 0.33, 0.20))
+        draw_line(base + Vector2(22.0 * s * face, -34.0 * s), base + Vector2(21.0 * s * face, -39.0 * s), Color(0.30, 0.20, 0.12), 2.2 * s)
+        for lx in [-12.0, -6.0, 8.0, 13.0]:
+            draw_line(base + Vector2(lx * s, -10.0 * s), base + Vector2((lx + stride * 0.5) * s, 2.0 * s), Color(0.30, 0.20, 0.12), 3.6 * s)
+        # saddle blanket + rider
+        _ellipse(base + Vector2(0, -20.0 * s), 12.0 * s, 6.0 * s, Color(0.56, 0.10, 0.14))
+        base += Vector2(0, -22.0 * s)
+        tunic = Color(0.66, 0.12, 0.15)
+        metal = Color(0.80, 0.68, 0.40)
+    # legs
+    var leg_col := Color(0.22, 0.20, 0.18) if not barb else Color(0.26, 0.20, 0.14)
+    draw_line(base + Vector2(-3.5 * s, -12.0 * s), base + Vector2(-4.0 * s + stride * 0.6, -1.0 * s), leg_col, 4.2 * s)
+    draw_line(base + Vector2(3.5 * s, -12.0 * s), base + Vector2(4.0 * s - stride * 0.6, -1.0 * s), leg_col, 4.6 * s)
+    draw_line(base + Vector2(-5.0 * s + stride * 0.6, -1.0 * s), base + Vector2(-1.0 * s + stride * 0.6, -1.0 * s), Color(0.16, 0.12, 0.09), 3.0 * s)
+    draw_line(base + Vector2(3.0 * s - stride * 0.6, -1.0 * s), base + Vector2(7.0 * s - stride * 0.6, -1.0 * s), Color(0.16, 0.12, 0.09), 3.0 * s)
+    # cape
+    draw_colored_polygon(PackedVector2Array([
+        base + Vector2(-5.0 * s * face, -27.0 * s),
+        base + Vector2(-13.0 * s * face, -6.0 * s),
+        base + Vector2(-8.0 * s * face, -4.0 * s),
+        base + Vector2(-1.0 * s * face, -24.0 * s)
+    ]), Color(0.36, 0.06, 0.10) if not barb else Color(0.24, 0.16, 0.10))
+    # torso cuirass
+    draw_colored_polygon(PackedVector2Array([
+        base + Vector2(-7.0 * s, -28.0 * s), base + Vector2(7.0 * s, -28.0 * s),
+        base + Vector2(8.5 * s, -16.0 * s), base + Vector2(5.0 * s, -10.0 * s),
+        base + Vector2(-5.0 * s, -10.0 * s), base + Vector2(-8.5 * s, -16.0 * s)
+    ]), metal if not barb else tunic)
+    draw_rect(Rect2(base + Vector2(-7.5 * s, -24.0 * s), Vector2(15.0 * s, 4.0 * s)), metal_d, true)
+    for ly in [-21.0, -16.0]:
+        draw_line(base + Vector2(-6.5 * s, ly * s), base + Vector2(6.5 * s, ly * s), Color(0.20, 0.15, 0.10, 0.85), 1.4 * s)
+        for lx in [-4.0, 0.0, 4.0]:
+            draw_circle(base + Vector2(lx * s, (ly + 1.6) * s), 1.1 * s, Color(0.92, 0.78, 0.38, 0.9))
+    # belt + tabard
+    draw_rect(Rect2(base + Vector2(-7.5 * s, -15.0 * s), Vector2(15.0 * s, 3.4 * s)), Color(0.42, 0.10, 0.12), true)
+    draw_colored_polygon(PackedVector2Array([
+        base + Vector2(-4.5 * s, -11.0 * s), base + Vector2(4.5 * s, -11.0 * s),
+        base + Vector2(3.2 * s, -3.0 * s), base + Vector2(0, 0.5 * s), base + Vector2(-3.2 * s, -3.0 * s)
+    ]), Color(0.56, 0.10, 0.14) if not barb else Color(0.34, 0.26, 0.18))
+    # shield on forward arm
+    var sh_pos := base + Vector2(9.0 * s * face, -18.0 * s)
+    if barb:
+        _ellipse(sh_pos, 7.5 * s, 9.0 * s, Color(0.44, 0.32, 0.20))
+        draw_arc(sh_pos, 8.5 * s, 0.0, TAU, 16, Color(0.30, 0.22, 0.14), 1.8 * s)
+        draw_circle(sh_pos, 2.6 * s, Color(0.62, 0.56, 0.46))
+    else:
+        _ellipse(sh_pos, 7.5 * s, 9.2 * s, Color(0.58, 0.10, 0.14))
+        draw_arc(sh_pos, 9.0 * s, 0.0, TAU, 16, Color(0.88, 0.72, 0.34), 2.0 * s)
+        draw_circle(sh_pos, 2.8 * s, Color(0.90, 0.76, 0.38))
+    # weapon arm + spear / bow / axe
+    var hand := base + Vector2(7.0 * s * face, -20.0 * s)
+    if archer:
+        draw_arc(base + Vector2(11.0 * s * face, -20.0 * s), 10.0 * s, -1.15, 1.15, 12, Color(0.62, 0.44, 0.22), 2.4 * s)
+        draw_line(base + Vector2(11.0 * s * face, -30.0 * s), base + Vector2(11.0 * s * face, -10.0 * s), Color(0.84, 0.80, 0.70, 0.85), 1.0 * s)
+    elif barb:
+        draw_line(hand, hand + Vector2(10.0 * s * face, -15.0 * s), Color(0.46, 0.32, 0.18), 2.8 * s)
+        draw_colored_polygon(PackedVector2Array([
+            hand + Vector2(8.0 * s * face, -18.0 * s), hand + Vector2(17.0 * s * face, -22.0 * s),
+            hand + Vector2(15.0 * s * face, -14.0 * s), hand + Vector2(9.0 * s * face, -13.0 * s)
+        ]), Color(0.58, 0.60, 0.64))
+    else:
+        var sp_tip := base + Vector2((12.0 + attack * 4.0) * s * face, -46.0 * s)
+        draw_line(base + Vector2(5.0 * s * face, -4.0 * s), sp_tip, Color(0.52, 0.38, 0.20), 2.6 * s)
+        draw_line(sp_tip, sp_tip + Vector2(-2.0 * s * face, -7.0 * s), Color(0.86, 0.88, 0.92), 3.0 * s)
+        draw_colored_polygon(PackedVector2Array([sp_tip + Vector2(-3.0 * s * face, 2.0 * s), sp_tip + Vector2(1.0 * s * face, -10.0 * s), sp_tip + Vector2(3.0 * s * face, 2.0 * s)]), Color(0.92, 0.94, 0.98))
+        # plume pennant on spear
+        draw_colored_polygon(PackedVector2Array([sp_tip + Vector2(-2.0 * s * face, -8.0 * s), sp_tip + Vector2(-12.0 * s * face, -5.0 * s + sin(elapsed * 6.0 + phase) * 2.0 * s), sp_tip + Vector2(-2.0 * s * face, -1.0 * s)]), Color(0.62, 0.11, 0.15, 0.95))
+    # head + helmet
+    var head := base + Vector2(0, -34.0 * s)
+    draw_circle(head, 6.2 * s, skin)
+    draw_circle(head + Vector2(-1.8 * s * face, -1.0 * s), 4.2 * s, Color(skin.r * 1.15, skin.g * 1.12, skin.b * 1.08))
+    # beard
+    draw_colored_polygon(PackedVector2Array([
+        head + Vector2(-5.5 * s, 1.0 * s), head + Vector2(5.5 * s, 1.0 * s),
+        head + Vector2(3.5 * s, 8.5 * s), head + Vector2(0, 10.5 * s), head + Vector2(-3.5 * s, 8.5 * s)
+    ]), Color(0.14, 0.10, 0.08) if not barb else Color(0.26, 0.16, 0.10))
+    draw_circle(head + Vector2(2.4 * s * face, -1.6 * s), 1.0 * s, Color(0.08, 0.06, 0.05))
+    # helmet: barbarian fur/horn, royal steel dome + gold rim
+    if barb:
+        draw_colored_polygon(PackedVector2Array([head + Vector2(-7.0 * s, -1.0 * s), head + Vector2(-5.0 * s, -9.0 * s), head + Vector2(0, -10.5 * s), head + Vector2(5.5 * s, -8.0 * s), head + Vector2(7.0 * s, -1.0 * s)]), Color(0.34, 0.28, 0.22))
+        draw_line(head + Vector2(-5.0 * s, -7.0 * s), head + Vector2(-9.0 * s, -12.0 * s), Color(0.82, 0.78, 0.66), 2.4 * s)
+        draw_line(head + Vector2(5.0 * s, -7.0 * s), head + Vector2(9.0 * s, -12.0 * s), Color(0.82, 0.78, 0.66), 2.4 * s)
+    else:
+        draw_colored_polygon(PackedVector2Array([head + Vector2(-6.8 * s, -1.5 * s), head + Vector2(-5.2 * s, -8.0 * s), head + Vector2(0, -11.5 * s), head + Vector2(5.2 * s, -8.0 * s), head + Vector2(6.8 * s, -1.5 * s)]), Color(0.58, 0.60, 0.64))
+        draw_line(head + Vector2(-6.6 * s, -1.6 * s), head + Vector2(6.6 * s, -1.6 * s), Color(0.90, 0.74, 0.34), 2.2 * s)
+        draw_line(head + Vector2(0, -11.0 * s), head + Vector2(0, 1.0 * s), Color(0.90, 0.74, 0.34), 2.0 * s)
+        draw_colored_polygon(PackedVector2Array([head + Vector2(0, -11.0 * s), head + Vector2(-2.5 * s, -17.0 * s), head + Vector2(3.5 * s, -15.0 * s)]), Color(0.66, 0.12, 0.16))
+    # sword arm
+    draw_line(base + Vector2(-5.0 * s * face, -25.0 * s), base + Vector2(-11.0 * s * face, -18.0 * s), metal_d, 3.0 * s)
+
+
+func _draw_war_banner(top: Vector2, s: float, wave: float, color: Color) -> void:
+    draw_line(top, top + Vector2(0, 46.0 * s), Color(0.66, 0.50, 0.22), 2.0 * s)
+    draw_circle(top, 2.6 * s, Color(0.96, 0.82, 0.40))
+    var w := 28.0 * s
+    var h := 17.0 * s
+    var t := top + Vector2(0, 1.0 * s)
+    draw_colored_polygon(PackedVector2Array([
+        t, t + Vector2(w, h * 0.22 + wave * h),
+        t + Vector2(w * 0.84, h * 0.55 + wave * h * 0.65),
+        t + Vector2(w, h * 0.92 + wave * h * 0.35),
+        t + Vector2(0, h)
+    ]), color)
+    draw_line(t + Vector2(1.0 * s, h * 0.18), t + Vector2(w * 0.82, h * 0.30 + wave * h * 0.8), Color(0.92, 0.76, 0.36, 0.85), 1.6 * s)
+    # gold roundel
+    draw_circle(t + Vector2(w * 0.42, h * 0.50 + wave * h * 0.4), 3.6 * s, Color(0.94, 0.78, 0.34))
+    draw_circle(t + Vector2(w * 0.42, h * 0.50 + wave * h * 0.4), 1.8 * s, color.darkened(0.25))
+
+
 func _draw_marches(vp: Vector2) -> void:
     for m in live_marches:
         var state := str(m.get("state", "outbound"))
@@ -651,53 +980,56 @@ func _draw_marches(vp: Vector2) -> void:
             var f := clampf((elapsed - recv) / 0.75, 0.0, 1.0)
             var prev_p := float(m.get("prev", 0))
             var targ_p: int = int(m.get("target", 0))
-            var cur := lerpf(prev_p, float(int(targ_p)), f)
+            var cur := lerpf(prev_p, float(targ_p), f)
             m["current"] = cur
             prog = cur / 1000.0
+        if state == "at_battle":
+            continue
         var p := from_t.lerp(to_t, clampf(prog, 0.0, 1.0))
         var center := _tile_center_screen(p.x, p.y)
-        if center.x < -60.0 or center.y < -60.0 or center.x > vp.x + 60.0 or center.y > vp.y + 60.0:
+        if center.x < -90.0 or center.y < -90.0 or center.x > vp.x + 90.0 or center.y > vp.y + 90.0:
             continue
         var dir_s := _tile_center_screen(to_t.x, to_t.y) - _tile_center_screen(from_t.x, from_t.y)
         if dir_s.length() < 0.01:
             dir_s = Vector2(1, 0)
         var dir := dir_s.normalized()
         var side := Vector2(-dir.y, dir.x)
-        # ground shadow
-        draw_circle(center + Vector2(0, 8.0 * zoom), 13.0 * zoom, Color(0.02, 0.04, 0.06, 0.28))
-        if state == "outbound":
-            # dust trail behind the column
-            for i in 2:
-                var ph := fposmod(elapsed * 1.4 + float(i) * 0.5, 1.0)
-                draw_circle(center - dir * ((22.0 + ph * 18.0) * zoom), (2.5 + ph * 4.0) * zoom, Color(0.78, 0.68, 0.50, (1.0 - ph) * 0.30))
-        # commander aura
+        var s := zoom * 1.25
+        var face := 1.0 if dir.x >= 0.0 else -1.0
+        # wide ground dust + marching shadows
+        _ellipse(center + Vector2(0, 10.0 * s), 34.0 * s, 12.0 * s, Color(0.02, 0.04, 0.06, 0.30))
+        for i in 4:
+            var ph := fposmod(elapsed * 1.15 + float(i) * 0.25, 1.0)
+            var dpos := center - dir * ((26.0 + ph * 34.0) * s) + side * sin(float(i) * 2.1) * 9.0 * s
+            draw_circle(dpos + Vector2(0, 7.0 * s), (3.0 + ph * 8.0) * s, Color(0.80, 0.70, 0.52, (1.0 - ph) * 0.26))
+        # commander aura + portrait medallion
         var has_cmd: bool = m.get("commander", null) != null
         if has_cmd:
             var cpl := 0.5 + 0.5 * sin(elapsed * 4.0)
-            draw_arc(center + Vector2(0, 4.0 * zoom), 17.0 * zoom, 0.0, TAU, 16, Color(1.0, 0.78, 0.34, 0.45 + cpl * 0.3), 1.6 * zoom)
-        # three-soldier column with spear, shield and belt bobbing
-        for i in 3:
-            var off := (float(i) - 1.0) * 7.5 * zoom
-            var bob := absf(sin(elapsed * 8.5 + float(i) * 1.1)) * 1.8 * zoom
-            var sp := center + side * off - dir * (off * 0.6) - Vector2(0, bob)
-            draw_rect(Rect2(sp + Vector2(-3.0, -14.0) * zoom, Vector2(6.0, 12.0) * zoom), Color(0.28, 0.31, 0.35, 0.96))
-            draw_circle(sp + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.58, 0.42, 0.30, 0.98))
-            draw_rect(Rect2(sp + Vector2(-5.0, -13.0) * zoom, Vector2(10.0, 3.0) * zoom), Color(0.50, 0.08, 0.12, 0.95))
-            draw_line(sp + Vector2(5.0, -2.0) * zoom, sp + Vector2(8.0, -30.0) * zoom, Color(0.72, 0.55, 0.20, 0.95), maxf(1.0, 1.4 * zoom))
-            draw_circle(sp + Vector2(8.0, -31.0) * zoom, 1.7 * zoom, Color(0.90, 0.82, 0.55, 0.95))
-        # royal banner at the head of the column
-        var front := center + dir * (13.0 * zoom) + Vector2(0, -10.0 * zoom)
-        var wave := sin(elapsed * 3.6) * 0.35
-        draw_line(front, front + Vector2(0, -26.0 * zoom), Color(0.72, 0.55, 0.20, 0.95), maxf(1.2, 1.6 * zoom))
-        var w := 18.0 * zoom
-        var h := 11.0 * zoom
-        var top := front + Vector2(0, -26.0 * zoom)
-        draw_colored_polygon(PackedVector2Array([
-            top, top + Vector2(w, h * 0.25 + wave * h),
-            top + Vector2(w * 0.88, h * 0.6 + wave * h * 0.6),
-            top + Vector2(w, h + wave * h * 0.35), top + Vector2(0, h)
-        ]), Color(0.56, 0.10, 0.15, 0.96))
-        draw_circle(top + Vector2(0, 1.5 * zoom), 2.2 * zoom, Color(0.92, 0.76, 0.32, 0.95))
+            draw_arc(center + Vector2(0, 6.0 * s), 26.0 * s, 0.0, TAU, 28, Color(1.0, 0.80, 0.36, 0.42 + cpl * 0.28), 1.8 * s)
+            _ellipse(center + Vector2(0, 6.0 * s), 22.0 * s, 8.0 * s, Color(1.0, 0.78, 0.32, 0.10 + cpl * 0.06))
+        # 5-soldier column in wedge formation
+        var troops: Dictionary = m.get("troops", {})
+        var kinds := ["infantry", "infantry", "archer", "infantry", "cavalry"] if int(troops.get("cavalry", 0)) > 0 else ["infantry", "infantry", "archer", "infantry", "infantry"]
+        for i in 5:
+            var row := float(i / 2)
+            var lateral := (float(i % 2) * 2.0 - 1.0) * (10.0 + row * 3.0) * s
+            var fwd := -row * 13.0 * s
+            var sp := center + side * lateral + dir * fwd
+            _draw_figure(sp, s * (0.92 if i != 4 else 1.02), face, kinds[i], float(i) * 1.3, 0.15 * sin(elapsed * 6.0 + float(i)))
+        # big royal banner at the head of the column
+        var front := center + dir * (16.0 * s) + Vector2(0, -6.0 * s)
+        _draw_war_banner(front + Vector2(0, -46.0 * s), s * 1.05, sin(elapsed * 3.6) * 0.32, Color(0.60, 0.10, 0.15, 0.97))
+        # commander portrait medallion floating above
+        if has_cmd:
+            var tex := _commander_portrait(m.get("commander", null))
+            var mp := front + Vector2(0, -92.0 * s)
+            var r := 17.0 * s
+            draw_circle(mp, r + 5.0 * s, Color(0.04, 0.06, 0.10, 0.9))
+            draw_arc(mp, r + 4.0 * s, 0.0, TAU, 28, Color(0.92, 0.76, 0.34), 2.4 * s)
+            if tex != null:
+                draw_texture_rect_region(tex, Rect2(mp - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), Rect2(34, 20, 444, 444))
+            draw_circle(mp + Vector2(-r * 0.7, -r * 0.7), 3.2 * s, Color(1.0, 0.88, 0.50, 0.75 + 0.25 * sin(elapsed * 5.0)))
 
 
 func _draw_battles(vp: Vector2) -> void:
@@ -707,57 +1039,127 @@ func _draw_battles(vp: Vector2) -> void:
         var cx := float(b.get("x", 0)) + 0.5
         var cy := float(b.get("y", 0)) + 0.5
         var center := _tile_center_screen(cx, cy)
-        if center.x < -80.0 or center.y < -80.0 or center.x > vp.x + 80.0 or center.y > vp.y + 80.0:
+        if center.x < -190.0 or center.y < -190.0 or center.x > vp.x + 190.0 or center.y > vp.y + 190.0:
             continue
         var round_n := int(b.get("round", 0))
         var skill_on := bool(b.get("skill_round", false)) or (round_n > 0 and round_n % 3 == 0)
-        # commander skill ring and clash glow
+        var s := zoom * 1.25
         var pulse := 0.5 + 0.5 * sin(elapsed * 6.5)
-        var ring_r := (30.0 + pulse * 7.0) * zoom
-        draw_arc(center + Vector2(0, 2.0 * zoom), ring_r, 0.0, TAU, 24, Color(1.0, 0.80, 0.34, 0.22 + pulse * 0.20), 1.6 * zoom)
+        # scorched battlefield ground + dust haze
+        _ellipse(center + Vector2(0, 6.0 * s), 112.0 * s, 38.0 * s, Color(0.12, 0.08, 0.05, 0.26))
+        _ellipse(center + Vector2(0, 6.0 * s), 78.0 * s, 26.0 * s, Color(0.30, 0.16, 0.08, 0.16))
+        for i in 6:
+            var ph := fposmod(elapsed * 0.55 + float(i) * 0.17, 1.0)
+            var ang := float(i) * 1.05
+            var dp := center + Vector2(cos(ang) * (44.0 + ph * 28.0) * s, sin(ang) * 15.0 * s + 4.0 * s - ph * 10.0 * s)
+            draw_circle(dp, (6.0 + ph * 12.0) * s, Color(0.72, 0.60, 0.44, (1.0 - ph) * 0.16))
+        # golden commander command ring
+        draw_arc(center + Vector2(0, 4.0 * s), (78.0 + pulse * 5.0) * s, 0.0, TAU, 40, Color(1.0, 0.82, 0.36, 0.16 + pulse * 0.10), 1.8 * s)
+        # skill: rotating rays + expanding rune rings + light burst
         if skill_on:
-            draw_arc(center + Vector2(0, 2.0 * zoom), (42.0 + pulse * 9.0) * zoom, 0.0, TAU, 28, Color(1.0, 0.86, 0.44, 0.72), 2.4 * zoom)
-            draw_circle(center + Vector2(0, -8.0 * zoom), 20.0 * zoom, Color(1.0, 0.72, 0.26, 0.12 + pulse * 0.08))
-        # attacking guards (left) and barbarian defenders (right)
-        for i in 3:
-            var bob_a := absf(sin(elapsed * 9.0 + float(i) * 0.9)) * 2.0 * zoom
-            var bob_d := absf(sin(elapsed * 7.5 + float(i) * 1.3)) * 2.0 * zoom
-            var ap := center + Vector2(-24.0 * zoom, (float(i) - 1.0) * 9.0 * zoom - bob_a)
-            var dp := center + Vector2(24.0 * zoom, (float(i) - 1.0) * 9.0 * zoom - bob_d)
-            draw_rect(Rect2(ap + Vector2(-3.0, -14.0) * zoom, Vector2(6.0, 12.0) * zoom), Color(0.30, 0.32, 0.36, 0.97))
-            draw_circle(ap + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.62, 0.45, 0.32, 0.98))
-            draw_rect(Rect2(ap + Vector2(-6.0, -12.0) * zoom, Vector2(5.0, 10.0) * zoom), Color(0.52, 0.08, 0.12, 0.96))
-            draw_line(ap + Vector2(3.0, -8.0) * zoom, ap + Vector2(9.0, -17.0) * zoom, Color(0.78, 0.80, 0.84, 0.95), maxf(1.0, 1.4 * zoom))
-            draw_rect(Rect2(dp + Vector2(-3.0, -14.0) * zoom, Vector2(7.0, 12.0) * zoom), Color(0.24, 0.18, 0.13, 0.97))
-            draw_circle(dp + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.40, 0.29, 0.21, 0.98))
-            draw_line(dp + Vector2(-3.0, -12.0) * zoom, dp + Vector2(-11.0, -19.0) * zoom, Color(0.46, 0.46, 0.48, 0.95), maxf(1.2, 1.8 * zoom))
-        # wheeling arrows from attacker to defender
-        for i in 3:
-            var ph := fposmod(elapsed * 1.5 + float(i) * 0.33, 1.0)
-            var start := center + Vector2(-36.0, -24.0 - float(i) * 5.0) * zoom
-            var end := center + Vector2(24.0, 2.0 + float(i) * 4.0) * zoom
-            var mid := start.lerp(end, ph) + Vector2(0, -12.0 * sin(ph * PI) * zoom)
-            var dir2 := (end - start).normalized()
-            draw_line(mid, mid + dir2 * 6.0 * zoom, Color(0.90, 0.84, 0.68, 0.85 * sin(ph * PI)), maxf(1.0, 1.2 * zoom))
-        # clash sparks
+            var burst := 0.55 + 0.45 * sin(elapsed * 5.2)
+            draw_circle(center + Vector2(0, -6.0 * s), (54.0 + burst * 12.0) * s, Color(1.0, 0.74, 0.26, 0.11 + burst * 0.08))
+            draw_arc(center + Vector2(0, 4.0 * s), (96.0 + burst * 16.0) * s, 0.0, TAU, 40, Color(1.0, 0.88, 0.46, 0.62), 3.0 * s)
+            draw_arc(center + Vector2(0, 4.0 * s), (66.0 + burst * 9.0) * s, 0.0, TAU, 32, Color(1.0, 0.84, 0.40, 0.48), 2.0 * s)
+            for k in 10:
+                var a2 := elapsed * 1.4 + float(k) * TAU / 10.0
+                var p1 := center + Vector2(cos(a2) * 30.0, sin(a2) * 12.0 - 4.0) * s
+                var p2 := center + Vector2(cos(a2) * 88.0, sin(a2) * 34.0 - 4.0) * s
+                draw_line(p1, p2, Color(1.0, 0.86, 0.44, 0.20 + 0.25 * burst), 2.2 * s)
+            # golden rune star at the clash point
+            for k in 8:
+                var a3 := -elapsed * 1.8 + float(k) * TAU / 8.0
+                var sp := center + Vector2(cos(a3) * 30.0, sin(a3) * 11.0 - 8.0) * s
+                draw_circle(sp, (3.4 + 1.6 * burst) * s, Color(1.0, 0.86, 0.42, 0.8))
+        # marching dust & clash sparks
         for i in 4:
-            var a := elapsed * 2.4 + float(i) * 1.57
-            var rr := (6.0 + 5.0 * sin(elapsed * 5.0 + float(i))) * zoom
-            var sp := center + Vector2(cos(a) * rr, sin(a) * rr * 0.6 - 8.0 * zoom)
-            draw_circle(sp, 2.4 * zoom, Color(1.0, 0.82, 0.38, 0.55 + 0.35 * sin(a * 2.0)))
-        # health bars: attacker (gold/crimson) and defender (dark red)
+            var phs := fposmod(elapsed * 1.6 + float(i) * 0.25, 1.0)
+            draw_circle(center + Vector2((float(i) - 1.5) * 28.0 * s, 8.0 * s - phs * 14.0 * s), (3.0 + phs * 5.0) * s, Color(0.86, 0.76, 0.54, (1.0 - phs) * 0.28))
+        # attacker line (left, 6 figures in 2 ranks) + defender line (right)
+        var atk_kinds := ["infantry", "cavalry", "infantry", "archer", "infantry", "infantry"]
+        var def_kinds := ["barbarian", "barbarian", "barbarian", "barbarian", "barbarian", "barbarian"]
+        for i in 6:
+            var rank := float(i / 3)
+            var row_i := float(i % 3)
+            var ay := (row_i - 1.0) * 17.0 * s + (rank * 8.0 * s) + 2.0 * s
+            var ax := (-30.0 - rank * 20.0 - (1.0 if i % 2 == 0 else 0.0) * 4.0) * s
+            var dy := (row_i - 1.0) * 17.0 * s + (rank * 8.0 * s) + 2.0 * s
+            var dx := (34.0 + rank * 20.0 + (1.0 if i % 2 == 0 else 0.0) * 4.0) * s
+            # attackers lunge toward center alternating per rank
+            var atk_phase := elapsed * 4.6 + float(i) * 0.85
+            var atk_lunge := maxf(0.0, sin(atk_phase))
+            var def_phase := elapsed * 4.2 + float(i) * 1.05 + 1.7
+            var def_lunge := maxf(0.0, sin(def_phase))
+            _draw_figure(center + Vector2(ax, ay - 4.0 * s), s * (0.96 if i != 1 else 1.04), 1.0, atk_kinds[i], float(i) * 0.9, 0.85 * atk_lunge)
+            _draw_figure(center + Vector2(dx, dy - 4.0 * s), s * 0.94, -1.0, def_kinds[i], float(i) * 1.1 + 0.5, 0.8 * def_lunge)
+            # clash flash where blades meet for front ranks
+            if rank < 0.5:
+                var meet := center + Vector2((ax + dx) * 0.5 + (row_i - 1.0) * 3.0 * s, (ay + dy) * 0.5 - 14.0 * s)
+                if int(elapsed * 6.0 + i) % 3 == 0:
+                    var fl := 0.5 + 0.5 * sin(elapsed * 14.0 + float(i))
+                    draw_circle(meet, (3.0 + fl * 3.0) * s, Color(1.0, 0.92, 0.62, 0.55 + 0.35 * fl))
+                    draw_line(meet + Vector2(-7.0, 3.0) * s, meet + Vector2(7.0, -4.0) * s, Color(1.0, 0.94, 0.72, 0.7), 1.8 * s)
+                    draw_line(meet + Vector2(-5.0, -6.0) * s, meet + Vector2(6.0, 5.0) * s, Color(1.0, 0.82, 0.48, 0.6), 1.4 * s)
+        # banners behind each line
+        _draw_war_banner(center + Vector2(-58.0 * s, -22.0 * s), s * 1.12, sin(elapsed * 3.4) * 0.34, Color(0.60, 0.10, 0.15, 0.97))
+        _draw_war_banner(center + Vector2(50.0 * s, -22.0 * s), s * 1.12, sin(elapsed * 3.0 + 1.2) * 0.30, Color(0.30, 0.20, 0.12, 0.97))
+        # arrow volleys with arcs + trails (attacker archers -> defender line)
+        for i in 6:
+            var ph := fposmod(elapsed * 0.85 + float(i) * 0.17, 1.0)
+            var start := center + Vector2(-74.0, -40.0 - float(i) * 3.0) * s
+            var end := center + Vector2(44.0 + float(i) * 3.0, -4.0 + float(i % 3) * 4.0) * s
+            var mid := start.lerp(end, ph) + Vector2(0, -30.0 * sin(ph * PI) * s)
+            var dir2 := (end - start).normalized()
+            for k in 3:
+                var tp := clampf(ph - float(k) * 0.035, 0.0, 1.0)
+                var tpos := start.lerp(end, tp) + Vector2(0, -30.0 * sin(tp * PI) * s)
+                draw_line(tpos, tpos + dir2 * (7.0 - float(k) * 2.0) * s, Color(0.94, 0.86, 0.68, (0.7 - float(k) * 0.2) * sin(ph * PI)), maxf(1.0, 1.4 * s))
+            draw_colored_polygon(PackedVector2Array([
+                mid + dir2 * 6.0 * s, mid - dir2 * 4.0 * s + Vector2(-dir2.y, dir2.x) * 2.4 * s, mid - dir2 * 4.0 * s - Vector2(-dir2.y, dir2.x) * 2.4 * s
+            ]), Color(0.96, 0.92, 0.80, 0.95 * sin(ph * PI)))
+        # rotating clash sparks
+        for i in 10:
+            var a := elapsed * 2.2 + float(i) * 0.63
+            var rr := (14.0 + 16.0 * (0.5 + 0.5 * sin(elapsed * 4.6 + float(i)))) * s
+            var sp := center + Vector2(cos(a) * rr * 1.5, sin(a) * rr * 0.55 - 10.0 * s)
+            var sc := 1.8 + 1.2 * sin(elapsed * 7.0 + float(i))
+            draw_circle(sp, sc * s, Color(1.0, 0.84, 0.40, 0.62 + 0.3 * sin(a * 2.0)))
+        # commander presence: portrait medallion at the heart of the army with command halo
+        var ctex := _commander_portrait(b.get("commander", null))
+        var mp := center + Vector2(0, -142.0 * s)
+        var med_r := 21.0 * s
+        draw_circle(mp, med_r + 7.0 * s, Color(1.0, 0.76, 0.30, 0.10 + 0.06 * pulse))
+        draw_circle(mp, med_r + 4.0 * s, Color(0.04, 0.06, 0.10, 0.92))
+        draw_arc(mp, med_r + 3.5 * s, 0.0, TAU, 32, Color(0.94, 0.78, 0.34), 2.6 * s)
+        draw_arc(mp, med_r + 7.0 * s, -0.6 + pulse * 0.4, 0.6 + pulse * 0.4, 12, Color(1.0, 0.92, 0.62, 0.9), 2.0 * s)
+        if ctex != null:
+            draw_texture_rect_region(ctex, Rect2(mp - Vector2(med_r, med_r), Vector2(med_r * 2.0, med_r * 2.0)), Rect2(34, 20, 444, 444))
+        # crossed swords emblem under medallion
+        draw_line(mp + Vector2(-6.0, med_r + 5.0), mp + Vector2(6.0, med_r + 15.0), Color(0.90, 0.76, 0.38), 2.0)
+        draw_line(mp + Vector2(6.0, med_r + 5.0), mp + Vector2(-6.0, med_r + 15.0), Color(0.90, 0.76, 0.38), 2.0)
+        # big dual health bars with gold frame and crowns
         var at := int(b.get("attacker_total", 0))
         var am := maxi(1, int(b.get("attacker_max", 1)))
         var dt := int(b.get("defender_total", 0))
         var dm := maxi(1, int(b.get("defender_max", 1)))
-        var bw := 62.0 * zoom
-        var bp := center + Vector2(-bw * 0.5, -48.0 * zoom)
-        draw_rect(Rect2(bp, Vector2(bw, 5.0 * zoom)), Color(0.03, 0.04, 0.06, 0.92), true)
-        draw_rect(Rect2(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(at) / float(am), 3.0 * zoom)), Color(0.88, 0.70, 0.28, 0.96), true)
-        var bp2 := bp + Vector2(0, 7.0 * zoom)
-        draw_rect(Rect2(bp2, Vector2(bw, 5.0 * zoom)), Color(0.03, 0.04, 0.06, 0.92), true)
-        draw_rect(Rect2(bp2 + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(dt) / float(dm), 3.0 * zoom)), Color(0.68, 0.14, 0.14, 0.96), true)
-        draw_rect(Rect2(bp, Vector2(bw, 12.0 * zoom)), Color(0.86, 0.68, 0.28, 0.60), false, 1.0 * zoom)
+        var bw := 132.0 * s
+        var bh := 9.0 * s
+        var bp := center + Vector2(-bw * 0.5, -104.0 * s)
+        draw_rect(Rect2(bp - Vector2(3.0, 3.0) * s, Vector2(bw + 6.0 * s, bh * 2.0 + 10.0 * s)), Color(0.03, 0.04, 0.06, 0.88), true)
+        draw_rect(Rect2(bp - Vector2(3.0, 3.0) * s, Vector2(bw + 6.0 * s, bh * 2.0 + 10.0 * s)), Color(0.86, 0.68, 0.28, 0.9), false, 1.8 * s)
+        draw_rect(Rect2(bp, Vector2(bw, bh)), Color(0.10, 0.08, 0.06, 0.95), true)
+        draw_rect(Rect2(bp + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(at) / float(am)), bh - 2.0 * s)), Color(0.92, 0.72, 0.26), true)
+        var bp2 := bp + Vector2(0, bh + 5.0 * s)
+        draw_rect(Rect2(bp2, Vector2(bw, bh)), Color(0.10, 0.08, 0.06, 0.95), true)
+        draw_rect(Rect2(bp2 + Vector2(1, 1) * s, Vector2(maxf(0.0, (bw - 2.0 * s) * float(dt) / float(dm)), bh - 2.0 * s)), Color(0.74, 0.16, 0.16), true)
+        if bold_font != null:
+            var txt_a := "%d" % at
+            var txt_d := "%d" % dt
+            draw_string(bold_font, bp + Vector2(-42.0 * s, bh), txt_a, HORIZONTAL_ALIGNMENT_LEFT, 38.0 * s, int(11.0 * s), Color(1.0, 0.90, 0.62))
+            draw_string(bold_font, bp2 + Vector2(bw + 5.0 * s, bh), txt_d, HORIZONTAL_ALIGNMENT_LEFT, 38.0 * s, int(11.0 * s), Color(1.0, 0.76, 0.70))
+            # round indicator above medallion
+            var rtxt := "R%d" % round_n
+            draw_string(bold_font, mp + Vector2(-14.0 * s, -med_r - 9.0 * s), rtxt, HORIZONTAL_ALIGNMENT_CENTER, 28.0 * s, int(12.0 * s), Color(1.0, 0.88, 0.54))
 
 
 func _draw_report_flashes(vp: Vector2) -> void:

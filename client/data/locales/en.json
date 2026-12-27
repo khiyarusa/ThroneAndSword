@@ -292,5 +292,19 @@
   "chat.seed.kingdom.2": "The northern pass lookout reports movement; stay alert.",
   "chat.seed.kingdom.3": "Miners struck a fresh vein; send men that way.",
   "chat.seed.alliance.1": "Sun Shield is ready to guard the eastern walls.",
-  "chat.seed.alliance.2": "Anyone with troops, strike the river camp at once."
+  "chat.seed.alliance.2": "Anyone with troops, strike the river camp at once.",
+  "hud.player_name": "Dawn Sovereign",
+  "hud.power": "Power",
+  "hud.vip": "VIP 3",
+  "hud.missions": "Royal Missions",
+  "hud.mission_1": "Raise the Royal Keep to level 2",
+  "hud.mission_2": "Train a commander",
+  "hud.mission_3": "Clear the first barbarian camp",
+  "hud.mission_reward": "Reward: 200 gold",
+  "hud.chat_title": "Kingdom Chat",
+  "hud.chat_online": "247 governors online",
+  "hud.chat_preview": "Arash: The timber caravan reached the eastern gate.",
+  "hud.chat_preview_2": "Shapur: The border host stands ready to march.",
+  "hud.minimap": "Minimap",
+  "hud.gems": "Gems"
 }

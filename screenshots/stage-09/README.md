@@ -37,3 +37,26 @@ Draw calls ≤ 150, RAM ≤ 600 MB, texture memory ≤ 256 MB on every screen (l
 - Known gap honestly recorded for the art pass: the graphics are stylised procedural 3D-render sprites
   (city, map, commander portraits) and still sit below the painted RoK reference fidelity; Amin's gate
   requires iterating on art only until the feel is close, then stopping again for approval.
+
+
+## Art Pass 1 (2026-12-27) — painted art iteration, no new systems
+Per Moz supervision (stages 00-09 frozen, art-only passes) this pack now reflects Art Pass 1:
+- **Portraits**: original human Persian royal commanders painted with the in-repo 2D illustration pipeline
+  (`scripts/paint_commanders.py`: layered shapes, clipped skin/light shading, eyes/brows/nose/lips/beard,
+  lamellar armour, pauldrons, turban/helmet, rim light, painted citadel backdrop, Kuwahara oil filter + grain).
+- **World map**: one continuous painted ground image (`world_ground.png`, domain-warped biome blending,
+  soft road edges, river/foam banks, meadow flowers, mountain snow), dense painted props (`scene_atlas.png`:
+  groves, palms, cypress, bushes, flowers, rocks, reeds, ruins, tents, wells, deer), larger feature sprites,
+  more birds/caravans, painted-texture minimap.
+- **City**: continuous painted ground (`city_ground_world.png`: cobbled plaza, glazed medallion, gardens,
+  canal banks/foam, paths), 60+ painted props (flowerbeds, trees, market stalls, rugs, cargo, citizens,
+  soldiers, horse, camel, lanterns, banners), walking life, floating motes and lantern glows.
+- **Battle/march**: large multi-figure columns and two-rank battles (lamellar soldiers, cavalry, archers,
+  barbarians, shields, spears, banners, dust, arrows, clash sparks, rotating skill rings, commander portrait
+  medallions, framed dual health bars with counts and round counter).
+- **HUD/UI**: gold-trimmed 9-slice royal panels/buttons, round action buttons, painted icon atlas, avatar
+  medallion, top resource bar with animated/pulsing profile power/VIP, missions card, chat ticker, city
+  resource icons, map minimap, FA RTL + EN parity.
+- Weak-tier perf on Moz3 (llvmpipe CPU floor): every screen <=150 draw calls (shell 71, chronicle 108,
+  map 102, city 141, commanders 108, alliance 45, battle 88 — see `docs/perf/art-pass-01-weak.md`),
+  RAM ~72 MB, texture memory ~72 MB. Device 60 fps gate remains a 2 GB Android hardware check.
