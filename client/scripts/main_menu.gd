@@ -164,6 +164,51 @@ var city_live_connected: bool = false
 var city_status_is_error: bool = false
 var city_pending_upgrade: String = ""
 var _tcp_lock: bool = false
+var commanders_button: Button
+var commanders_overlay: Control
+var cmd_bg_shader: ShaderMaterial
+var cmd_title: Label
+var cmd_subtitle: Label
+var cmd_close_button: Button
+var cmd_status_label: Label
+var cmd_roster_title: Label
+var cmd_roster_box: VBoxContainer
+var cmd_roster_buttons: Dictionary = {}
+var cmd_portrait: TextureRect
+var cmd_portrait_glow: TextureRect
+var cmd_particles: CPUParticles2D
+var cmd_name_label: Label
+var cmd_title_label: Label
+var cmd_meta_label: Label
+var cmd_stars_row: HBoxContainer
+var cmd_star_icons: Array = []
+var cmd_xp_bar: ProgressBar
+var cmd_xp_label: Label
+var cmd_points_label: Label
+var cmd_stats_title: Label
+var cmd_stat_value: Dictionary = {}
+var cmd_stat_shown: Dictionary = {}
+var cmd_stat_tweens: Dictionary = {}
+var cmd_actions_title: Label
+var cmd_active_button: Button
+var cmd_train_button: Button
+var cmd_train_cost_label: Label
+var cmd_star_button: Button
+var cmd_star_cost_label: Label
+var cmd_skills_title: Label
+var cmd_skills_box: GridContainer
+var cmd_talents_title: Label
+var cmd_talents_grid: GridContainer
+var cmd_detail_col: VBoxContainer
+var cmd_data: Array = []
+var cmd_selected_template: String = "ardeshir"
+var cmd_busy: bool = false
+var cmd_cycle: bool = false
+var cmd_cycle_accum: float = 0.0
+var cmd_status_is_error: bool = false
+var _portrait_cache: Dictionary = {}
+const CMD_ORDER := ["ardeshir", "shapur", "farrokh", "kianoush"]
+const CMD_STAT_KEYS := ["attack", "defense", "health", "march_speed_bps", "command_capacity"]
 var stage_label: String = "stage-02"
 
 
@@ -189,11 +234,22 @@ func _process(delta: float) -> void:
             _update_map_hud()
     if city_overlay != null and city_overlay.visible:
         city_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+    if (city_overlay != null and city_overlay.visible) or (commanders_overlay != null and commanders_overlay.visible):
         if _gate_token != "" and not city_sync_busy:
             city_sync_accum += delta
             if city_sync_accum >= 1.5:
                 city_sync_accum = 0.0
                 _city_sync_async()
+    if commanders_overlay != null and commanders_overlay.visible:
+        if cmd_bg_shader != null:
+            cmd_bg_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
+        if cmd_cycle and not cmd_busy:
+            cmd_cycle_accum += delta
+            if cmd_cycle_accum >= 1.15:
+                cmd_cycle_accum = 0.0
+                var idx := CMD_ORDER.find(cmd_selected_template)
+                var nxt: String = CMD_ORDER[(idx + 1) % CMD_ORDER.size()]
+                _select_commander(nxt)
     if _tcp != null:
         _tcp.poll()
 
@@ -237,6 +293,12 @@ func _handle_cli() -> void:
     var playtest := false
     var open_map_flag := false
     var open_city_flag := false
+    var open_commanders_flag := false
+    var cmd_commander := ""
+    var cmd_action := ""
+    var playtest_commanders := false
+    var cmd_cycle_flag := false
+    var cmd_wait := 0.0
     var city_live_upgrade := ""
     var city_wait := 0.0
     var playtest_city := false
@@ -258,6 +320,18 @@ func _handle_cli() -> void:
             open_map_flag = true
         elif arg == "--screen=city":
             open_city_flag = true
+        elif arg == "--screen=commanders":
+            open_commanders_flag = true
+        elif arg.begins_with("--cmd-commander="):
+            cmd_commander = arg.trim_prefix("--cmd-commander=")
+        elif arg.begins_with("--cmd-action="):
+            cmd_action = arg.trim_prefix("--cmd-action=")
+        elif arg == "--playtest-commanders":
+            playtest_commanders = true
+        elif arg == "--cmd-cycle":
+            cmd_cycle_flag = true
+        elif arg.begins_with("--cmd-wait="):
+            cmd_wait = float(arg.trim_prefix("--cmd-wait="))
         elif arg.begins_with("--city-upgrade="):
             city_live_upgrade = arg.trim_prefix("--city-upgrade=")
         elif arg.begins_with("--city-wait="):
@@ -293,8 +367,11 @@ func _handle_cli() -> void:
             map_view.queue_redraw()
     if open_city_flag:
         open_city(0.0)
+    if open_commanders_flag:
+        cmd_cycle = cmd_cycle_flag
+        open_commanders(0.0)
     if gate_user != "":
-        if not open_gate_flag and not open_city_flag and not open_map_flag:
+        if not open_gate_flag and not open_city_flag and not open_map_flag and not open_commanders_flag:
             open_gate(0.0)
         gate_username_edit.text = gate_user
         gate_password_edit.text = gate_pass
@@ -325,6 +402,23 @@ func _handle_cli() -> void:
                 var pt_ok: bool = await _run_city_live_playtest()
                 print("CITY_LIVE_PLAYTEST_%s" % ("PASS" if pt_ok else "FAIL"))
                 get_tree().quit(0 if pt_ok else 1)
+                return
+        if open_commanders_flag and _gate_token != "":
+            open_commanders(0.0)
+            await _city_sync_async()
+            if cmd_commander != "":
+                _select_commander(cmd_commander)
+            if cmd_action != "":
+                for action in cmd_action.split(","):
+                    await _run_cmd_cli_action(action)
+            if cmd_wait > 0.0:
+                await get_tree().create_timer(cmd_wait).timeout
+                await _city_sync_async()
+                await get_tree().create_timer(0.25).timeout
+            if playtest_commanders:
+                var cok: bool = await _run_commander_live_playtest()
+                print("COMMANDER_LIVE_PLAYTEST_%s" % ("PASS" if cok else "FAIL"))
+                get_tree().quit(0 if cok else 1)
                 return
     if playtest:
         var ok := _gate_token != "" and not _last_snapshot.is_empty() and _last_replayed and _replay_hash_stable
@@ -678,6 +772,12 @@ func _build_ui() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_bar.add_child(spacer)
 
+    commanders_button = Button.new()
+    commanders_button.name = "CommandersButton"
+    commanders_button.focus_mode = Control.FOCUS_NONE
+    commanders_button.pressed.connect(open_commanders)
+    top_bar.add_child(commanders_button)
+
     city_button = Button.new()
     city_button.name = "CityButton"
     city_button.focus_mode = Control.FOCUS_NONE
@@ -822,6 +922,7 @@ func _build_ui() -> void:
     _build_gate_overlay()
     _build_map_overlay()
     _build_city_overlay()
+    _build_commanders_overlay()
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -858,6 +959,17 @@ func _animate_motion(_delta: float) -> void:
         var span2 := 1580.0
         caravan_b.position.x = 1280.0 - fposmod(t * 28.0 + 360.0, span2)
         caravan_b.position.y = 600.0 + sin(t * 4.2 + 1.0) * 2.0
+    if commanders_overlay != null and commanders_overlay.visible:
+        if cmd_portrait_glow != null:
+            cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
+        var cur_cmd: Dictionary = _cmd_current()
+        if not cur_cmd.is_empty():
+            var st_count := int(cur_cmd.get("stars", 0))
+            for i in cmd_star_icons.size():
+                var si: TextureRect = cmd_star_icons[i]
+                if i < st_count:
+                    var tw := 0.85 + 0.15 * sin(t * 2.6 + float(i) * 0.7)
+                    si.modulate = Color(1.0, tw, tw * 0.85, 1.0)
     if gate_overlay != null and gate_overlay.visible and gate_session_panel != null:
         # Gentle pulse on an open live session panel.
         gate_session_panel.modulate = Color(1, 1, 1, 0.94 + 0.06 * sin(t * 2.4))
@@ -1851,6 +1963,9 @@ func _apply_city_snapshot(snapshot: Dictionary) -> void:
     _update_city_counters(false)
     _update_city_selected()
     city_live_connected = true
+    if cmd_detail_col != null:
+        _refresh_commanders_ui()
+        _update_commander_detail(false)
 
 
 func _city_sync_async() -> void:
@@ -2034,6 +2149,895 @@ func open_city(duration: float = 0.22) -> void:
 
 func close_city() -> void:
     city_overlay.visible = false
+
+
+func _build_commanders_overlay() -> void:
+    commanders_overlay = Control.new()
+    commanders_overlay.name = "CommandersOverlay"
+    commanders_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    commanders_overlay.visible = false
+    add_child(commanders_overlay)
+
+    commanders_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    var solid := ColorRect.new()
+    solid.name = "CommandersSolid"
+    solid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    solid.color = Color(0.022, 0.04, 0.065, 0.98)
+    solid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    commanders_overlay.add_child(solid)
+    var bg := ColorRect.new()
+    bg.name = "CommandersBackdrop"
+    bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    bg.color = Color.WHITE
+    bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    cmd_bg_shader = ShaderMaterial.new()
+    cmd_bg_shader.shader = load("res://assets/theme/royal_living.gdshader")
+    cmd_bg_shader.set_shader_parameter("quality", 0)
+    cmd_bg_shader.set_shader_parameter("intensity", 0.92)
+    bg.material = cmd_bg_shader
+    commanders_overlay.add_child(bg)
+
+    var top_margin := MarginContainer.new()
+    top_margin.anchor_left = 0.0
+    top_margin.anchor_right = 1.0
+    top_margin.anchor_top = 0.0
+    top_margin.anchor_bottom = 0.0
+    top_margin.offset_bottom = 86
+    top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_theme_constant_override("margin_left", 24)
+    top_margin.add_theme_constant_override("margin_right", 24)
+    top_margin.add_theme_constant_override("margin_top", 12)
+    commanders_overlay.add_child(top_margin)
+    var top_row := HBoxContainer.new()
+    top_row.add_theme_constant_override("separation", 12)
+    top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_child(top_row)
+    var title_panel := PanelContainer.new()
+    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(title_panel)
+    var title_col := VBoxContainer.new()
+    title_col.add_theme_constant_override("separation", 0)
+    title_panel.add_child(title_col)
+    cmd_title = Label.new()
+    cmd_title.add_theme_color_override("font_color", _color("gold_400"))
+    cmd_title.add_theme_font_size_override("font_size", 23)
+    title_col.add_child(cmd_title)
+    cmd_subtitle = Label.new()
+    cmd_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    cmd_subtitle.add_theme_font_size_override("font_size", 12)
+    title_col.add_child(cmd_subtitle)
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_row.add_child(spacer)
+    var close_panel := PanelContainer.new()
+    close_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(close_panel)
+    cmd_close_button = Button.new()
+    cmd_close_button.name = "CommandersCloseButton"
+    cmd_close_button.custom_minimum_size = Vector2(72, 40)
+    cmd_close_button.focus_mode = Control.FOCUS_NONE
+    cmd_close_button.pressed.connect(close_commanders)
+    close_panel.add_child(cmd_close_button)
+
+    var body_margin := MarginContainer.new()
+    body_margin.anchor_left = 0.0
+    body_margin.anchor_right = 1.0
+    body_margin.anchor_top = 0.0
+    body_margin.anchor_bottom = 1.0
+    body_margin.offset_top = 92
+    body_margin.offset_bottom = -16
+    body_margin.add_theme_constant_override("margin_left", 24)
+    body_margin.add_theme_constant_override("margin_right", 24)
+    commanders_overlay.add_child(body_margin)
+    var body := HBoxContainer.new()
+    body.add_theme_constant_override("separation", 14)
+    body_margin.add_child(body)
+
+    # Roster column
+    var roster_panel := PanelContainer.new()
+    roster_panel.custom_minimum_size = Vector2(278, 0)
+    roster_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(roster_panel)
+    var roster_col := VBoxContainer.new()
+    roster_col.add_theme_constant_override("separation", 8)
+    roster_panel.add_child(roster_col)
+    cmd_roster_title = Label.new()
+    cmd_roster_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_roster_title.add_theme_font_size_override("font_size", 16)
+    roster_col.add_child(cmd_roster_title)
+    cmd_roster_box = VBoxContainer.new()
+    cmd_roster_box.add_theme_constant_override("separation", 8)
+    roster_col.add_child(cmd_roster_box)
+
+    # Hero portrait column
+    var hero_panel := PanelContainer.new()
+    hero_panel.custom_minimum_size = Vector2(412, 0)
+    hero_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(hero_panel)
+    var hero_col := VBoxContainer.new()
+    hero_col.add_theme_constant_override("separation", 5)
+    hero_panel.add_child(hero_col)
+    var frame := PanelContainer.new()
+    frame.custom_minimum_size = Vector2(392, 404)
+    var frame_style := StyleBoxFlat.new()
+    frame_style.bg_color = Color(0.02, 0.035, 0.06, 0.95)
+    frame_style.border_color = _color("gold_500")
+    frame_style.set_border_width_all(2)
+    frame_style.set_corner_radius_all(8)
+    frame_style.shadow_color = Color(0, 0, 0, 0.5)
+    frame_style.shadow_size = 12
+    frame_style.content_margin_left = 5
+    frame_style.content_margin_right = 5
+    frame_style.content_margin_top = 5
+    frame_style.content_margin_bottom = 5
+    frame.add_theme_stylebox_override("panel", frame_style)
+    hero_col.add_child(frame)
+    var portrait_holder := Control.new()
+    portrait_holder.custom_minimum_size = Vector2(380, 392)
+    portrait_holder.clip_contents = true
+    frame.add_child(portrait_holder)
+    cmd_portrait_glow = TextureRect.new()
+    cmd_portrait_glow.texture = load("res://assets/theme/ember.svg")
+    cmd_portrait_glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cmd_portrait_glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    cmd_portrait_glow.stretch_mode = TextureRect.STRETCH_SCALE
+    cmd_portrait_glow.modulate = Color(1.0, 0.78, 0.36, 0.22)
+    cmd_portrait_glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var glow_mat := CanvasItemMaterial.new()
+    glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+    cmd_portrait_glow.material = glow_mat
+    portrait_holder.add_child(cmd_portrait_glow)
+    cmd_portrait = TextureRect.new()
+    cmd_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cmd_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    cmd_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+    cmd_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    portrait_holder.add_child(cmd_portrait)
+    cmd_particles = CPUParticles2D.new()
+    cmd_particles.texture = load("res://assets/theme/ember.svg")
+    cmd_particles.amount = 18
+    cmd_particles.lifetime = 6.0
+    cmd_particles.preprocess = 4.0
+    cmd_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+    cmd_particles.emission_rect_extents = Vector2(180, 190)
+    cmd_particles.position = Vector2(194, 196)
+    cmd_particles.direction = Vector2(0.2, -1.0)
+    cmd_particles.spread = 60.0
+    cmd_particles.gravity = Vector2(0, -5.0)
+    cmd_particles.initial_velocity_min = 4.0
+    cmd_particles.initial_velocity_max = 13.0
+    cmd_particles.scale_amount_min = 0.05
+    cmd_particles.scale_amount_max = 0.20
+    cmd_particles.color = Color(1.0, 0.82, 0.42, 0.5)
+    var part_mat := CanvasItemMaterial.new()
+    part_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+    cmd_particles.material = part_mat
+    portrait_holder.add_child(cmd_particles)
+
+    cmd_name_label = Label.new()
+    cmd_name_label.add_theme_color_override("font_color", _color("gold_400"))
+    cmd_name_label.add_theme_font_size_override("font_size", 27)
+    hero_col.add_child(cmd_name_label)
+    cmd_title_label = Label.new()
+    cmd_title_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    cmd_title_label.add_theme_font_size_override("font_size", 15)
+    hero_col.add_child(cmd_title_label)
+    cmd_meta_label = Label.new()
+    cmd_meta_label.add_theme_color_override("font_color", _color("text_muted"))
+    cmd_meta_label.add_theme_font_size_override("font_size", 13)
+    hero_col.add_child(cmd_meta_label)
+    cmd_stars_row = HBoxContainer.new()
+    cmd_stars_row.add_theme_constant_override("separation", 4)
+    hero_col.add_child(cmd_stars_row)
+    var star_tex: Texture2D = load("res://assets/theme/star.svg")
+    for i in 5:
+        var st := TextureRect.new()
+        st.texture = star_tex
+        st.custom_minimum_size = Vector2(28, 28)
+        st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        cmd_stars_row.add_child(st)
+        cmd_star_icons.append(st)
+    var xp_row := HBoxContainer.new()
+    xp_row.add_theme_constant_override("separation", 10)
+    hero_col.add_child(xp_row)
+    cmd_xp_bar = _make_progress_bar(_color("gold_500"))
+    cmd_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cmd_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    cmd_xp_bar.custom_minimum_size = Vector2(0, 10)
+    xp_row.add_child(cmd_xp_bar)
+    cmd_xp_label = Label.new()
+    cmd_xp_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    cmd_xp_label.add_theme_font_size_override("font_size", 12)
+    xp_row.add_child(cmd_xp_label)
+    cmd_points_label = Label.new()
+    cmd_points_label.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_points_label.add_theme_font_size_override("font_size", 14)
+    hero_col.add_child(cmd_points_label)
+
+    # Detail column (scrollable)
+    var detail_panel := PanelContainer.new()
+    detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    detail_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(detail_panel)
+    var detail_outer := VBoxContainer.new()
+    detail_outer.add_theme_constant_override("separation", 4)
+    detail_panel.add_child(detail_outer)
+    cmd_status_label = Label.new()
+    cmd_status_label.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_status_label.add_theme_font_size_override("font_size", 11)
+    cmd_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    detail_outer.add_child(cmd_status_label)
+    var scroll := ScrollContainer.new()
+    scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    detail_outer.add_child(scroll)
+    cmd_detail_col = VBoxContainer.new()
+    cmd_detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cmd_detail_col.add_theme_constant_override("separation", 6)
+    scroll.add_child(cmd_detail_col)
+
+    cmd_stats_title = Label.new()
+    cmd_stats_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_stats_title.add_theme_font_size_override("font_size", 15)
+    cmd_detail_col.add_child(cmd_stats_title)
+    var stats_row := HBoxContainer.new()
+    stats_row.add_theme_constant_override("separation", 6)
+    cmd_detail_col.add_child(stats_row)
+    for stat_key in CMD_STAT_KEYS:
+        var card := PanelContainer.new()
+        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        card.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        stats_row.add_child(card)
+        var ccol := VBoxContainer.new()
+        ccol.add_theme_constant_override("separation", 0)
+        card.add_child(ccol)
+        var sl := Label.new()
+        sl.add_theme_color_override("font_color", _color("text_muted"))
+        sl.add_theme_font_size_override("font_size", 10)
+        ccol.add_child(sl)
+        var sv := Label.new()
+        sv.add_theme_color_override("font_color", _color("gold_400"))
+        sv.add_theme_font_size_override("font_size", 17)
+        ccol.add_child(sv)
+        sl.set_meta("stat_key", stat_key)
+        cmd_stat_value[stat_key] = sv
+
+    cmd_actions_title = Label.new()
+    cmd_actions_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_actions_title.add_theme_font_size_override("font_size", 15)
+    cmd_detail_col.add_child(cmd_actions_title)
+    var actions_row := HBoxContainer.new()
+    actions_row.add_theme_constant_override("separation", 8)
+    cmd_detail_col.add_child(actions_row)
+    var act_col := VBoxContainer.new()
+    act_col.add_theme_constant_override("separation", 3)
+    actions_row.add_child(act_col)
+    cmd_active_button = Button.new()
+    cmd_active_button.custom_minimum_size = Vector2(150, 38)
+    cmd_active_button.focus_mode = Control.FOCUS_NONE
+    cmd_active_button.pressed.connect(_on_cmd_active_pressed)
+    act_col.add_child(cmd_active_button)
+    var train_col := VBoxContainer.new()
+    train_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    train_col.add_theme_constant_override("separation", 2)
+    actions_row.add_child(train_col)
+    cmd_train_button = Button.new()
+    cmd_train_button.custom_minimum_size = Vector2(0, 38)
+    cmd_train_button.focus_mode = Control.FOCUS_NONE
+    cmd_train_button.pressed.connect(_on_cmd_train_pressed)
+    train_col.add_child(cmd_train_button)
+    cmd_train_cost_label = Label.new()
+    cmd_train_cost_label.add_theme_color_override("font_color", _color("text_muted"))
+    cmd_train_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_train_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    train_col.add_child(cmd_train_cost_label)
+    var star_col := VBoxContainer.new()
+    star_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    star_col.add_theme_constant_override("separation", 2)
+    actions_row.add_child(star_col)
+    cmd_star_button = Button.new()
+    cmd_star_button.custom_minimum_size = Vector2(0, 38)
+    cmd_star_button.focus_mode = Control.FOCUS_NONE
+    cmd_star_button.pressed.connect(_on_cmd_star_pressed)
+    star_col.add_child(cmd_star_button)
+    cmd_star_cost_label = Label.new()
+    cmd_star_cost_label.add_theme_color_override("font_color", _color("text_muted"))
+    cmd_star_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_star_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    star_col.add_child(cmd_star_cost_label)
+
+    cmd_skills_title = Label.new()
+    cmd_skills_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_skills_title.add_theme_font_size_override("font_size", 15)
+    cmd_detail_col.add_child(cmd_skills_title)
+    cmd_skills_box = GridContainer.new()
+    cmd_skills_box.columns = 2
+    cmd_skills_box.add_theme_constant_override("h_separation", 6)
+    cmd_skills_box.add_theme_constant_override("v_separation", 6)
+    cmd_detail_col.add_child(cmd_skills_box)
+
+    cmd_talents_title = Label.new()
+    cmd_talents_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_talents_title.add_theme_font_size_override("font_size", 15)
+    cmd_detail_col.add_child(cmd_talents_title)
+    cmd_talents_grid = GridContainer.new()
+    cmd_talents_grid.columns = 2
+    cmd_talents_grid.add_theme_constant_override("h_separation", 6)
+    cmd_talents_grid.add_theme_constant_override("v_separation", 6)
+    cmd_detail_col.add_child(cmd_talents_grid)
+
+    _wire_button_motion(commanders_overlay)
+
+
+func _cmd_by_template(template: String) -> Dictionary:
+    for c in cmd_data:
+        if c is Dictionary and str(c.get("template", "")) == template:
+            return c
+    return {}
+
+
+func _cmd_current() -> Dictionary:
+    return _cmd_by_template(cmd_selected_template)
+
+
+func _portrait_tex(template: String) -> Texture2D:
+    if _portrait_cache.has(template):
+        return _portrait_cache[template]
+    var path := "res://assets/commanders/%s.png" % template
+    if ResourceLoader.exists(path):
+        var tex: Texture2D = load(path)
+        _portrait_cache[template] = tex
+        return tex
+    return null
+
+
+func _clear_container(node: Node) -> void:
+    for ch in node.get_children():
+        node.remove_child(ch)
+        ch.queue_free()
+
+
+func _refresh_commanders_ui() -> void:
+    if cmd_roster_box == null:
+        return
+    cmd_data = sim_data.get("commanders", [])
+    if cmd_data.is_empty():
+        return
+    if _cmd_by_template(cmd_selected_template).is_empty():
+        cmd_selected_template = str(cmd_data[0].get("template", "ardeshir"))
+    # Roster cards
+    _clear_container(cmd_roster_box)
+    cmd_roster_buttons.clear()
+    for template in CMD_ORDER:
+        var c: Dictionary = _cmd_by_template(template)
+        if c.is_empty():
+            continue
+        var selected: bool = str(template) == cmd_selected_template
+        var btn := Button.new()
+        btn.custom_minimum_size = Vector2(256, 96)
+        btn.focus_mode = Control.FOCUS_NONE
+        var bg := Color(0.12, 0.10, 0.055, 0.95) if selected else Color(0.045, 0.085, 0.13, 0.85)
+        var border := _color("gold_400") if selected else _color("gold_700")
+        btn.add_theme_stylebox_override("normal", _style_box(bg, border, 2 if selected else 1, 6))
+        btn.add_theme_stylebox_override("hover", _style_box(bg.lightened(0.08), _color("gold_400"), 2, 6))
+        btn.add_theme_stylebox_override("pressed", _style_box(bg, _color("gold_400"), 2, 6))
+        btn.pressed.connect(_select_commander.bind(template))
+        cmd_roster_box.add_child(btn)
+        cmd_roster_buttons[template] = btn
+        var margin := MarginContainer.new()
+        margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        margin.add_theme_constant_override("margin_left", 6)
+        margin.add_theme_constant_override("margin_right", 6)
+        margin.add_theme_constant_override("margin_top", 4)
+        margin.add_theme_constant_override("margin_bottom", 4)
+        btn.add_child(margin)
+        var row := HBoxContainer.new()
+        row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.add_theme_constant_override("separation", 8)
+        margin.add_child(row)
+        var ptex := TextureRect.new()
+        ptex.texture = _portrait_tex(template)
+        ptex.custom_minimum_size = Vector2(68, 80)
+        ptex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ptex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+        ptex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.add_child(ptex)
+        var col := VBoxContainer.new()
+        col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        col.add_theme_constant_override("separation", 0)
+        col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        row.add_child(col)
+        var nl := Label.new()
+        nl.text = t("cmd.%s.name" % template)
+        nl.add_theme_color_override("font_color", _color("gold_400") if selected else _color("parchment_200"))
+        nl.add_theme_font_size_override("font_size", 15)
+        nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        col.add_child(nl)
+        var tl := Label.new()
+        tl.text = t("cmd.%s.title" % template)
+        tl.add_theme_color_override("font_color", _color("text_muted"))
+        tl.add_theme_font_size_override("font_size", 11)
+        tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        col.add_child(tl)
+        var stars := int(c.get("stars", 0))
+        var star_lbl := Label.new()
+        star_lbl.text = "%s: %s / 5" % [t("cmd.stars"), _fmt_int(stars)]
+        star_lbl.add_theme_color_override("font_color", _color("gold_500"))
+        star_lbl.add_theme_font_size_override("font_size", 11)
+        star_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        col.add_child(star_lbl)
+        var ll := Label.new()
+        ll.text = "%s %s • %s" % [t("cmd.level"), _fmt_int(int(c.get("level", 1))), t("cmd.rarity." + str(c.get("rarity", "veteran")))]
+        ll.add_theme_color_override("font_color", _color("sandstone_400"))
+        ll.add_theme_font_size_override("font_size", 11)
+        ll.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        col.add_child(ll)
+
+    # Skill rows
+    _clear_container(cmd_skills_box)
+    var cur: Dictionary = _cmd_current()
+    var skill_levels: Array = cur.get("skill_levels", [])
+    var skill_upgrades: Array = cur.get("skill_upgrades", [])
+    var template_sel := cmd_selected_template
+    for idx in 4:
+        var lvl := int(skill_levels[idx]) if idx < skill_levels.size() else 1
+        var upg: Dictionary = skill_upgrades[idx] if idx < skill_upgrades.size() and skill_upgrades[idx] is Dictionary else {}
+        var panel := PanelContainer.new()
+        panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        panel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        cmd_skills_box.add_child(panel)
+        var info := VBoxContainer.new()
+        info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        info.add_theme_constant_override("separation", 1)
+        panel.add_child(info)
+        var head := HBoxContainer.new()
+        head.add_theme_constant_override("separation", 6)
+        info.add_child(head)
+        var nm := Label.new()
+        nm.text = t("cmd.skill.%s.%d.name" % [template_sel, idx])
+        nm.add_theme_color_override("font_color", _color("parchment_200"))
+        nm.add_theme_font_size_override("font_size", 13)
+        nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(nm)
+        var lvl_lbl := Label.new()
+        lvl_lbl.text = "%s %s/%s" % [t("cmd.level_short"), _fmt_int(lvl), _fmt_int(int(cur.get("skill_max_level", 5)))]
+        lvl_lbl.add_theme_color_override("font_color", _color("gold_400"))
+        lvl_lbl.add_theme_font_size_override("font_size", 11)
+        head.add_child(lvl_lbl)
+        var desc := Label.new()
+        desc.text = t("cmd.skill.%s.%d.desc" % [template_sel, idx])
+        desc.add_theme_color_override("font_color", _color("text_muted"))
+        desc.add_theme_font_size_override("font_size", 10)
+        desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        desc.max_lines_visible = 2
+        desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        desc.custom_minimum_size = Vector2(0, 28)
+        info.add_child(desc)
+        var bottom_row := HBoxContainer.new()
+        bottom_row.add_theme_constant_override("separation", 6)
+        info.add_child(bottom_row)
+        var pips := HBoxContainer.new()
+        pips.add_theme_constant_override("separation", 3)
+        for i in 5:
+            var pip := ColorRect.new()
+            pip.custom_minimum_size = Vector2(12, 6)
+            pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+            pip.color = _color("gold_400") if i < lvl else Color(0.16, 0.15, 0.13, 0.9)
+            pips.add_child(pip)
+        bottom_row.add_child(pips)
+        var spacer2 := Control.new()
+        spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        bottom_row.add_child(spacer2)
+        var btn := Button.new()
+        btn.custom_minimum_size = Vector2(0, 28)
+        btn.focus_mode = Control.FOCUS_NONE
+        btn.pressed.connect(_on_cmd_skill_pressed.bind(idx))
+        if lvl >= int(cur.get("skill_max_level", 5)):
+            btn.text = t("cmd.maxed")
+            btn.disabled = true
+        elif not bool(upg.get("can_upgrade", false)):
+            btn.text = "%s %s" % [t("cmd.need_level"), _fmt_int(int(upg.get("required_level", 0)))]
+            btn.disabled = true
+        else:
+            btn.text = "%s • %s %s" % [t("cmd.upgrade"), _fmt_int(int(upg.get("gold_cost", 0))), t("sim.resource_gold")]
+            btn.disabled = cmd_busy
+        bottom_row.add_child(btn)
+    _wire_button_motion(cmd_skills_box)
+
+    # Talent cards
+    _clear_container(cmd_talents_grid)
+    var talents_unlocked: Array = cur.get("talents_unlocked", [])
+    var talents_req: Array = cur.get("talent_required_stars", [])
+    for idx in 4:
+        var unlocked := idx < talents_unlocked.size() and bool(talents_unlocked[idx])
+        var req := int(talents_req[idx]) if idx < talents_req.size() else 0
+        var star_count := int(cur.get("stars", 0))
+        var points := int(cur.get("talent_points", 0))
+        var card := PanelContainer.new()
+        card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        var card_style := _small_panel_style(_color("gold_400") if unlocked else _color("gold_700"))
+        card_style.bg_color = Color(0.11, 0.10, 0.055, 0.88) if unlocked else Color(0.05, 0.09, 0.14, 0.75)
+        card.add_theme_stylebox_override("panel", card_style)
+        cmd_talents_grid.add_child(card)
+        var col := VBoxContainer.new()
+        col.add_theme_constant_override("separation", 2)
+        card.add_child(col)
+        var nm := Label.new()
+        nm.text = t("cmd.talent.%d.name" % idx)
+        nm.add_theme_color_override("font_color", _color("gold_400") if unlocked else _color("parchment_200"))
+        nm.add_theme_font_size_override("font_size", 13)
+        col.add_child(nm)
+        var desc := Label.new()
+        desc.text = t("cmd.talent.%d.desc" % idx)
+        desc.add_theme_color_override("font_color", _color("text_muted"))
+        desc.add_theme_font_size_override("font_size", 10)
+        desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        col.add_child(desc)
+        var btn := Button.new()
+        btn.custom_minimum_size = Vector2(0, 30)
+        btn.focus_mode = Control.FOCUS_NONE
+        btn.pressed.connect(_on_cmd_talent_pressed.bind(idx))
+        if unlocked:
+            btn.text = t("cmd.unlocked")
+            btn.disabled = true
+        elif star_count < req:
+            btn.text = "%s %s" % [t("cmd.need_stars"), _fmt_int(req)]
+            btn.disabled = true
+        elif points <= 0:
+            btn.text = t("cmd.no_points")
+            btn.disabled = true
+        else:
+            btn.text = "%s (%s 1)" % [t("cmd.unlock"), t("cmd.point")]
+            btn.disabled = cmd_busy
+        col.add_child(btn)
+    _wire_button_motion(cmd_talents_grid)
+
+
+func _update_commander_detail(animate_stats: bool = true) -> void:
+    if cmd_name_label == null:
+        return
+    var cur: Dictionary = _cmd_current()
+    if cur.is_empty():
+        return
+    var template := cmd_selected_template
+    cmd_name_label.text = t("cmd.%s.name" % template)
+    cmd_title_label.text = t("cmd.%s.title" % template)
+    cmd_meta_label.text = "%s • %s" % [
+        t("cmd.rarity." + str(cur.get("rarity", "veteran"))),
+        t("cmd.role." + str(cur.get("role", "guardian")))
+    ]
+    var ptex := _portrait_tex(template)
+    if ptex != null:
+        cmd_portrait.texture = ptex
+    var stars := int(cur.get("stars", 0))
+    for i in cmd_star_icons.size():
+        var si: TextureRect = cmd_star_icons[i]
+        si.modulate = Color(1, 1, 1, 1) if i < stars else Color(0.24, 0.23, 0.21, 0.55)
+    cmd_level_label_text(cur)
+    var xp := int(cur.get("xp", 0))
+    var xp_need := maxi(1, int(cur.get("xp_needed", 1)))
+    cmd_xp_bar.value = clampf(float(xp) / float(xp_need), 0.0, 1.0)
+    cmd_xp_label.text = "%s %s/%s" % [t("cmd.xp"), _fmt_int(xp), _fmt_int(xp_need)]
+    cmd_points_label.text = "%s: %s" % [t("cmd.talent_points"), _fmt_int(int(cur.get("talent_points", 0)))]
+    var active := bool(cur.get("active", false))
+    cmd_active_button.text = t("cmd.active") if active else t("cmd.set_active")
+    cmd_active_button.disabled = active or cmd_busy
+    cmd_train_button.text = t("cmd.train")
+    cmd_train_button.disabled = not bool(cur.get("can_train", true)) or cmd_busy
+    cmd_train_cost_label.text = "%s: %s %s + %s %s → +%s %s" % [
+        t("cmd.cost"),
+        _fmt_int(int(cur.get("train_food_cost", 0))), t("sim.resource_food"),
+        _fmt_int(int(cur.get("train_gold_cost", 0))), t("sim.resource_gold"),
+        _fmt_int(int(cur.get("train_xp_gain", 80))), t("cmd.xp")
+    ]
+    cmd_star_button.text = "%s %s" % [t("cmd.star_up"), _fmt_int(stars + 1)]
+    cmd_star_button.disabled = not bool(cur.get("can_star_upgrade", false)) or cmd_busy or stars >= 5
+    cmd_star_cost_label.text = "%s: %s %s + %s %s • %s %s" % [
+        t("cmd.cost"),
+        _fmt_int(int(cur.get("star_stone_cost", 0))), t("sim.resource_stone"),
+        _fmt_int(int(cur.get("star_gold_cost", 0))), t("sim.resource_gold"),
+        t("cmd.need_level"), _fmt_int(int(cur.get("star_required_level", 1)))
+    ]
+    # stats with animated counter
+    for stat_key in CMD_STAT_KEYS:
+        var target := int(cur.get(stat_key, 0))
+        var lbl: Label = cmd_stat_value[stat_key]
+        if cmd_stat_tweens.has(stat_key):
+            var old: Tween = cmd_stat_tweens[stat_key]
+            if old != null and old.is_valid():
+                old.kill()
+        if animate_stats:
+            var from := float(cmd_stat_shown.get(stat_key, 0))
+            var tw := create_tween()
+            tw.tween_method(func(v: float) -> void:
+                cmd_stat_shown[stat_key] = int(v)
+                lbl.text = _fmt_int(int(v))
+            , from, float(target), 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+            cmd_stat_tweens[stat_key] = tw
+        else:
+            cmd_stat_shown[stat_key] = target
+            lbl.text = _fmt_int(target)
+    if not cmd_status_is_error:
+        _set_cmd_status(t("cmd.live_connected") if city_live_connected else t("cmd.live_offline"), false)
+
+
+func cmd_level_label_text(cur: Dictionary) -> void:
+    cmd_meta_label.text = "%s %s • %s • %s" % [
+        t("cmd.level"), _fmt_int(int(cur.get("level", 1))),
+        t("cmd.rarity." + str(cur.get("rarity", "veteran"))),
+        t("cmd.role." + str(cur.get("role", "guardian")))
+    ]
+
+
+func _apply_commanders_copy() -> void:
+    if commanders_overlay == null:
+        return
+    cmd_title.text = t("cmd.title")
+    cmd_subtitle.text = t("cmd.subtitle")
+    cmd_close_button.text = t("shell.close")
+    cmd_roster_title.text = t("cmd.roster")
+    cmd_stats_title.text = t("cmd.stats_title")
+    cmd_actions_title.text = t("cmd.actions_title")
+    cmd_skills_title.text = t("cmd.skills_title")
+    cmd_talents_title.text = t("cmd.talents_title")
+    commanders_button.text = t("nav.commanders")
+    for ch in cmd_detail_col.get_children():
+        pass
+    # stat card labels live inside stat cards; rebuild labels via meta scan
+    for card in cmd_stat_value.values():
+        var lbl: Label = card
+        var parent := lbl.get_parent()
+        if parent != null and parent.get_child_count() > 0:
+            var title_lbl: Label = parent.get_child(0)
+            var key := ""
+            for sk in CMD_STAT_KEYS:
+                if cmd_stat_value[sk] == lbl:
+                    key = sk
+            if key != "":
+                title_lbl.text = t("cmd.stat." + key)
+    if cmd_skills_box != null:
+        _refresh_commanders_ui()
+        _update_commander_detail(false)
+
+
+func open_commanders(duration: float = 0.22) -> void:
+    if commanders_overlay == null:
+        return
+    commanders_overlay.visible = true
+    cmd_status_is_error = false
+    cmd_status_label.text = ""
+    _apply_commanders_copy()
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    cmd_cycle_accum = 0.0
+    commanders_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        commanders_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(commanders_overlay, "modulate.a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func close_commanders() -> void:
+    commanders_overlay.visible = false
+
+
+func _select_commander(template: String) -> void:
+    if _cmd_by_template(template).is_empty():
+        return
+    cmd_selected_template = template
+    _refresh_commanders_ui()
+    _update_commander_detail(true)
+    if cmd_status_is_error:
+        return
+
+
+func _set_cmd_status(text: String, is_error: bool) -> void:
+    if cmd_status_label == null:
+        return
+    cmd_status_is_error = is_error
+    cmd_status_label.text = text
+    cmd_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _cmd_send_intent(intent: Dictionary) -> Dictionary:
+    if _gate_token == "":
+        _set_cmd_status(t("cmd.login_required"), true)
+        return {}
+    if not await _tcp_lock_acquire(5000):
+        _set_cmd_status(t("gate.offline"), true)
+        return {}
+    var req_id := "cmd_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": req_id,
+        "intent": intent,
+    }
+    if not _tcp_send(msg):
+        _tcp_lock_release()
+        _set_cmd_status(t("gate.offline"), true)
+        return {}
+    var reply: Dictionary = await _await_reply(5000)
+    _tcp_lock_release()
+    if not reply.has("response"):
+        _set_cmd_status(t("gate.failed"), true)
+        return {}
+    var resp: Dictionary = reply["response"]
+    if bool(resp.get("ok", false)):
+        if resp.get("snapshot") is Dictionary:
+            _apply_city_snapshot(resp["snapshot"])
+        _set_cmd_status(t("cmd.action_ok"), false)
+        return resp
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    _set_cmd_status(str(err.get("fa" if _is_rtl() else "en", t("gate.failed"))), true)
+    return resp
+
+
+func _commander_selected_id() -> int:
+    var cur: Dictionary = _cmd_current()
+    return int(cur.get("id", 0))
+
+
+func _on_cmd_active_pressed() -> void:
+    var id := _commander_selected_id()
+    if id <= 0 or cmd_busy:
+        return
+    cmd_busy = true
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _cmd_send_intent({"type": "set_active_commander", "commander": id})
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+
+
+func _on_cmd_train_pressed() -> void:
+    var id := _commander_selected_id()
+    if id <= 0 or cmd_busy:
+        return
+    cmd_busy = true
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _cmd_send_intent({"type": "train_commander", "commander": id})
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(true)
+
+
+func _on_cmd_star_pressed() -> void:
+    var id := _commander_selected_id()
+    if id <= 0 or cmd_busy:
+        return
+    cmd_busy = true
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _cmd_send_intent({"type": "star_upgrade_commander", "commander": id})
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(true)
+
+
+func _on_cmd_skill_pressed(idx: int) -> void:
+    var id := _commander_selected_id()
+    if id <= 0 or cmd_busy:
+        return
+    cmd_busy = true
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _cmd_send_intent({"type": "upgrade_skill", "commander": id, "skill": idx})
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+
+
+func _on_cmd_talent_pressed(idx: int) -> void:
+    var id := _commander_selected_id()
+    if id <= 0 or cmd_busy:
+        return
+    cmd_busy = true
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _cmd_send_intent({"type": "unlock_talent", "commander": id, "talent": idx})
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(true)
+
+
+func _run_cmd_cli_action(action: String) -> void:
+    var id := _commander_selected_id()
+    if id <= 0:
+        return
+    var parts := action.split(":")
+    var kind := parts[0]
+    var arg := int(parts[1]) if parts.size() > 1 and parts[1].is_valid_int() else 0
+    match kind:
+        "train":
+            await _cmd_send_intent({"type": "train_commander", "commander": id})
+        "star":
+            await _cmd_send_intent({"type": "star_upgrade_commander", "commander": id})
+        "skill":
+            await _cmd_send_intent({"type": "upgrade_skill", "commander": id, "skill": arg})
+        "talent":
+            await _cmd_send_intent({"type": "unlock_talent", "commander": id, "talent": arg})
+        "active":
+            await _cmd_send_intent({"type": "set_active_commander", "commander": id})
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+
+
+func _run_commander_live_playtest() -> bool:
+    if _gate_token == "":
+        print("CMD_PLAYTEST_NO_TOKEN")
+        return false
+    _select_commander("farrokh")
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    var farrokh: Dictionary = _cmd_current()
+    if farrokh.is_empty():
+        print("CMD_PLAYTEST_NO_FARROKH")
+        return false
+    var id := int(farrokh.get("id", 0))
+    var start_gold := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    for i in 3:
+        var r: Dictionary = await _cmd_send_intent({"type": "train_commander", "commander": id})
+        if not bool(r.get("ok", false)):
+            print("CMD_TRAIN_FAIL %s" % str(r))
+            return false
+    farrokh = _cmd_current()
+    if int(farrokh.get("level", 0)) < 4:
+        print("CMD_LEVEL_FAIL level=%d" % int(farrokh.get("level", 0)))
+        return false
+    var gold_after_train := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    if gold_after_train >= start_gold:
+        print("CMD_COST_FAIL gold %d->%d" % [start_gold, gold_after_train])
+        return false
+    var r_skill: Dictionary = await _cmd_send_intent({"type": "upgrade_skill", "commander": id, "skill": 1})
+    farrokh = _cmd_current()
+    var skills: Array = farrokh.get("skill_levels", [])
+    if not bool(r_skill.get("ok", false)) or skills.size() < 2 or int(skills[1]) != 2:
+        print("CMD_SKILL_FAIL %s" % str(r_skill))
+        return false
+    var r_star: Dictionary = await _cmd_send_intent({"type": "star_upgrade_commander", "commander": id})
+    farrokh = _cmd_current()
+    if not bool(r_star.get("ok", false)) or int(farrokh.get("stars", 0)) != 1:
+        print("CMD_STAR_FAIL %s" % str(r_star))
+        return false
+    var r_talent: Dictionary = await _cmd_send_intent({"type": "unlock_talent", "commander": id, "talent": 1})
+    farrokh = _cmd_current()
+    var talents: Array = farrokh.get("talents_unlocked", [])
+    if not bool(r_talent.get("ok", false)) or talents.size() < 2 or not bool(talents[1]):
+        print("CMD_TALENT_FAIL %s" % str(r_talent))
+        return false
+    var r_locked: Dictionary = await _cmd_send_intent({"type": "unlock_talent", "commander": id, "talent": 2})
+    var err: Dictionary = r_locked.get("error", {}) if r_locked.get("error") is Dictionary else {}
+    if bool(r_locked.get("ok", true)) or str(err.get("code", "")) != "E_TALENT_LOCKED":
+        print("CMD_LOCKED_FAIL %s" % str(r_locked))
+        return false
+    _select_commander("shapur")
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    var shapur_id := _commander_selected_id()
+    var r_active: Dictionary = await _cmd_send_intent({"type": "set_active_commander", "commander": shapur_id})
+    if not bool(r_active.get("ok", false)) or int(sim_data.get("active_commander", -1)) != shapur_id:
+        print("CMD_ACTIVE_FAIL %s" % str(r_active))
+        return false
+    _select_commander("farrokh")
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
+    await _city_sync_async()
+    farrokh = _cmd_current()
+    var final_skills: Array = farrokh.get("skill_levels", [0, 0])
+    print("COMMANDER_LIVE_PLAYTEST_DETAIL level=%d stars=%d skill=%d talents=%s active_shapur=true typed_locked_error=true" % [
+        int(farrokh.get("level", 0)), int(farrokh.get("stars", 0)),
+        int(final_skills[1]),
+        str(farrokh.get("talents_unlocked", []))
+    ])
+    return true
 
 
 func _build_gate_overlay() -> void:
@@ -2871,6 +3875,7 @@ func _apply_copy() -> void:
     _apply_gate_copy()
     _apply_map_copy()
     _apply_city_copy()
+    _apply_commanders_copy()
 
 
 func _toggle_language() -> void:

@@ -1,7 +1,7 @@
 //! Deterministic simulation core: fixed ticks, resources, timers, production
 //! and march math. All arithmetic is integer-only and independent of wall time.
 
-use crate::{IdempotencyKey, TnsError, PROTOCOL_VERSION};
+use crate::{Commander, CommanderView, IdempotencyKey, TnsError, PROTOCOL_VERSION};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -502,6 +502,12 @@ pub struct SimState {
     pub cities: BTreeMap<PlayerId, CityState>,
     pub marches: BTreeMap<u64, March>,
     next_march_id: u64,
+    #[serde(default)]
+    pub commanders: BTreeMap<u32, Commander>,
+    #[serde(default)]
+    pub active_commander: BTreeMap<PlayerId, u32>,
+    #[serde(default)]
+    next_commander_id: u32,
 }
 
 impl Default for SimState {
@@ -521,13 +527,37 @@ impl SimState {
     pub fn with_player(player_id: PlayerId) -> Self {
         let mut cities = BTreeMap::new();
         cities.insert(player_id, CityState::starter(player_id));
-        Self {
+        let mut sim = Self {
             tick: 0,
             config: SimConfig::default(),
             cities,
             marches: BTreeMap::new(),
             next_march_id: 1,
+            commanders: BTreeMap::new(),
+            active_commander: BTreeMap::new(),
+            next_commander_id: 1,
+        };
+        sim.seed_commanders(player_id);
+        sim
+    }
+
+    fn seed_commanders(&mut self, player_id: PlayerId) {
+        if self.commanders.values().any(|c| c.owner == player_id) {
+            return;
         }
+        let first_id = self.next_commander_id;
+        for commander in Commander::starter_roster(player_id, first_id) {
+            let id = commander.id;
+            self.commanders.insert(id, commander);
+        }
+        self.next_commander_id = self
+            .commanders
+            .keys()
+            .copied()
+            .max()
+            .unwrap_or(0)
+            .saturating_add(1);
+        self.active_commander.entry(player_id).or_insert(first_id);
     }
 
     #[must_use]
@@ -545,9 +575,109 @@ impl SimState {
     }
 
     pub fn add_player(&mut self, player_id: PlayerId) -> &mut CityState {
-        self.cities
+        let _ = self
+            .cities
             .entry(player_id)
-            .or_insert_with(|| CityState::starter(player_id))
+            .or_insert_with(|| CityState::starter(player_id));
+        self.seed_commanders(player_id);
+        self.cities
+            .get_mut(&player_id)
+            .expect("player city exists after insert")
+    }
+
+    fn commander_mut(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+    ) -> Result<&mut Commander, TnsError> {
+        let c = self
+            .commanders
+            .get_mut(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        Ok(c)
+    }
+
+    pub fn train_commander(&mut self, player: PlayerId, commander: u32) -> Result<(), TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        let c = self
+            .commanders
+            .get_mut(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        c.train(&mut city.resources)
+    }
+
+    pub fn upgrade_commander_skill(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+        skill: u8,
+    ) -> Result<(), TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        let c = self
+            .commanders
+            .get_mut(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        c.upgrade_skill(skill, &mut city.resources)
+    }
+
+    pub fn star_upgrade_commander(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+    ) -> Result<(), TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        let c = self
+            .commanders
+            .get_mut(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        c.star_upgrade(&mut city.resources)
+    }
+
+    pub fn unlock_commander_talent(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+        talent: u8,
+    ) -> Result<(), TnsError> {
+        let c = self.commander_mut(player, commander)?;
+        c.unlock_talent(talent)
+    }
+
+    pub fn set_active_commander(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+    ) -> Result<(), TnsError> {
+        let c = self
+            .commanders
+            .get(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        self.active_commander.insert(player, commander);
+        Ok(())
     }
 
     #[must_use]
@@ -765,6 +895,13 @@ impl SimState {
                 troops: m.troops,
             })
             .collect();
+        let active = self.active_commander.get(&player).copied();
+        let commanders = self
+            .commanders
+            .values()
+            .filter(|c| c.owner == player)
+            .map(|c| c.view(Some(c.id) == active))
+            .collect();
         Ok(SimSnapshot {
             protocol_version: PROTOCOL_VERSION,
             tick: self.tick,
@@ -774,6 +911,8 @@ impl SimState {
             buildings,
             marches,
             garrison: city.troops,
+            commanders,
+            active_commander: active,
             state_hash: format!("{:016x}", self.state_hash()),
         })
     }
@@ -830,6 +969,8 @@ pub struct SimSnapshot {
     pub buildings: Vec<BuildingView>,
     pub marches: Vec<MarchView>,
     pub garrison: TroopCounts,
+    pub commanders: Vec<CommanderView>,
+    pub active_commander: Option<u32>,
     pub state_hash: String,
 }
 
@@ -846,6 +987,23 @@ pub enum GameIntent {
         to: WorldPos,
         troops: TroopCounts,
     },
+    TrainCommander {
+        commander: u32,
+    },
+    UpgradeSkill {
+        commander: u32,
+        skill: u8,
+    },
+    StarUpgradeCommander {
+        commander: u32,
+    },
+    UnlockTalent {
+        commander: u32,
+        talent: u8,
+    },
+    SetActiveCommander {
+        commander: u32,
+    },
 }
 
 impl GameIntent {
@@ -855,6 +1013,11 @@ impl GameIntent {
             Self::Ping => "ping",
             Self::StartUpgrade { .. } => "start_upgrade",
             Self::StartMarch { .. } => "start_march",
+            Self::TrainCommander { .. } => "train_commander",
+            Self::UpgradeSkill { .. } => "upgrade_skill",
+            Self::StarUpgradeCommander { .. } => "star_upgrade_commander",
+            Self::UnlockTalent { .. } => "unlock_talent",
+            Self::SetActiveCommander { .. } => "set_active_commander",
         }
     }
 }
@@ -885,6 +1048,26 @@ impl SimState {
                     player_id: player,
                     to: at,
                 }])
+            }
+            GameIntent::TrainCommander { commander } => {
+                self.train_commander(player, *commander)?;
+                Ok(Vec::new())
+            }
+            GameIntent::UpgradeSkill { commander, skill } => {
+                self.upgrade_commander_skill(player, *commander, *skill)?;
+                Ok(Vec::new())
+            }
+            GameIntent::StarUpgradeCommander { commander } => {
+                self.star_upgrade_commander(player, *commander)?;
+                Ok(Vec::new())
+            }
+            GameIntent::UnlockTalent { commander, talent } => {
+                self.unlock_commander_talent(player, *commander, *talent)?;
+                Ok(Vec::new())
+            }
+            GameIntent::SetActiveCommander { commander } => {
+                self.set_active_commander(player, *commander)?;
+                Ok(Vec::new())
             }
         }
     }

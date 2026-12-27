@@ -184,6 +184,38 @@ func _initialize() -> void:
     check(menu.city_cost_label.text.find("Cost") >= 0, "en upgrade cost shown")
     menu.close_city()
 
+    # Stage 06: royal commanders (stars, skills, talents) from authoritative snapshot
+    menu.set_locale("fa", 0.0)
+    menu.open_commanders(0.0)
+    await process_frame
+    check(menu.commanders_overlay.visible, "commanders overlay opens")
+    check(menu.cmd_title.text == "فرماندهان پادشاهی", "fa commanders title")
+    check(menu.cmd_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa commanders RTL")
+    check(menu.commanders_button.text == "فرماندهان", "fa commanders top button")
+    check(menu.cmd_data.size() == 4, "four commanders from Rust snapshot")
+    check(menu.cmd_name_label.text == "اردشیر", "fa ardeshir selected by default")
+    check(menu.cmd_star_icons.size() == 5, "five star slots rendered")
+    check(menu.cmd_skills_box.get_child_count() == 4, "four skills rendered")
+    check(menu.cmd_talents_grid.get_child_count() == 4, "four talents rendered")
+    check(menu.cmd_stat_shown.get("attack", 0) > 0, "commander stats populated")
+    menu._select_commander("farrokh")
+    await process_frame
+    check(menu.cmd_name_label.text == "فرخ", "fa selecting farrokh updates hero")
+    check(menu.cmd_xp_bar.value >= 0.0 and menu.cmd_xp_bar.value <= 1.0, "xp bar in bounds")
+    menu._select_commander("ardeshir")
+    menu.close_commanders()
+    check(not menu.commanders_overlay.visible, "commanders overlay closes")
+
+    menu.set_locale("en", 0.0)
+    menu.open_commanders(0.0)
+    await process_frame
+    check(menu.cmd_title.text == "Royal Commanders", "en commanders title")
+    check(menu.cmd_title.text_direction == Control.TEXT_DIRECTION_LTR, "en commanders LTR")
+    check(menu.commanders_button.text == "Commanders", "en commanders top button")
+    check(menu.cmd_name_label.text == "Ardeshir", "en selected commander name")
+    check(menu.cmd_points_label.text.find("Talent points") >= 0, "en talent points label")
+    menu.close_commanders()
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

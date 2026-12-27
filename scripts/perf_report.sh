@@ -10,6 +10,7 @@ if [ "${2:-}" = "sim" ]; then SCREEN_ARG="--screen=sim"; fi
 if [ "${2:-}" = "map" ]; then SCREEN_ARG="--screen=map"; STAGE_LABEL="stage-03"; fi
 if [ "${2:-}" = "city" ]; then SCREEN_ARG="--screen=city"; STAGE_LABEL="stage-04"; fi
 if [ "${2:-}" = "city05" ]; then SCREEN_ARG="--screen=city"; STAGE_LABEL="stage-05"; fi
+if [ "${2:-}" = "commanders" ]; then SCREEN_ARG="--screen=commanders"; STAGE_LABEL="stage-06"; fi
 mkdir -p "$(dirname "$OUT_JSON")"
 OUT_JSON="$(cd "$(dirname "$OUT_JSON")" && pwd)/$(basename "$OUT_JSON")"
 GODOT_BIN="${GODOT_BIN:-/root/tools/godot/Godot_v4.8-stable_linux.x86_64}"

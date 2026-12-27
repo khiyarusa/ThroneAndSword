@@ -276,6 +276,23 @@ def caravan():
     return "\n".join(parts)
 
 
+
+def star_icon():
+    cx, cy = 32, 32
+    pts = star_points(cx, cy, 28, 12, 5, -math.pi / 2)
+    return "\n".join([
+        '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">',
+        "<defs>",
+        '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">',
+        f'<stop offset="0" stop-color="{GOLD_LIGHT}"/>',
+        f'<stop offset="1" stop-color="{GOLD_DARK}"/>',
+        "</linearGradient>",
+        "</defs>",
+        f'<polygon points="{pts}" fill="url(#g)" stroke="#5C4510" stroke-width="2" stroke-linejoin="round"/>',
+        f'<polygon points="{star_points(cx, cy, 12, 6, 5, -math.pi / 2)}" fill="{GOLD_LIGHT}" opacity="0.55"/>',
+        "</svg>",
+    ])
+
 if __name__ == "__main__":
     (OUT / "emblem.svg").write_text(emblem(), encoding="utf-8")
     (OUT / "divider.svg").write_text(divider(), encoding="utf-8")
@@ -285,4 +302,5 @@ if __name__ == "__main__":
     (OUT / "banner.svg").write_text(banner(), encoding="utf-8")
     (OUT / "torch.svg").write_text(torch(), encoding="utf-8")
     (OUT / "caravan.svg").write_text(caravan(), encoding="utf-8")
-    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg, banner.svg, torch.svg, caravan.svg")
+    (OUT / "star.svg").write_text(star_icon(), encoding="utf-8")
+    print("wrote emblem.svg, divider.svg, backdrop.svg, pattern.svg, ember.svg, banner.svg, torch.svg, caravan.svg, star.svg")

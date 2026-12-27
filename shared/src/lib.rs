@@ -8,9 +8,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 
+pub mod commander;
 pub mod sim;
 pub mod world;
 
+pub use commander::*;
 pub use sim::*;
 pub use world::*;
 
@@ -114,6 +116,30 @@ pub enum TnsError {
     RateLimited,
     #[error("storage error: {0}")]
     Storage(String),
+    #[error("unknown commander")]
+    UnknownCommander,
+    #[error("commander belongs to another governor")]
+    CommanderNotOwned,
+    #[error("commander is at maximum level")]
+    CommanderMaxLevel,
+    #[error("commander is at maximum stars")]
+    CommanderMaxStars,
+    #[error("commander level or stars requirement not met")]
+    StarRequirementNotMet,
+    #[error("skill is at maximum level")]
+    SkillMaxLevel,
+    #[error("commander level requirement for skill not met")]
+    SkillRequirementNotMet,
+    #[error("no talent points available")]
+    InsufficientTalentPoints,
+    #[error("talent is locked behind stars")]
+    TalentLocked,
+    #[error("talent is already unlocked")]
+    TalentAlreadyUnlocked,
+    #[error("invalid skill index")]
+    InvalidSkill,
+    #[error("invalid talent index")]
+    InvalidTalent,
 }
 
 impl TnsError {
@@ -141,6 +167,18 @@ impl TnsError {
             Self::UsernameTaken => "E_USERNAME_TAKEN",
             Self::RateLimited => "E_RATE_LIMITED",
             Self::Storage(_) => "E_STORAGE",
+            Self::UnknownCommander => "E_UNKNOWN_COMMANDER",
+            Self::CommanderNotOwned => "E_COMMANDER_NOT_OWNED",
+            Self::CommanderMaxLevel => "E_COMMANDER_MAX_LEVEL",
+            Self::CommanderMaxStars => "E_COMMANDER_MAX_STARS",
+            Self::StarRequirementNotMet => "E_STAR_REQUIREMENT",
+            Self::SkillMaxLevel => "E_SKILL_MAX_LEVEL",
+            Self::SkillRequirementNotMet => "E_SKILL_REQUIREMENT",
+            Self::InsufficientTalentPoints => "E_TALENT_POINTS",
+            Self::TalentLocked => "E_TALENT_LOCKED",
+            Self::TalentAlreadyUnlocked => "E_TALENT_UNLOCKED",
+            Self::InvalidSkill => "E_INVALID_SKILL",
+            Self::InvalidTalent => "E_INVALID_TALENT",
         }
     }
 
@@ -224,6 +262,60 @@ impl TnsError {
             (Self::RateLimited, Locale::En) => "Too many requests. Please slow down.".to_owned(),
             (Self::Storage(_), Locale::Fa) => "خطای ذخیره‌سازی سرور.".to_owned(),
             (Self::Storage(_), Locale::En) => "Server storage error.".to_owned(),
+            (Self::UnknownCommander, Locale::Fa) => "این فرمانده شناخته نشد.".to_owned(),
+            (Self::UnknownCommander, Locale::En) => "Unknown commander.".to_owned(),
+            (Self::CommanderNotOwned, Locale::Fa) => "این فرمانده زیر فرمان شما نیست.".to_owned(),
+            (Self::CommanderNotOwned, Locale::En) => {
+                "That commander does not answer to you.".to_owned()
+            }
+            (Self::CommanderMaxLevel, Locale::Fa) => {
+                "این فرمانده به بالاترین سطح رسیده است.".to_owned()
+            }
+            (Self::CommanderMaxLevel, Locale::En) => {
+                "This commander is already at maximum level.".to_owned()
+            }
+            (Self::CommanderMaxStars, Locale::Fa) => {
+                "این فرمانده به بالاترین ستاره رسیده است.".to_owned()
+            }
+            (Self::CommanderMaxStars, Locale::En) => {
+                "This commander is already at maximum stars.".to_owned()
+            }
+            (Self::StarRequirementNotMet, Locale::Fa) => {
+                "برای ارتقای ستاره، سطح فرمانده کافی نیست.".to_owned()
+            }
+            (Self::StarRequirementNotMet, Locale::En) => {
+                "The commander level is too low for the next star.".to_owned()
+            }
+            (Self::SkillMaxLevel, Locale::Fa) => "این مهارت به بالاترین سطح رسیده است.".to_owned(),
+            (Self::SkillMaxLevel, Locale::En) => {
+                "This skill is already at maximum level.".to_owned()
+            }
+            (Self::SkillRequirementNotMet, Locale::Fa) => {
+                "برای ارتقای این مهارت، سطح فرمانده کافی نیست.".to_owned()
+            }
+            (Self::SkillRequirementNotMet, Locale::En) => {
+                "The commander level is too low for this skill.".to_owned()
+            }
+            (Self::InsufficientTalentPoints, Locale::Fa) => {
+                "امتیاز استعداد کافی ندارید.".to_owned()
+            }
+            (Self::InsufficientTalentPoints, Locale::En) => {
+                "Not enough talent points are available.".to_owned()
+            }
+            (Self::TalentLocked, Locale::Fa) => {
+                "این استعداد به ستاره‌های بیشتری نیاز دارد.".to_owned()
+            }
+            (Self::TalentLocked, Locale::En) => "This talent needs more stars.".to_owned(),
+            (Self::TalentAlreadyUnlocked, Locale::Fa) => {
+                "این استعداد پیش‌تر گشوده شده است.".to_owned()
+            }
+            (Self::TalentAlreadyUnlocked, Locale::En) => {
+                "This talent is already unlocked.".to_owned()
+            }
+            (Self::InvalidSkill, Locale::Fa) => "مهارت نامعتبر است.".to_owned(),
+            (Self::InvalidSkill, Locale::En) => "Invalid skill.".to_owned(),
+            (Self::InvalidTalent, Locale::Fa) => "استعداد نامعتبر است.".to_owned(),
+            (Self::InvalidTalent, Locale::En) => "Invalid talent.".to_owned(),
         }
     }
 }
