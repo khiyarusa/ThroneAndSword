@@ -86,6 +86,15 @@ var last_sprite_draws: int = 0
 var last_lod: int = 0
 var last_water_glints: int = 0
 
+# Stage 07 live world state (authoritative snapshot)
+var server_camps: Array = []
+var live_marches: Array = []
+var live_battles: Array = []
+var live_reports: Array = []
+var _march_interp: Dictionary = {}
+var _report_seen: Dictionary = {}
+var _report_flash: Dictionary = {}
+
 var _glints: Array = []
 var _birds: Array = []
 var _smoke: Array = []
@@ -111,6 +120,64 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
     _load_map(map_data)
     _build_motion_pools()
     focus_on_city()
+
+
+func update_world_state(snap: Dictionary) -> void:
+    if snap.is_empty():
+        return
+    server_camps = snap.get("camps", [])
+    live_battles = snap.get("battles", [])
+    live_reports = snap.get("reports_placeholder", snap.get("battle_reports", []))
+    var active_m: Array = []
+    var seen_ids: Dictionary = {}
+    for m in snap.get("marches", []):
+        if not m is Dictionary:
+            continue
+        var st := str(m.get("state", "outbound"))
+        if st != "outbound" and st != "at_battle":
+            continue
+        var mid := int(m.get("id", 0))
+        seen_ids[mid] = true
+        var target_p := int(m.get("progress_milli", 0))
+        var prev_p := target_p
+        if _march_interp.has(mid):
+            var old: Dictionary = _march_interp[mid]
+            prev_p = int(old.get("current", old.get("target", target_p)))
+            old["prev"] = prev_p
+            old["current"] = prev_p
+            old["target"] = target_p
+            old["recv_at"] = elapsed
+            old["from"] = m.get("from", old.get("from", {}))
+            old["to"] = m.get("to", old.get("to", {}))
+            old["state"] = st
+            old["troops"] = m.get("troops", {})
+            old["commander"] = m.get("commander", null)
+            _march_interp[mid] = old
+        else:
+            _march_interp[mid] = {
+                "id": mid,
+                "from": m.get("from", {}),
+                "to": m.get("to", {}),
+                "state": st,
+                "troops": m.get("troops", {}),
+                "commander": m.get("commander", null),
+                "prev": target_p,
+                "current": target_p,
+                "target": target_p,
+                "recv_at": elapsed,
+            }
+        active_m.append(_march_interp[mid])
+    for mid in _march_interp.keys():
+        if not seen_ids.has(mid):
+            _march_interp.erase(mid)
+    live_marches = active_m
+    for r in live_reports:
+        if r is Dictionary:
+            var rid := int(r.get("battle_id", 0))
+            if not _report_seen.has(rid):
+                _report_seen[rid] = true
+                _report_flash[rid] = {"pos": Vector2(float(r.get("x", 0)) + 0.5, float(r.get("y", 0)) + 0.5), "at": elapsed, "victory": bool(r.get("victory", false))}
+    queue_redraw()
 
 
 func set_locale_data(all_strings: Dictionary, is_rtl: bool) -> void:
@@ -470,6 +537,14 @@ func _draw() -> void:
             draw_texture_rect_region(sprites_tex, _feature_dest(cx, "palm_cluster", sscale), _sprite_rect("palm_cluster"))
             sprite_draws += 1
 
+    # Stage 07: marching columns, real-time battles and camp status overlays.
+    if draw_full_detail or lod == 1:
+        _draw_camp_status(vp_size, lod)
+        if draw_full_detail:
+            _draw_battles(vp_size)
+            _draw_marches(vp_size)
+            _draw_report_flashes(vp_size)
+
     # Living map motion: water glints, boats, caravans, smoke, banners, birds.
     if draw_motion and lod <= 1:
         last_water_glints = _draw_water_life(vp_size, lod)
@@ -530,6 +605,174 @@ func _draw_feature(center: Vector2, kind: String, feat: Dictionary, full_detail:
         var pulse2 := 0.5 + 0.5 * sin(elapsed * 2.4 + float(int(feat.get("id", 1))))
         if pulse2 > 0.78:
             draw_circle(center + Vector2(12.0, -18.0) * zoom, 2.2 * zoom, Color(1.0, 0.88, 0.48, 0.85))
+
+
+func _tile_center_screen(x: float, y: float) -> Vector2:
+    var iso := Vector2((x - y) * TILE_W * 0.5, (x + y + 1.0) * TILE_H * 0.5)
+    return iso_to_screen(iso)
+
+
+func _draw_camp_status(vp: Vector2, lod: int) -> void:
+    for c in server_camps:
+        if not c is Dictionary:
+            continue
+        var cx := float(c.get("x", 0)) + 0.5
+        var cy := float(c.get("y", 0)) + 0.5
+        var center := _tile_center_screen(cx, cy)
+        if center.x < -40.0 or center.y < -40.0 or center.x > vp.x + 40.0 or center.y > vp.y + 40.0:
+            continue
+        var defeated := bool(c.get("defeated", false))
+        var total := int(c.get("total_troops", 0))
+        var max_t := maxi(1, int(c.get("max_troops", 1)))
+        if defeated:
+            if lod == 0:
+                for i in 2:
+                    var ph := fposmod(elapsed * 0.25 + float(i) * 0.5, 1.0)
+                    draw_circle(center + Vector2(4.0, -24.0 - ph * 28.0) * zoom, (3.0 + ph * 5.0) * zoom, Color(0.35, 0.36, 0.40, (1.0 - ph) * 0.35))
+        elif total < max_t:
+            var bw := 46.0 * zoom
+            var bp := center + Vector2(-bw * 0.5, 12.0 * zoom)
+            draw_rect(Rect2(bp, Vector2(bw, 5.0 * zoom)), Color(0.04, 0.05, 0.07, 0.85), true)
+            draw_rect(Rect2(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(total) / float(max_t), 3.0 * zoom)), Color(0.66, 0.16, 0.15, 0.95), true)
+
+
+func _draw_marches(vp: Vector2) -> void:
+    for m in live_marches:
+        var state := str(m.get("state", "outbound"))
+        var from_d: Dictionary = m.get("from", {})
+        var to_d: Dictionary = m.get("to", {})
+        var from_t := Vector2(float(from_d.get("x", 0)) + 0.5, float(from_d.get("y", 0)) + 0.5)
+        var to_t := Vector2(float(to_d.get("x", 0)) + 0.5, float(to_d.get("y", 0)) + 0.5)
+        var prog := 0.0
+        if state == "at_battle":
+            prog = 1.0
+        else:
+            var recv := float(m.get("recv_at", elapsed))
+            var f := clampf((elapsed - recv) / 0.75, 0.0, 1.0)
+            var prev_p := float(m.get("prev", 0))
+            var targ_p: int = int(m.get("target", 0))
+            var cur := lerpf(prev_p, float(int(targ_p)), f)
+            m["current"] = cur
+            prog = cur / 1000.0
+        var p := from_t.lerp(to_t, clampf(prog, 0.0, 1.0))
+        var center := _tile_center_screen(p.x, p.y)
+        if center.x < -60.0 or center.y < -60.0 or center.x > vp.x + 60.0 or center.y > vp.y + 60.0:
+            continue
+        var dir_s := _tile_center_screen(to_t.x, to_t.y) - _tile_center_screen(from_t.x, from_t.y)
+        if dir_s.length() < 0.01:
+            dir_s = Vector2(1, 0)
+        var dir := dir_s.normalized()
+        var side := Vector2(-dir.y, dir.x)
+        # ground shadow
+        draw_circle(center + Vector2(0, 8.0 * zoom), 13.0 * zoom, Color(0.02, 0.04, 0.06, 0.28))
+        if state == "outbound":
+            # dust trail behind the column
+            for i in 2:
+                var ph := fposmod(elapsed * 1.4 + float(i) * 0.5, 1.0)
+                draw_circle(center - dir * ((22.0 + ph * 18.0) * zoom), (2.5 + ph * 4.0) * zoom, Color(0.78, 0.68, 0.50, (1.0 - ph) * 0.30))
+        # commander aura
+        var has_cmd: bool = m.get("commander", null) != null
+        if has_cmd:
+            var cpl := 0.5 + 0.5 * sin(elapsed * 4.0)
+            draw_arc(center + Vector2(0, 4.0 * zoom), 17.0 * zoom, 0.0, TAU, 16, Color(1.0, 0.78, 0.34, 0.45 + cpl * 0.3), 1.6 * zoom)
+        # three-soldier column with spear, shield and belt bobbing
+        for i in 3:
+            var off := (float(i) - 1.0) * 7.5 * zoom
+            var bob := absf(sin(elapsed * 8.5 + float(i) * 1.1)) * 1.8 * zoom
+            var sp := center + side * off - dir * (off * 0.6) - Vector2(0, bob)
+            draw_rect(Rect2(sp + Vector2(-3.0, -14.0) * zoom, Vector2(6.0, 12.0) * zoom), Color(0.28, 0.31, 0.35, 0.96))
+            draw_circle(sp + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.58, 0.42, 0.30, 0.98))
+            draw_rect(Rect2(sp + Vector2(-5.0, -13.0) * zoom, Vector2(10.0, 3.0) * zoom), Color(0.50, 0.08, 0.12, 0.95))
+            draw_line(sp + Vector2(5.0, -2.0) * zoom, sp + Vector2(8.0, -30.0) * zoom, Color(0.72, 0.55, 0.20, 0.95), maxf(1.0, 1.4 * zoom))
+            draw_circle(sp + Vector2(8.0, -31.0) * zoom, 1.7 * zoom, Color(0.90, 0.82, 0.55, 0.95))
+        # royal banner at the head of the column
+        var front := center + dir * (13.0 * zoom) + Vector2(0, -10.0 * zoom)
+        var wave := sin(elapsed * 3.6) * 0.35
+        draw_line(front, front + Vector2(0, -26.0 * zoom), Color(0.72, 0.55, 0.20, 0.95), maxf(1.2, 1.6 * zoom))
+        var w := 18.0 * zoom
+        var h := 11.0 * zoom
+        var top := front + Vector2(0, -26.0 * zoom)
+        draw_colored_polygon(PackedVector2Array([
+            top, top + Vector2(w, h * 0.25 + wave * h),
+            top + Vector2(w * 0.88, h * 0.6 + wave * h * 0.6),
+            top + Vector2(w, h + wave * h * 0.35), top + Vector2(0, h)
+        ]), Color(0.56, 0.10, 0.15, 0.96))
+        draw_circle(top + Vector2(0, 1.5 * zoom), 2.2 * zoom, Color(0.92, 0.76, 0.32, 0.95))
+
+
+func _draw_battles(vp: Vector2) -> void:
+    for b in live_battles:
+        if not b is Dictionary:
+            continue
+        var cx := float(b.get("x", 0)) + 0.5
+        var cy := float(b.get("y", 0)) + 0.5
+        var center := _tile_center_screen(cx, cy)
+        if center.x < -80.0 or center.y < -80.0 or center.x > vp.x + 80.0 or center.y > vp.y + 80.0:
+            continue
+        var round_n := int(b.get("round", 0))
+        var skill_on := bool(b.get("skill_round", false)) or (round_n > 0 and round_n % 3 == 0)
+        # commander skill ring and clash glow
+        var pulse := 0.5 + 0.5 * sin(elapsed * 6.5)
+        var ring_r := (30.0 + pulse * 7.0) * zoom
+        draw_arc(center + Vector2(0, 2.0 * zoom), ring_r, 0.0, TAU, 24, Color(1.0, 0.80, 0.34, 0.22 + pulse * 0.20), 1.6 * zoom)
+        if skill_on:
+            draw_arc(center + Vector2(0, 2.0 * zoom), (42.0 + pulse * 9.0) * zoom, 0.0, TAU, 28, Color(1.0, 0.86, 0.44, 0.72), 2.4 * zoom)
+            draw_circle(center + Vector2(0, -8.0 * zoom), 20.0 * zoom, Color(1.0, 0.72, 0.26, 0.12 + pulse * 0.08))
+        # attacking guards (left) and barbarian defenders (right)
+        for i in 3:
+            var bob_a := absf(sin(elapsed * 9.0 + float(i) * 0.9)) * 2.0 * zoom
+            var bob_d := absf(sin(elapsed * 7.5 + float(i) * 1.3)) * 2.0 * zoom
+            var ap := center + Vector2(-24.0 * zoom, (float(i) - 1.0) * 9.0 * zoom - bob_a)
+            var dp := center + Vector2(24.0 * zoom, (float(i) - 1.0) * 9.0 * zoom - bob_d)
+            draw_rect(Rect2(ap + Vector2(-3.0, -14.0) * zoom, Vector2(6.0, 12.0) * zoom), Color(0.30, 0.32, 0.36, 0.97))
+            draw_circle(ap + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.62, 0.45, 0.32, 0.98))
+            draw_rect(Rect2(ap + Vector2(-6.0, -12.0) * zoom, Vector2(5.0, 10.0) * zoom), Color(0.52, 0.08, 0.12, 0.96))
+            draw_line(ap + Vector2(3.0, -8.0) * zoom, ap + Vector2(9.0, -17.0) * zoom, Color(0.78, 0.80, 0.84, 0.95), maxf(1.0, 1.4 * zoom))
+            draw_rect(Rect2(dp + Vector2(-3.0, -14.0) * zoom, Vector2(7.0, 12.0) * zoom), Color(0.24, 0.18, 0.13, 0.97))
+            draw_circle(dp + Vector2(0, -17.0) * zoom, 3.4 * zoom, Color(0.40, 0.29, 0.21, 0.98))
+            draw_line(dp + Vector2(-3.0, -12.0) * zoom, dp + Vector2(-11.0, -19.0) * zoom, Color(0.46, 0.46, 0.48, 0.95), maxf(1.2, 1.8 * zoom))
+        # wheeling arrows from attacker to defender
+        for i in 3:
+            var ph := fposmod(elapsed * 1.5 + float(i) * 0.33, 1.0)
+            var start := center + Vector2(-36.0, -24.0 - float(i) * 5.0) * zoom
+            var end := center + Vector2(24.0, 2.0 + float(i) * 4.0) * zoom
+            var mid := start.lerp(end, ph) + Vector2(0, -12.0 * sin(ph * PI) * zoom)
+            var dir2 := (end - start).normalized()
+            draw_line(mid, mid + dir2 * 6.0 * zoom, Color(0.90, 0.84, 0.68, 0.85 * sin(ph * PI)), maxf(1.0, 1.2 * zoom))
+        # clash sparks
+        for i in 4:
+            var a := elapsed * 2.4 + float(i) * 1.57
+            var rr := (6.0 + 5.0 * sin(elapsed * 5.0 + float(i))) * zoom
+            var sp := center + Vector2(cos(a) * rr, sin(a) * rr * 0.6 - 8.0 * zoom)
+            draw_circle(sp, 2.4 * zoom, Color(1.0, 0.82, 0.38, 0.55 + 0.35 * sin(a * 2.0)))
+        # health bars: attacker (gold/crimson) and defender (dark red)
+        var at := int(b.get("attacker_total", 0))
+        var am := maxi(1, int(b.get("attacker_max", 1)))
+        var dt := int(b.get("defender_total", 0))
+        var dm := maxi(1, int(b.get("defender_max", 1)))
+        var bw := 62.0 * zoom
+        var bp := center + Vector2(-bw * 0.5, -48.0 * zoom)
+        draw_rect(Rect2(bp, Vector2(bw, 5.0 * zoom)), Color(0.03, 0.04, 0.06, 0.92), true)
+        draw_rect(Rect2(bp + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(at) / float(am), 3.0 * zoom)), Color(0.88, 0.70, 0.28, 0.96), true)
+        var bp2 := bp + Vector2(0, 7.0 * zoom)
+        draw_rect(Rect2(bp2, Vector2(bw, 5.0 * zoom)), Color(0.03, 0.04, 0.06, 0.92), true)
+        draw_rect(Rect2(bp2 + Vector2(1, 1) * zoom, Vector2((bw - 2.0 * zoom) * float(dt) / float(dm), 3.0 * zoom)), Color(0.68, 0.14, 0.14, 0.96), true)
+        draw_rect(Rect2(bp, Vector2(bw, 12.0 * zoom)), Color(0.86, 0.68, 0.28, 0.60), false, 1.0 * zoom)
+
+
+func _draw_report_flashes(vp: Vector2) -> void:
+    for rid in _report_flash.keys():
+        var rf: Dictionary = _report_flash[rid]
+        var age := elapsed - float(rf.get("at", elapsed))
+        if age < 0.0 or age > 1.6:
+            continue
+        var p: Vector2 = rf["pos"]
+        var center := _tile_center_screen(p.x, p.y)
+        if center.x < -60.0 or center.x > vp.x + 60.0 or center.y < -60.0 or center.y > vp.y + 60.0:
+            continue
+        var t := age / 1.6
+        var col := Color(1.0, 0.82, 0.36, (1.0 - t) * 0.85) if bool(rf.get("victory", true)) else Color(0.78, 0.22, 0.22, (1.0 - t) * 0.8)
+        draw_arc(center + Vector2(0, 2.0) * zoom, (24.0 + t * 46.0) * zoom, 0.0, TAU, 24, col, (2.4 - t * 1.4) * zoom)
 
 
 func _draw_tile_outline(tile: Vector2i, color: Color, width: float) -> void:

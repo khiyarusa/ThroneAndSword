@@ -135,6 +135,17 @@ var map_center_button: Button
 var map_close_button: Button
 var map_hud_accum: float = 0.0
 var map_opened: bool = false
+var map_march_label: Label
+var map_send_button: Button
+var map_status_label: Label
+var map_troop_labels: Dictionary = {}
+var map_troop_minus: Dictionary = {}
+var map_troop_plus: Dictionary = {}
+var map_troop_sel: Dictionary = {"infantry": 80, "archer": 50, "cavalry": 25}
+var map_camp_id: int = 0
+var map_camp_tile: Vector2i = Vector2i(-1, -1)
+var map_seen_reports: Dictionary = {}
+var map_status_is_error: bool = false
 var city_button: Button
 var city_overlay: Control
 var city_view: Control
@@ -210,6 +221,8 @@ var _portrait_cache: Dictionary = {}
 const CMD_ORDER := ["ardeshir", "shapur", "farrokh", "kianoush"]
 const CMD_STAT_KEYS := ["attack", "defense", "health", "march_speed_bps", "command_capacity"]
 var stage_label: String = "stage-02"
+var perf_samples: int = 120
+var motion_warmup: int = 12
 
 
 func _ready() -> void:
@@ -234,10 +247,11 @@ func _process(delta: float) -> void:
             _update_map_hud()
     if city_overlay != null and city_overlay.visible:
         city_clouds_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
-    if (city_overlay != null and city_overlay.visible) or (commanders_overlay != null and commanders_overlay.visible):
+    if (city_overlay != null and city_overlay.visible) or (commanders_overlay != null and commanders_overlay.visible) or (map_overlay != null and map_overlay.visible):
         if _gate_token != "" and not city_sync_busy:
+            var sync_interval := 0.55 if (map_overlay != null and map_overlay.visible) else 1.5
             city_sync_accum += delta
-            if city_sync_accum >= 1.5:
+            if city_sync_accum >= sync_interval:
                 city_sync_accum = 0.0
                 _city_sync_async()
     if commanders_overlay != null and commanders_overlay.visible:
@@ -292,6 +306,10 @@ func _handle_cli() -> void:
     var gate_order := false
     var playtest := false
     var open_map_flag := false
+    var map_march := ""
+    var map_wait := 0.0
+    var map_wait_battle := false
+    var playtest_battle := false
     var open_city_flag := false
     var open_commanders_flag := false
     var cmd_commander := ""
@@ -318,6 +336,14 @@ func _handle_cli() -> void:
             open_gate_flag = true
         elif arg == "--screen=map":
             open_map_flag = true
+        elif arg.begins_with("--map-march="):
+            map_march = arg.trim_prefix("--map-march=")
+        elif arg.begins_with("--map-wait="):
+            map_wait = float(arg.trim_prefix("--map-wait="))
+        elif arg == "--map-wait-battle":
+            map_wait_battle = true
+        elif arg == "--playtest-battle":
+            playtest_battle = true
         elif arg == "--screen=city":
             open_city_flag = true
         elif arg == "--screen=commanders":
@@ -354,6 +380,10 @@ func _handle_cli() -> void:
             motion_dir = arg.trim_prefix("--motion-dir=")
         elif arg.begins_with("--motion-frames="):
             motion_frames = int(arg.trim_prefix("--motion-frames="))
+        elif arg.begins_with("--motion-warmup="):
+            motion_warmup = maxi(0, int(arg.trim_prefix("--motion-warmup=")))
+        elif arg.begins_with("--perf-samples="):
+            perf_samples = maxi(4, int(arg.trim_prefix("--perf-samples=")))
     if open_settings_flag:
         open_settings(0.0)
     if open_sim_flag:
@@ -403,6 +433,49 @@ func _handle_cli() -> void:
                 print("CITY_LIVE_PLAYTEST_%s" % ("PASS" if pt_ok else "FAIL"))
                 get_tree().quit(0 if pt_ok else 1)
                 return
+        if open_map_flag and _gate_token != "":
+            open_map(0.0)
+            await _city_sync_async()
+            if map_march != "":
+                var target_id := 1
+                if map_march.is_valid_int():
+                    target_id = int(map_march)
+                var camp_ok: bool = _select_map_camp_by_id(target_id)
+                if not camp_ok:
+                    for c in sim_data.get("camps", []):
+                        if c is Dictionary and not bool(c.get("defeated", false)):
+                            target_id = int(c.get("id", 0))
+                            _select_map_camp_by_id(target_id)
+                            break
+                if map_view != null and map_camp_tile.x >= 0:
+                    map_view.cam_iso = Vector2((float(map_camp_tile.x) - float(map_camp_tile.y)) * 64.0, (float(map_camp_tile.x) + float(map_camp_tile.y) + 1.0) * 32.0)
+                    map_view.cam_iso.y -= 30.0
+                    map_view.zoom = 1.45
+                    map_view.queue_redraw()
+                var sent_ok: bool = await _send_map_march_selected()
+                if (map_wait_battle or playtest_battle) and sent_ok:
+                    for _i in 90:
+                        await get_tree().create_timer(0.1).timeout
+                        await _city_sync_async()
+                        if playtest_battle:
+                            if not sim_data.get("battle_reports", []).is_empty() or _has_new_battle_report():
+                                break
+                        else:
+                            if not sim_data.get("battles", []).is_empty():
+                                break
+                    if map_wait > 0.0:
+                        await get_tree().create_timer(map_wait).timeout
+                        await _city_sync_async()
+                    else:
+                        await get_tree().create_timer(0.18).timeout
+                elif map_wait > 0.0:
+                    await get_tree().create_timer(map_wait).timeout
+                    await _city_sync_async()
+            if playtest_battle:
+                var bok: bool = await _run_battle_live_playtest()
+                print("BATTLE_LIVE_PLAYTEST_%s" % ("PASS" if bok else "FAIL"))
+                get_tree().quit(0 if bok else 1)
+                return
         if open_commanders_flag and _gate_token != "":
             open_commanders(0.0)
             await _city_sync_async()
@@ -450,7 +523,7 @@ func _run_perf_report(path: String) -> void:
     for i in 12:
         await get_tree().process_frame
     var started := Time.get_ticks_usec()
-    for i in 120:
+    for i in perf_samples:
         await get_tree().process_frame
         samples.append(get_process_delta_time() * 1000.0)
     var elapsed_ms := float(Time.get_ticks_usec() - started) / 1000.0
@@ -494,7 +567,7 @@ func _run_perf_report(path: String) -> void:
 
 func _run_motion_capture(dir: String, frame_count: int) -> void:
     DirAccess.make_dir_recursive_absolute(dir)
-    for i in 12:
+    for i in motion_warmup:
         await get_tree().process_frame
     for i in frame_count:
         await RenderingServer.frame_post_draw
@@ -1562,7 +1635,7 @@ func _build_map_overlay() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -72
+    bottom_margin.offset_top = -142
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     bottom_margin.add_theme_constant_override("margin_left", 24)
     bottom_margin.add_theme_constant_override("margin_right", 24)
@@ -1573,20 +1646,73 @@ func _build_map_overlay() -> void:
     bottom_panel.name = "MapBottomPanel"
     bottom_panel.add_theme_stylebox_override("panel", _map_hud_style())
     bottom_margin.add_child(bottom_panel)
+    var bottom_col := VBoxContainer.new()
+    bottom_col.add_theme_constant_override("separation", 6)
+    bottom_panel.add_child(bottom_col)
     var bottom_row := HBoxContainer.new()
     bottom_row.add_theme_constant_override("separation", 18)
-    bottom_panel.add_child(bottom_row)
+    bottom_col.add_child(bottom_row)
     map_selected_label = Label.new()
     map_selected_label.name = "MapSelectedLabel"
     map_selected_label.add_theme_color_override("font_color", _color("gold_400"))
-    map_selected_label.add_theme_font_size_override("font_size", 14)
+    map_selected_label.add_theme_font_size_override("font_size", 13)
     bottom_row.add_child(map_selected_label)
     map_legend_label = Label.new()
     map_legend_label.name = "MapLegendLabel"
     map_legend_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     map_legend_label.add_theme_color_override("font_color", _color("text_muted"))
-    map_legend_label.add_theme_font_size_override("font_size", 13)
+    map_legend_label.add_theme_font_size_override("font_size", 12)
     bottom_row.add_child(map_legend_label)
+    var march_row := HBoxContainer.new()
+    march_row.name = "MapMarchRow"
+    march_row.add_theme_constant_override("separation", 8)
+    bottom_col.add_child(march_row)
+    map_march_label = Label.new()
+    map_march_label.name = "MapMarchLabel"
+    map_march_label.custom_minimum_size = Vector2(300, 0)
+    map_march_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    map_march_label.add_theme_font_size_override("font_size", 13)
+    march_row.add_child(map_march_label)
+    for kind in ["infantry", "archer", "cavalry"]:
+        var minus := Button.new()
+        minus.custom_minimum_size = Vector2(32, 34)
+        minus.focus_mode = Control.FOCUS_NONE
+        minus.text = "−"
+        minus.pressed.connect(_on_map_troop_adjust.bind(kind, -10))
+        march_row.add_child(minus)
+        map_troop_minus[kind] = minus
+        var tname := Label.new()
+        tname.add_theme_color_override("font_color", _color("text_muted"))
+        tname.add_theme_font_size_override("font_size", 11)
+        tname.set_meta("troop_kind", kind)
+        march_row.add_child(tname)
+        var cnt := Label.new()
+        cnt.custom_minimum_size = Vector2(46, 0)
+        cnt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        cnt.add_theme_color_override("font_color", _color("gold_400"))
+        cnt.add_theme_font_size_override("font_size", 14)
+        march_row.add_child(cnt)
+        map_troop_labels[kind] = cnt
+        var plus := Button.new()
+        plus.custom_minimum_size = Vector2(32, 34)
+        plus.focus_mode = Control.FOCUS_NONE
+        plus.text = "+"
+        plus.pressed.connect(_on_map_troop_adjust.bind(kind, 10))
+        march_row.add_child(plus)
+        map_troop_plus[kind] = plus
+    map_send_button = Button.new()
+    map_send_button.name = "MapSendButton"
+    map_send_button.custom_minimum_size = Vector2(150, 36)
+    map_send_button.focus_mode = Control.FOCUS_NONE
+    map_send_button.pressed.connect(_on_map_send_march_pressed)
+    march_row.add_child(map_send_button)
+    map_status_label = Label.new()
+    map_status_label.name = "MapStatusLabel"
+    map_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    map_status_label.add_theme_color_override("font_color", _color("gold_500"))
+    map_status_label.add_theme_font_size_override("font_size", 12)
+    map_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    march_row.add_child(map_status_label)
     _wire_button_motion(map_overlay)
 
 
@@ -1637,6 +1763,19 @@ func _update_map_selection(tile: Vector2i) -> void:
             t("map.feature." + fkind), _fmt_int(int(feat.get("level", 1))), t("map.faction." + faction_key)
         ])
     map_selected_label.text = " • ".join(parts)
+    var camp_id := 0
+    var camp_tile := Vector2i(-1, -1)
+    if info.has("feature"):
+        var tf: Dictionary = info["feature"]
+        if str(tf.get("kind", "")) == "barbarian_camp":
+            camp_tile = tile
+            for c in sim_data.get("camps", []):
+                if c is Dictionary and int(c.get("x", -1)) == tile.x and int(c.get("y", -1)) == tile.y:
+                    camp_id = int(c.get("id", 0))
+                    break
+    map_camp_id = camp_id
+    map_camp_tile = camp_tile
+    _update_map_march_panel()
 
 
 func _update_map_hud() -> void:
@@ -1657,6 +1796,241 @@ func _update_map_hud() -> void:
     ]
 
 
+func _set_map_status(text: String, is_error: bool) -> void:
+    if map_status_label == null:
+        return
+    map_status_is_error = is_error
+    map_status_label.text = text
+    map_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _map_camp_by_id(camp_id: int) -> Dictionary:
+    for c in sim_data.get("camps", []):
+        if c is Dictionary and int(c.get("id", 0)) == camp_id:
+            return c
+    return {}
+
+
+func _select_map_camp_by_id(camp_id: int) -> bool:
+    var c := _map_camp_by_id(camp_id)
+    if c.is_empty():
+        return false
+    var tile := Vector2i(int(c.get("x", 0)), int(c.get("y", 0)))
+    map_camp_id = camp_id
+    map_camp_tile = tile
+    if map_view != null:
+        map_view.selected_tile = tile
+        map_view.queue_redraw()
+    _update_map_selection(tile)
+    return true
+
+
+func _map_camp_battle_active(camp_id: int) -> bool:
+    for b in sim_data.get("battles", []):
+        if b is Dictionary and int(b.get("camp_id", 0)) == camp_id:
+            return true
+    return false
+
+
+func _update_map_march_panel() -> void:
+    if map_march_label == null:
+        return
+    for kind in ["infantry", "archer", "cavalry"]:
+        var lbl: Label = map_troop_labels[kind]
+        lbl.text = _fmt_int(int(map_troop_sel.get(kind, 0)))
+    var camp: Dictionary = _map_camp_by_id(map_camp_id) if map_camp_id > 0 else {}
+    if camp.is_empty():
+        map_march_label.text = t("map.no_camp")
+        map_send_button.disabled = true
+        return
+    var defeated := bool(camp.get("defeated", false))
+    var under_attack := _map_camp_battle_active(map_camp_id)
+    var defenders := int(camp.get("total_troops", 0))
+    var status := t("map.camp_cleared") if defeated else (t("map.camp_under_attack") if under_attack else "%s %s" % [t("sim.troops"), _fmt_int(defenders)])
+    map_march_label.text = "%s • %s %s • %s • %s" % [
+        t("map.feature.barbarian_camp"),
+        t("sim.level"), _fmt_int(int(camp.get("level", 1))),
+        status,
+        "%s %s" % [_fmt_int(int(camp.get("loot_gold", 0))), t("sim.resource_gold")]
+    ]
+    var can_send := (not defeated) and (not under_attack) and _gate_token != "" and not map_status_is_error
+    var total_sel := int(map_troop_sel["infantry"]) + int(map_troop_sel["archer"]) + int(map_troop_sel["cavalry"])
+    if total_sel <= 0:
+        can_send = false
+    map_send_button.disabled = not can_send
+
+
+func _on_map_troop_adjust(kind: String, delta: int) -> void:
+    var garrison: Dictionary = sim_data.get("garrison", {})
+    var max_avail := int(garrison.get(kind, 0))
+    var cur := int(map_troop_sel.get(kind, 0))
+    map_troop_sel[kind] = clampi(cur + delta, 0, max_avail)
+    _update_map_march_panel()
+
+
+func _map_send_intent(intent: Dictionary) -> Dictionary:
+    if _gate_token == "":
+        _set_map_status(t("city.login_required"), true)
+        return {}
+    if not await _tcp_lock_acquire(5000):
+        _set_map_status(t("gate.offline"), true)
+        return {}
+    var req_id := "map_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec() % 100000000)]
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": req_id,
+        "intent": intent,
+    }
+    if not _tcp_send(msg):
+        _tcp_lock_release()
+        _set_map_status(t("gate.offline"), true)
+        return {}
+    var reply: Dictionary = await _await_reply(5000)
+    _tcp_lock_release()
+    if not reply.has("response"):
+        _set_map_status(t("gate.failed"), true)
+        return {}
+    var resp: Dictionary = reply["response"]
+    if bool(resp.get("ok", false)):
+        if resp.get("snapshot") is Dictionary:
+            _apply_city_snapshot(resp["snapshot"])
+        _set_map_status(t("map.march_sent"), false)
+        _update_map_march_panel()
+        return resp
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    _set_map_status(str(err.get("fa" if _is_rtl() else "en", t("gate.failed"))), true)
+    return resp
+
+
+func _send_map_march_selected() -> bool:
+    if map_camp_id <= 0:
+        _set_map_status(t("map.no_camp"), true)
+        return false
+    var camp := _map_camp_by_id(map_camp_id)
+    if camp.is_empty():
+        return false
+    var garrison: Dictionary = sim_data.get("garrison", {})
+    for kind in ["infantry", "archer", "cavalry"]:
+        if int(map_troop_sel[kind]) > int(garrison.get(kind, 0)):
+            _set_map_status(t("map.troop_low"), true)
+            return false
+    var troops := {
+        "infantry": int(map_troop_sel["infantry"]),
+        "archer": int(map_troop_sel["archer"]),
+        "cavalry": int(map_troop_sel["cavalry"]),
+        "siege": 0,
+    }
+    var intent := {
+        "type": "start_march",
+        "from": {"x": int(map_data.get("city_x", 20)), "y": int(map_data.get("city_y", 20))},
+        "to": {"x": int(camp.get("x", 0)), "y": int(camp.get("y", 0))},
+        "troops": troops,
+    }
+    var resp: Dictionary = await _map_send_intent(intent)
+    return bool(resp.get("ok", false))
+
+
+func _on_map_send_march_pressed() -> void:
+    if map_send_button == null:
+        return
+    if _gate_token == "":
+        _set_map_status(t("city.login_required"), true)
+        return
+    map_send_button.disabled = true
+    await _send_map_march_selected()
+    _update_map_march_panel()
+
+
+func _has_new_battle_report() -> bool:
+    for r in sim_data.get("battle_reports", []):
+        if r is Dictionary and not map_seen_reports.has(int(r.get("battle_id", 0))):
+            return true
+    return false
+
+
+func _check_map_reports() -> void:
+    for r in sim_data.get("battle_reports", []):
+        if not r is Dictionary:
+            continue
+        var rid := int(r.get("battle_id", 0))
+        if map_seen_reports.has(rid):
+            continue
+        map_seen_reports[rid] = true
+        if bool(r.get("victory", false)):
+            _set_map_status(t("map.report_victory") % [_fmt_int(int(r.get("loot_food", 0))), _fmt_int(int(r.get("loot_gold", 0)))], false)
+        else:
+            _set_map_status(t("map.report_defeat"), true)
+
+
+func _run_battle_live_playtest() -> bool:
+    if _gate_token == "":
+        print("BATTLE_PLAYTEST_NO_TOKEN")
+        return false
+    await _city_sync_async()
+    var camp_id := 0
+    for c in sim_data.get("camps", []):
+        if c is Dictionary and not bool(c.get("defeated", false)):
+            camp_id = int(c.get("id", 0))
+            break
+    if camp_id == 0:
+        print("BATTLE_PLAYTEST_NO_CAMP")
+        return false
+    _select_map_camp_by_id(camp_id)
+    var start_gold := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    var known_reports: Dictionary = {}
+    for r in sim_data.get("battle_reports", []):
+        if r is Dictionary:
+            known_reports[int(r.get("battle_id", 0))] = true
+    var sent_ok: bool = await _send_map_march_selected()
+    if not sent_ok:
+        print("BATTLE_PLAYTEST_SEND_FAIL %s" % map_status_label.text)
+        return false
+    var saw_battle := false
+    var report: Dictionary = {}
+    for _i in 120:
+        await get_tree().create_timer(0.12).timeout
+        await _city_sync_async()
+        if not sim_data.get("battles", []).is_empty():
+            saw_battle = true
+        for r in sim_data.get("battle_reports", []):
+            if r is Dictionary and not known_reports.has(int(r.get("battle_id", 0))):
+                report = r
+                break
+        if not report.is_empty():
+            break
+    if not saw_battle or report.is_empty():
+        print("BATTLE_PLAYTEST_TIMEOUT saw_battle=%s report=%s" % [str(saw_battle), str(report)])
+        return false
+    if not bool(report.get("victory", false)) or int(report.get("loot_gold", 0)) <= 0:
+        print("BATTLE_PLAYTEST_RESULT_FAIL %s" % str(report))
+        return false
+    var camp: Dictionary = _map_camp_by_id(camp_id)
+    if not bool(camp.get("defeated", false)):
+        print("BATTLE_PLAYTEST_CAMP_FAIL %s" % str(camp))
+        return false
+    var end_gold := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    if end_gold <= start_gold:
+        print("BATTLE_PLAYTEST_LOOT_FAIL %d -> %d" % [start_gold, end_gold])
+        return false
+    # Cleared camp rejects another attack with a typed fa/en error.
+    var again: Dictionary = await _map_send_intent({
+        "type": "start_march",
+        "from": {"x": int(map_data.get("city_x", 20)), "y": int(map_data.get("city_y", 20))},
+        "to": {"x": int(camp.get("x", 0)), "y": int(camp.get("y", 0))},
+        "troops": {"infantry": 10, "archer": 0, "cavalry": 0, "siege": 0},
+    })
+    var err: Dictionary = again.get("error", {}) if again.get("error") is Dictionary else {}
+    if bool(again.get("ok", true)) or str(err.get("code", "")) != "E_CAMP_CLEARED":
+        print("BATTLE_PLAYTEST_CLEARED_FAIL %s" % str(again))
+        return false
+    print("BATTLE_LIVE_PLAYTEST_DETAIL camp=%d rounds=%d victory=true loot_gold=%d camp_cleared=true typed_error=E_CAMP_CLEARED" % [
+        camp_id, int(report.get("rounds", 0)), int(report.get("loot_gold", 0))
+    ])
+    return true
+
+
 func open_map(duration: float = 0.22) -> void:
     if map_view == null:
         return
@@ -1671,8 +2045,14 @@ func open_map(duration: float = 0.22) -> void:
         var tw := create_tween()
         tw.tween_property(map_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
     map_opened = true
+    map_status_is_error = false
+    if map_status_label != null:
+        map_status_label.text = ""
     _update_map_hud()
     _update_map_selection(map_view.selected_tile)
+    _update_map_march_panel()
+    if map_view != null and not sim_data.is_empty():
+        map_view.update_world_state(sim_data)
 
 
 func close_map() -> void:
@@ -1690,9 +2070,14 @@ func _apply_map_copy() -> void:
     map_close_button.text = t("shell.close")
     map_button.text = t("nav.map")
     map_legend_label.text = t("map.legend")
+    map_send_button.text = t("map.send_march")
+    for kind in ["infantry", "archer", "cavalry"]:
+        var lbl: Label = map_troop_labels[kind]
+        lbl.text = t("sim.troop_" + kind)
     _apply_direction(map_overlay)
     _update_map_hud()
     _update_map_selection(map_view.selected_tile)
+    _update_map_march_panel()
 
 
 func _build_city_overlay() -> void:
@@ -1963,6 +2348,13 @@ func _apply_city_snapshot(snapshot: Dictionary) -> void:
     _update_city_counters(false)
     _update_city_selected()
     city_live_connected = true
+    if map_view != null:
+        map_view.update_world_state(snapshot)
+        _check_map_reports()
+        if not snapshot.get("battles", []).is_empty() and not map_status_is_error and map_overlay != null and map_overlay.visible:
+            _set_map_status(t("map.battle_active"), false)
+        if map_camp_id > 0:
+            _update_map_march_panel()
     if cmd_detail_col != null:
         _refresh_commanders_ui()
         _update_commander_detail(false)

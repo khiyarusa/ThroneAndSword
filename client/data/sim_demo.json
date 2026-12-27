@@ -163,7 +163,8 @@
         "archer": 10,
         "cavalry": 5,
         "siege": 0
-      }
+      },
+      "commander": 1
     },
     {
       "id": 2,
@@ -184,7 +185,8 @@
         "archer": 15,
         "cavalry": 10,
         "siege": 0
-      }
+      },
+      "commander": 1
     }
   ],
   "garrison": {
@@ -464,5 +466,60 @@
     }
   ],
   "active_commander": 1,
-  "state_hash": "94b38b0a2297023f"
+  "camps": [
+    {
+      "id": 1,
+      "level": 3,
+      "x": 25,
+      "y": 17,
+      "troops": {
+        "infantry": 45,
+        "archer": 28,
+        "cavalry": 12,
+        "siege": 0
+      },
+      "total_troops": 85,
+      "max_troops": 85,
+      "defeated": false,
+      "loot_food": 450,
+      "loot_gold": 270
+    },
+    {
+      "id": 2,
+      "level": 4,
+      "x": 16,
+      "y": 25,
+      "troops": {
+        "infantry": 60,
+        "archer": 38,
+        "cavalry": 18,
+        "siege": 0
+      },
+      "total_troops": 116,
+      "max_troops": 116,
+      "defeated": false,
+      "loot_food": 600,
+      "loot_gold": 360
+    },
+    {
+      "id": 3,
+      "level": 4,
+      "x": 23,
+      "y": 26,
+      "troops": {
+        "infantry": 65,
+        "archer": 40,
+        "cavalry": 20,
+        "siege": 0
+      },
+      "total_troops": 125,
+      "max_troops": 125,
+      "defeated": false,
+      "loot_food": 600,
+      "loot_gold": 360
+    }
+  ],
+  "battles": [],
+  "battle_reports": [],
+  "state_hash": "387fee84752a0fac"
 }

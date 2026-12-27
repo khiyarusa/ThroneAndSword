@@ -437,3 +437,151 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn battle_camp_march_resolves_deterministically() {
+    let mut sim = SimState::new();
+    let army = TroopCounts {
+        infantry: 90,
+        archer: 60,
+        cavalry: 35,
+        siege: 5,
+    };
+    let hero = player();
+    let camp = sim.camps.get(&1).unwrap().clone();
+    let id = sim
+        .start_march(hero, WorldPos::new(20, 20), camp.pos, army)
+        .unwrap();
+    // March travels, then battle runs over real-time ticks.
+    let mut battle_seen = false;
+    let mut report_seen = false;
+    for _ in 0..80 {
+        let events = sim.advance_tick();
+        for e in &events {
+            match e {
+                SimEvent::BattleStarted { camp_id, .. } => {
+                    assert_eq!(*camp_id, 1);
+                    battle_seen = true;
+                }
+                SimEvent::BattleEnded { victory, .. } => {
+                    assert!(*victory);
+                    report_seen = true;
+                }
+                _ => {}
+            }
+        }
+        if report_seen {
+            break;
+        }
+    }
+    assert!(battle_seen && report_seen);
+    assert!(sim.camps.get(&1).unwrap().is_defeated());
+    assert_eq!(sim.marches.get(&id).unwrap().state, MarchState::Arrived);
+    let report = sim.battle_reports.last().unwrap().clone();
+    assert!(report.rounds <= 20 && report.rounds >= 1);
+    assert!(report.defender_losses > 0 && report.attacker_losses > 0);
+    let city = sim.city(hero).unwrap();
+    assert!(city.resources.amount(ResourceKind::Gold) > 800);
+    // A cleared camp rejects new attacks with a typed error.
+    let again = sim.start_march(
+        hero,
+        WorldPos::new(20, 20),
+        camp.pos,
+        TroopCounts {
+            infantry: 10,
+            ..TroopCounts::default()
+        },
+    );
+    assert_eq!(again, Err(TnsError::CampAlreadyCleared));
+    // Deterministic replay gives the same outcome.
+    let mut a = SimState::new();
+    let mut b = SimState::new();
+    let c = a.camps.get(&2).unwrap().pos;
+    a.start_march(
+        hero,
+        WorldPos::new(20, 20),
+        c,
+        TroopCounts {
+            infantry: 40,
+            archer: 20,
+            cavalry: 10,
+            siege: 0,
+        },
+    )
+    .unwrap();
+    b.start_march(
+        hero,
+        WorldPos::new(20, 20),
+        c,
+        TroopCounts {
+            infantry: 40,
+            archer: 20,
+            cavalry: 10,
+            siege: 0,
+        },
+    )
+    .unwrap();
+    for _ in 0..60 {
+        assert_eq!(a.advance_tick(), b.advance_tick());
+    }
+    assert_eq!(a.state_hash(), b.state_hash());
+}
+
+#[test]
+fn tiny_force_loses_battle_without_loot() {
+    let mut sim = SimState::new();
+    let target = sim.camps.get(&2).unwrap().pos;
+    sim.start_march(
+        player(),
+        WorldPos::new(20, 20),
+        target,
+        TroopCounts {
+            infantry: 1,
+            ..TroopCounts::default()
+        },
+    )
+    .unwrap();
+    for _ in 0..70 {
+        sim.advance_tick();
+    }
+    let report = sim.battle_reports.last().unwrap();
+    assert!(!report.victory);
+    assert_eq!(report.loot_food, 0);
+    assert!(!sim.camps.get(&2).unwrap().is_defeated());
+    assert_eq!(sim.city(player()).unwrap().troops.infantry, 119);
+}
+
+proptest::proptest! {
+    #[test]
+    fn battle_always_terminates_within_round_cap_and_no_overkill(
+        inf in 0u32..80,
+        arch in 0u32..60,
+        cav in 0u32..40,
+    ) {
+        use proptest::prelude::*;
+        let troops = TroopCounts { infantry: inf, archer: arch, cavalry: cav, siege: 0 };
+        if troops.is_empty() {
+            return Ok(());
+        }
+        let mut sim = SimState::new();
+        let pos = sim.camps.get(&3).unwrap().pos;
+        sim.start_march(player(), WorldPos::new(20, 20), pos, troops).unwrap();
+        let mut rounds = 0u32;
+        for _ in 0..80 {
+            sim.advance_tick();
+            if let Some(b) = sim.battles.values().next() {
+                rounds = b.round;
+                prop_assert!(b.attacker.total() <= troops.total());
+                prop_assert!(b.defender.total() <= sim.camps.get(&3).unwrap().initial_troops.total());
+            }
+            if sim.battles.is_empty() && !sim.battle_reports.is_empty() {
+                break;
+            }
+        }
+        prop_assert!(sim.battles.is_empty());
+        let report = sim.battle_reports.last().unwrap();
+        prop_assert!(report.rounds <= 20);
+        prop_assert!(report.rounds >= 1);
+        let _ = rounds;
+    }
+}

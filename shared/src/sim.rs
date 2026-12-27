@@ -369,6 +369,7 @@ pub fn travel_ticks(distance_milli_tiles: u64, speed_milli_per_tick: u32) -> u64
 #[serde(rename_all = "snake_case")]
 pub enum MarchState {
     Outbound,
+    AtBattle,
     Arrived,
 }
 
@@ -384,6 +385,8 @@ pub struct March {
     pub depart_tick: u64,
     pub arrive_tick: u64,
     pub state: MarchState,
+    #[serde(default)]
+    pub commander: Option<u32>,
 }
 
 impl March {
@@ -438,6 +441,17 @@ pub enum SimEvent {
         march_id: u64,
         player_id: PlayerId,
         at: WorldPos,
+    },
+    BattleStarted {
+        battle_id: u64,
+        player_id: PlayerId,
+        camp_id: u32,
+    },
+    BattleEnded {
+        battle_id: u64,
+        player_id: PlayerId,
+        camp_id: u32,
+        victory: bool,
     },
 }
 
@@ -494,6 +508,149 @@ impl Default for SimConfig {
     }
 }
 
+/// Barbarian camp owned by the world.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Camp {
+    pub id: u32,
+    pub level: u8,
+    pub pos: WorldPos,
+    pub troops: TroopCounts,
+    pub initial_troops: TroopCounts,
+    pub defeated_at_tick: Option<u64>,
+    pub loot_food: u64,
+    pub loot_gold: u64,
+}
+
+impl Camp {
+    #[must_use]
+    pub fn is_defeated(&self) -> bool {
+        self.defeated_at_tick.is_some() || self.troops.is_empty()
+    }
+}
+
+/// Active real-time battle at a camp.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Battle {
+    pub id: u64,
+    pub player_id: PlayerId,
+    pub camp_id: u32,
+    pub pos: WorldPos,
+    pub march_id: u64,
+    pub attacker: TroopCounts,
+    pub defender: TroopCounts,
+    pub attacker_start: TroopCounts,
+    pub defender_start: TroopCounts,
+    pub attacker_commander: Option<u32>,
+    pub attacker_attack: u64,
+    pub attacker_defense: u64,
+    pub attacker_health: u64,
+    pub round: u32,
+    pub max_rounds: u32,
+    pub started_tick: u64,
+}
+
+/// Finished battle summary kept for client feedback.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BattleReport {
+    pub battle_id: u64,
+    pub player_id: PlayerId,
+    pub camp_id: u32,
+    pub pos: WorldPos,
+    pub victory: bool,
+    pub rounds: u32,
+    pub attacker_losses: u32,
+    pub defender_losses: u32,
+    pub loot_food: u64,
+    pub loot_gold: u64,
+    pub ended_tick: u64,
+}
+
+/// Snapshot view of a barbarian camp.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampView {
+    pub id: u32,
+    pub level: u8,
+    pub x: i32,
+    pub y: i32,
+    pub troops: TroopCounts,
+    pub total_troops: u32,
+    pub max_troops: u32,
+    pub defeated: bool,
+    pub loot_food: u64,
+    pub loot_gold: u64,
+}
+
+/// Snapshot view of an active battle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BattleView {
+    pub id: u64,
+    pub camp_id: u32,
+    pub x: i32,
+    pub y: i32,
+    pub attacker: TroopCounts,
+    pub defender: TroopCounts,
+    pub attacker_total: u32,
+    pub defender_total: u32,
+    pub attacker_max: u32,
+    pub defender_max: u32,
+    pub round: u32,
+    pub max_rounds: u32,
+    pub commander: Option<u32>,
+    pub skill_round: bool,
+}
+
+fn troop_power(t: &TroopCounts) -> u64 {
+    u64::from(t.infantry) * 10
+        + u64::from(t.archer) * 13
+        + u64::from(t.cavalry) * 16
+        + u64::from(t.siege) * 18
+}
+
+/// Remove about `losses` troops from `t`, spreading proportionally across arms.
+fn apply_losses(t: &mut TroopCounts, losses: u32) {
+    let total = t.total();
+    if total == 0 || losses == 0 {
+        return;
+    }
+    let losses = losses.min(total as u32);
+    let mut remaining = losses;
+    for pass in 0..2 {
+        let arms = [&mut t.siege, &mut t.cavalry, &mut t.archer, &mut t.infantry];
+        for arm in arms {
+            if remaining == 0 {
+                break;
+            }
+            let cur = *arm;
+            if cur == 0 {
+                continue;
+            }
+            let share = if pass == 0 {
+                ((u64::from(cur) * u64::from(losses)) / total) as u32
+            } else {
+                remaining
+            };
+            let take = share.max(1).min(cur).min(remaining);
+            *arm -= take;
+            remaining -= take;
+        }
+    }
+}
+
+fn battle_damage(
+    attacker: &TroopCounts,
+    commander_attack: u64,
+    skill_round: bool,
+    defender_health: u64,
+) -> u32 {
+    let base = troop_power(attacker);
+    let attack_mult = 100 + commander_attack / 8;
+    let skill_mult = if skill_round { 135 } else { 100 };
+    let health_div = 100 + (defender_health.saturating_sub(800)) / 30;
+    let raw = base * attack_mult / 100 * skill_mult / 100;
+    let scaled = raw / 150 * 100 / health_div.max(50);
+    scaled as u32
+}
+
 /// Full deterministic simulation state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SimState {
@@ -508,6 +665,14 @@ pub struct SimState {
     pub active_commander: BTreeMap<PlayerId, u32>,
     #[serde(default)]
     next_commander_id: u32,
+    #[serde(default)]
+    pub camps: BTreeMap<u32, Camp>,
+    #[serde(default)]
+    pub battles: BTreeMap<u64, Battle>,
+    #[serde(default)]
+    next_battle_id: u64,
+    #[serde(default)]
+    pub battle_reports: Vec<BattleReport>,
 }
 
 impl Default for SimState {
@@ -536,9 +701,56 @@ impl SimState {
             commanders: BTreeMap::new(),
             active_commander: BTreeMap::new(),
             next_commander_id: 1,
+            camps: BTreeMap::new(),
+            battles: BTreeMap::new(),
+            next_battle_id: 1,
+            battle_reports: Vec::new(),
         };
         sim.seed_commanders(player_id);
+        sim.seed_camps();
         sim
+    }
+
+    fn seed_camps(&mut self) {
+        if cfg!(test) && self.camps.is_empty() {
+            // deterministic test world still seeds the default camps
+        }
+        if !self.camps.is_empty() {
+            return;
+        }
+        let defs: [(u32, u8, i32, i32, u32, u32, u32); 3] = [
+            (1, 3, 25, 17, 45, 28, 12),
+            (2, 4, 16, 25, 60, 38, 18),
+            (3, 4, 23, 26, 65, 40, 20),
+        ];
+        for (id, level, x, y, inf, arch, cav) in defs {
+            let troops = TroopCounts {
+                infantry: inf,
+                archer: arch,
+                cavalry: cav,
+                siege: 0,
+            };
+            let loot_food = 150 * u64::from(level);
+            let loot_gold = 90 * u64::from(level);
+            self.camps.insert(
+                id,
+                Camp {
+                    id,
+                    level,
+                    pos: WorldPos::new(x, y),
+                    troops,
+                    initial_troops: troops,
+                    defeated_at_tick: None,
+                    loot_food,
+                    loot_gold,
+                },
+            );
+        }
+    }
+
+    #[must_use]
+    pub fn camp_at(&self, pos: WorldPos) -> Option<&Camp> {
+        self.camps.values().find(|c| c.pos == pos)
     }
 
     fn seed_commanders(&mut self, player_id: PlayerId) {
@@ -580,6 +792,7 @@ impl SimState {
             .entry(player_id)
             .or_insert_with(|| CityState::starter(player_id));
         self.seed_commanders(player_id);
+        self.seed_camps();
         self.cities
             .get_mut(&player_id)
             .expect("player city exists after insert")
@@ -750,6 +963,15 @@ impl SimState {
         if self.active_march_count(player) >= self.config.max_marches_per_player as usize {
             return Err(TnsError::MarchLimitReached);
         }
+        if let Some(camp) = self.camp_at(to) {
+            if camp.is_defeated() {
+                return Err(TnsError::CampAlreadyCleared);
+            }
+            if self.battles.values().any(|b| b.camp_id == camp.id) {
+                return Err(TnsError::CampUnderAttack);
+            }
+        }
+        let commander = self.active_commander.get(&player).copied();
         let city = self
             .cities
             .get_mut(&player)
@@ -769,6 +991,7 @@ impl SimState {
             depart_tick: self.tick,
             arrive_tick: self.tick + ticks,
             state: MarchState::Outbound,
+            commander,
         };
         self.marches.insert(id, march);
         Ok(id)
@@ -808,16 +1031,174 @@ impl SimState {
             }
         }
 
-        // March arrivals.
-        for march in self.marches.values_mut() {
-            if march.state == MarchState::Outbound && now >= march.arrive_tick {
-                march.state = MarchState::Arrived;
-                events.push(SimEvent::MarchArrived {
-                    march_id: march.id,
-                    player_id: march.owner,
-                    at: march.to,
-                });
+        // March arrivals: start battles at barbarian camps, otherwise arrive.
+        let arriving: Vec<u64> = self
+            .marches
+            .values()
+            .filter(|m| m.state == MarchState::Outbound && now >= m.arrive_tick)
+            .map(|m| m.id)
+            .collect();
+        for march_id in arriving {
+            let Some(march) = self.marches.get(&march_id).cloned() else {
+                continue;
+            };
+            let camp_id = self.camp_at(march.to).map(|c| c.id);
+            if let Some(camp_id) = camp_id {
+                if self.camps.get(&camp_id).is_some_and(|c| !c.is_defeated())
+                    && !self.battles.values().any(|b| b.camp_id == camp_id)
+                {
+                    let (att, def, hp) = march
+                        .commander
+                        .and_then(|cid| self.commanders.get(&cid))
+                        .map_or((0, 0, 0), |c| {
+                            let (a, d, h, _, _) = c.derived_stats();
+                            (a, d, h)
+                        });
+                    let camp_troops = self
+                        .camps
+                        .get(&camp_id)
+                        .map_or(TroopCounts::default(), |c| c.troops);
+                    let battle_id = self.next_battle_id;
+                    self.next_battle_id += 1;
+                    let battle = Battle {
+                        id: battle_id,
+                        player_id: march.owner,
+                        camp_id,
+                        pos: march.to,
+                        march_id,
+                        attacker: march.troops,
+                        defender: camp_troops,
+                        attacker_start: march.troops,
+                        defender_start: camp_troops,
+                        attacker_commander: march.commander,
+                        attacker_attack: att,
+                        attacker_defense: def,
+                        attacker_health: hp,
+                        round: 0,
+                        max_rounds: 20,
+                        started_tick: now,
+                    };
+                    self.battles.insert(battle_id, battle);
+                    if let Some(m) = self.marches.get_mut(&march_id) {
+                        m.state = MarchState::AtBattle;
+                    }
+                    events.push(SimEvent::BattleStarted {
+                        battle_id,
+                        player_id: march.owner,
+                        camp_id,
+                    });
+                    continue;
+                }
             }
+            if let Some(m) = self.marches.get_mut(&march_id) {
+                m.state = MarchState::Arrived;
+            }
+            events.push(SimEvent::MarchArrived {
+                march_id,
+                player_id: march.owner,
+                at: march.to,
+            });
+        }
+
+        // Real-time battles advance one round per tick.
+        let battle_ids: Vec<u64> = self.battles.keys().copied().collect();
+        for battle_id in battle_ids {
+            let Some(mut battle) = self.battles.get(&battle_id).cloned() else {
+                continue;
+            };
+            battle.round += 1;
+            let skill_round = battle.round % 3 == 0;
+            let atk_dmg = battle_damage(
+                &battle.attacker,
+                battle.attacker_attack,
+                skill_round,
+                battle.attacker_health,
+            );
+            let def_dmg = battle_damage(
+                &battle.defender,
+                u64::from(70 + battle.max_rounds),
+                false,
+                battle.attacker_health,
+            );
+            apply_losses(&mut battle.defender, atk_dmg);
+            apply_losses(&mut battle.attacker, def_dmg);
+            let attacker_dead = battle.attacker.is_empty();
+            let defender_dead = battle.defender.is_empty();
+            let finished = attacker_dead || defender_dead || battle.round >= battle.max_rounds;
+            if !finished {
+                self.battles.insert(battle_id, battle);
+                continue;
+            }
+            let victory = if defender_dead && !attacker_dead {
+                true
+            } else if attacker_dead {
+                false
+            } else {
+                troop_power(&battle.attacker) * battle.defender_start.total().max(1)
+                    > troop_power(&battle.defender) * battle.attacker_start.total().max(1)
+            };
+            let att_losses = battle
+                .attacker_start
+                .total()
+                .saturating_sub(battle.attacker.total()) as u32;
+            let def_losses = battle
+                .defender_start
+                .total()
+                .saturating_sub(battle.defender.total()) as u32;
+            let mut loot_food = 0;
+            let mut loot_gold = 0;
+            if let Some(camp) = self.camps.get_mut(&battle.camp_id) {
+                if victory {
+                    loot_food = camp.loot_food;
+                    loot_gold = camp.loot_gold;
+                    camp.troops = battle.defender;
+                    camp.defeated_at_tick = Some(now);
+                } else if battle.round >= battle.max_rounds && !battle.defender.is_empty() {
+                    camp.troops = battle.defender;
+                }
+            }
+            if let Some(city) = self.cities.get_mut(&battle.player_id) {
+                if victory {
+                    city.resources.add_capped(ResourceKind::Food, loot_food);
+                    city.resources.add_capped(ResourceKind::Gold, loot_gold);
+                    city.troops.infantry = city
+                        .troops
+                        .infantry
+                        .saturating_add(battle.attacker.infantry);
+                    city.troops.archer = city.troops.archer.saturating_add(battle.attacker.archer);
+                    city.troops.cavalry =
+                        city.troops.cavalry.saturating_add(battle.attacker.cavalry);
+                    city.troops.siege = city.troops.siege.saturating_add(battle.attacker.siege);
+                }
+            }
+            if let Some(march) = self.marches.get_mut(&battle.march_id) {
+                march.state = MarchState::Arrived;
+                march.troops = battle.attacker;
+            }
+            self.battle_reports.push(BattleReport {
+                battle_id,
+                player_id: battle.player_id,
+                camp_id: battle.camp_id,
+                pos: battle.pos,
+                victory,
+                rounds: battle.round,
+                attacker_losses: att_losses,
+                defender_losses: def_losses,
+                loot_food,
+                loot_gold,
+                ended_tick: now,
+            });
+            if self.battle_reports.len() > 16 {
+                let excess = self.battle_reports.len() - 16;
+                self.battle_reports.drain(0..excess);
+            }
+            self.battles.remove(&battle_id);
+            events.push(SimEvent::BattleEnded {
+                battle_id,
+                player_id: battle.player_id,
+                camp_id: battle.camp_id,
+                victory,
+            });
         }
         events
     }
@@ -893,7 +1274,51 @@ impl SimState {
                 arrive_tick: m.arrive_tick,
                 progress_milli: m.progress_milli(self.tick),
                 troops: m.troops,
+                commander: m.commander,
             })
+            .collect();
+        let camps: Vec<CampView> = self
+            .camps
+            .values()
+            .map(|c| CampView {
+                id: c.id,
+                level: c.level,
+                x: c.pos.x,
+                y: c.pos.y,
+                troops: c.troops,
+                total_troops: c.troops.total() as u32,
+                max_troops: c.initial_troops.total() as u32,
+                defeated: c.is_defeated(),
+                loot_food: c.loot_food,
+                loot_gold: c.loot_gold,
+            })
+            .collect();
+        let battles: Vec<BattleView> = self
+            .battles
+            .values()
+            .filter(|b| b.player_id == player)
+            .map(|b| BattleView {
+                id: b.id,
+                camp_id: b.camp_id,
+                x: b.pos.x,
+                y: b.pos.y,
+                attacker: b.attacker,
+                defender: b.defender,
+                attacker_total: b.attacker.total() as u32,
+                defender_total: b.defender.total() as u32,
+                attacker_max: b.attacker_start.total() as u32,
+                defender_max: b.defender_start.total() as u32,
+                round: b.round,
+                max_rounds: b.max_rounds,
+                commander: b.attacker_commander,
+                skill_round: b.round > 0 && b.round % 3 == 0,
+            })
+            .collect();
+        let reports: Vec<BattleReport> = self
+            .battle_reports
+            .iter()
+            .filter(|r| r.player_id == player)
+            .cloned()
             .collect();
         let active = self.active_commander.get(&player).copied();
         let commanders = self
@@ -913,6 +1338,9 @@ impl SimState {
             garrison: city.troops,
             commanders,
             active_commander: active,
+            camps,
+            battles,
+            battle_reports: reports,
             state_hash: format!("{:016x}", self.state_hash()),
         })
     }
@@ -956,6 +1384,7 @@ pub struct MarchView {
     pub arrive_tick: u64,
     pub progress_milli: u32,
     pub troops: TroopCounts,
+    pub commander: Option<u32>,
 }
 
 /// Authoritative snapshot sent to the client.
@@ -971,6 +1400,9 @@ pub struct SimSnapshot {
     pub garrison: TroopCounts,
     pub commanders: Vec<CommanderView>,
     pub active_commander: Option<u32>,
+    pub camps: Vec<CampView>,
+    pub battles: Vec<BattleView>,
+    pub battle_reports: Vec<BattleReport>,
     pub state_hash: String,
 }
 

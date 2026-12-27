@@ -140,6 +140,10 @@ pub enum TnsError {
     InvalidSkill,
     #[error("invalid talent index")]
     InvalidTalent,
+    #[error("barbarian camp is already cleared")]
+    CampAlreadyCleared,
+    #[error("barbarian camp is already under attack")]
+    CampUnderAttack,
 }
 
 impl TnsError {
@@ -179,6 +183,8 @@ impl TnsError {
             Self::TalentAlreadyUnlocked => "E_TALENT_UNLOCKED",
             Self::InvalidSkill => "E_INVALID_SKILL",
             Self::InvalidTalent => "E_INVALID_TALENT",
+            Self::CampAlreadyCleared => "E_CAMP_CLEARED",
+            Self::CampUnderAttack => "E_CAMP_UNDER_ATTACK",
         }
     }
 
@@ -316,6 +322,14 @@ impl TnsError {
             (Self::InvalidSkill, Locale::En) => "Invalid skill.".to_owned(),
             (Self::InvalidTalent, Locale::Fa) => "استعداد نامعتبر است.".to_owned(),
             (Self::InvalidTalent, Locale::En) => "Invalid talent.".to_owned(),
+            (Self::CampAlreadyCleared, Locale::Fa) => {
+                "این اردوگاه بربر پیش‌تر پاک شده است.".to_owned()
+            }
+            (Self::CampAlreadyCleared, Locale::En) => {
+                "This barbarian camp is already cleared.".to_owned()
+            }
+            (Self::CampUnderAttack, Locale::Fa) => "این اردوگاه هم‌اکنون در نبرد است.".to_owned(),
+            (Self::CampUnderAttack, Locale::En) => "This camp is already under attack.".to_owned(),
         }
     }
 }

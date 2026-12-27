@@ -8,7 +8,7 @@
   "shell.settings": "Settings",
   "shell.about": "About",
   "shell.close": "Close",
-  "shell.stage_badge": "Stage 06 preview",
+  "shell.stage_badge": "Stage 07 preview",
   "shell.version_line": "Protocol version 1 • authoritative server and secure session",
   "shell.settings_title": "Kingdom Settings",
   "shell.language_title": "Interface language",
@@ -26,7 +26,7 @@
   "shell.creator_text": "Built in honour of Amin's childhood dream.",
   "shell.server_label": "Server status",
   "shell.server_ready": "Ready for orders",
-  "shell.footer_note": "Commanders, stars, skills and talents grow on the authoritative server; live marches arrive in stage 07.",
+  "shell.footer_note": "Armies march out of the city and fight real-time battles on the authoritative server map.",
   "nav.chronicle": "Chronicle",
   "sim.title": "Kingdom Chronicle",
   "sim.subtitle": "Live output from the server simulation core",
@@ -241,5 +241,14 @@
   "cmd.talent.2.desc": "Raises troop health by 8%.",
   "cmd.talent.3.name": "Swift Advance",
   "cmd.talent.3.desc": "Raises march speed by 5% and command capacity by 10%.",
-  "cmd.stars": "Stars"
+  "cmd.stars": "Stars",
+  "map.send_march": "Send march",
+  "map.march_sent": "The army left the gate; watch the march and battle on the map.",
+  "map.no_camp": "Select a barbarian camp on the map.",
+  "map.camp_cleared": "Cleared",
+  "map.camp_under_attack": "Under attack",
+  "map.report_victory": "Victory! Loot: %s food and %s gold",
+  "map.report_defeat": "Defeat at the camp; the army did not return.",
+  "map.troop_low": "Not enough troops in the garrison.",
+  "map.battle_active": "Live battle is raging at the barbarian camp."
 }

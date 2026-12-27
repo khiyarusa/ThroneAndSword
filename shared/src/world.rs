@@ -489,24 +489,24 @@ impl WorldMap {
         features.push(place(
             &mut terrain,
             FeatureKind::BarbarianCamp,
-            i64::from(city_x) + 9,
-            i64::from(city_y) - 5,
+            i64::from(city_x) + 5,
+            i64::from(city_y) - 3,
             3,
             2,
         ));
         features.push(place(
             &mut terrain,
             FeatureKind::BarbarianCamp,
-            i64::from(city_x) - 8,
-            i64::from(city_y) + 7,
+            i64::from(city_x) - 4,
+            i64::from(city_y) + 5,
             4,
             2,
         ));
         features.push(place(
             &mut terrain,
             FeatureKind::BarbarianCamp,
-            i64::from(city_x) + 8,
-            i64::from(city_y) + 8,
+            i64::from(city_x) + 3,
+            i64::from(city_y) + 6,
             4,
             2,
         ));

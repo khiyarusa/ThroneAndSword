@@ -29,6 +29,39 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if [ "$SCREEN_MODE" = "battle" ]; then
+  SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
+  if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
+  PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+  DB_PATH="$(mktemp /tmp/tns_battle_XXXXXX.sqlite)"
+  "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=400 > /tmp/tns_battle_server.log 2>&1 &
+  SERVER_PID=$!
+  for _ in $(seq 1 50); do
+    grep -q "TNS_SERVER_READY" /tmp/tns_battle_server.log 2>/dev/null && break
+    sleep 0.1
+  done
+  grep -q "TNS_SERVER_READY" /tmp/tns_battle_server.log || { echo "server failed to start" >&2; exit 1; }
+  for lang in fa en; do
+    target="$OUT_DIR/${lang}_battle_map.png"
+    set +e
+    output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
+      "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+      -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
+      --gate-user="bat_${lang}" --gate-pass="sword-of-royal" --gate-action=register \
+      --map-march=camp --map-wait-battle --map-wait=0.35 --shot="$target" 2>&1)"
+    status=$?
+    set -e
+    echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
+    if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
+      echo "battle screenshot failed lang=$lang" >&2
+      echo "$output" | tail -20 >&2
+      exit 1
+    fi
+    test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
+  done
+  exit 0
+fi
+
 if [ "$SCREEN_MODE" = "commanderslive" ]; then
   SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
   if [ ! -x "$SERVER_BIN" ]; then

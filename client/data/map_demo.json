@@ -1025,7 +1025,7 @@
     6,
     4,
     4,
-    1,
+    4,
     2,
     1,
     4,
@@ -6501,8 +6501,8 @@
     {
       "id": 10,
       "kind": "barbarian_camp",
-      "x": 29,
-      "y": 15,
+      "x": 25,
+      "y": 17,
       "level": 3,
       "faction": 2,
       "name_key": "map.feature.barbarian_camp"
@@ -6510,8 +6510,8 @@
     {
       "id": 11,
       "kind": "barbarian_camp",
-      "x": 12,
-      "y": 27,
+      "x": 16,
+      "y": 25,
       "level": 4,
       "faction": 2,
       "name_key": "map.feature.barbarian_camp"
@@ -6519,8 +6519,8 @@
     {
       "id": 12,
       "kind": "barbarian_camp",
-      "x": 28,
-      "y": 28,
+      "x": 23,
+      "y": 26,
       "level": 4,
       "faction": 2,
       "name_key": "map.feature.barbarian_camp"
