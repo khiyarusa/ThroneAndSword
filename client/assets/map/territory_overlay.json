@@ -1,0 +1,22 @@
+{
+  "image": "territory_overlay.png",
+  "pixel_size": [
+    1536,
+    787
+  ],
+  "iso_min": [
+    -2560.0,
+    -32.0
+  ],
+  "iso_size": [
+    5120.0,
+    2624.0
+  ],
+  "alliances": [
+    "Lions",
+    "Eagles",
+    "Sun Shield",
+    "Crown",
+    "Star"
+  ]
+}

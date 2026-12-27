@@ -14,6 +14,8 @@ const SCENE_ATLAS := "res://assets/map/scene_atlas.png"
 const SCENE_META := "res://assets/map/scene_atlas.json"
 const GROUND_IMAGE := "res://assets/map/world_ground.png"
 const GROUND_META := "res://assets/map/world_ground.json"
+const TERRITORY_IMAGE := "res://assets/map/territory_overlay.png"
+const TERRITORY_META := "res://assets/map/territory_overlay.json"
 const PROPS_ATLAS := "res://assets/map/props_atlas.png"
 const PROPS_META := "res://assets/map/props_atlas.json"
 const BATTLE_ATLAS := "res://assets/map/battle_atlas.png"
@@ -78,6 +80,9 @@ var sprite_anchor: Vector2 = Vector2(160, 238)
 var ground_tex: Texture2D = null
 var ground_iso_min: Vector2 = Vector2.ZERO
 var ground_iso_size: Vector2 = Vector2(5120, 2624)
+var territory_tex: Texture2D = null
+var territory_iso_min: Vector2 = Vector2.ZERO
+var territory_iso_size: Vector2 = Vector2(5120, 2624)
 var props_tex: Texture2D = null
 var props_rects: Dictionary = {}
 var props_anchor: Vector2 = Vector2(64, 108)
@@ -130,6 +135,7 @@ var _smoke: Array = []
 var _caravans: Array = []
 var _patrols: Array = []
 var _plates: Array = []
+var _auras: Array = []
 
 
 func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
@@ -175,6 +181,14 @@ func setup(map_data: Dictionary, all_strings: Dictionary, is_rtl: bool) -> void:
             var gsize: Array = gmeta.get("iso_size", [5120, 2624])
             ground_iso_min = Vector2(float(gmin[0]), float(gmin[1]))
             ground_iso_size = Vector2(float(gsize[0]), float(gsize[1]))
+    if ResourceLoader.exists(TERRITORY_IMAGE) and FileAccess.file_exists(TERRITORY_META):
+        territory_tex = load(TERRITORY_IMAGE)
+        var trmeta = JSON.parse_string(FileAccess.get_file_as_string(TERRITORY_META))
+        if trmeta is Dictionary:
+            var tmin: Array = trmeta.get("iso_min", [-2560, -32])
+            var tsize: Array = trmeta.get("iso_size", [5120, 2624])
+            territory_iso_min = Vector2(float(tmin[0]), float(tmin[1]))
+            territory_iso_size = Vector2(float(tsize[0]), float(tsize[1]))
     if ResourceLoader.exists(BATTLE_ATLAS) and FileAccess.file_exists(BATTLE_META):
         battle_tex = load(BATTLE_ATLAS)
         var bmeta = JSON.parse_string(FileAccess.get_file_as_string(BATTLE_META))
@@ -541,6 +555,7 @@ func _draw() -> void:
     var road_rect := _pick_tile_rect("road_0")
     var draw_motion := not reduced_motion
     _plates.clear()
+    _auras.clear()
     var draw_full_detail := lod == 0
 
     # One painted continuous ground texture replaces per-tile terrain quads
@@ -549,6 +564,12 @@ func _draw() -> void:
         var g_tl := iso_to_screen(ground_iso_min)
         var g_size := ground_iso_size * zoom
         draw_texture_rect(ground_tex, Rect2(g_tl, g_size), false)
+    # Alliance territory fill + glowing borders over the ground (one draw call, pulsing).
+    if territory_tex != null:
+        var t_tl := iso_to_screen(territory_iso_min)
+        var t_size := territory_iso_size * zoom
+        var t_pulse := 0.86 + 0.10 * sin(elapsed * 1.7)
+        draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
 
     # Precomputed back-to-front order; off-screen tiles culled before drawing.
     for order_i in draw_order.size():
@@ -586,7 +607,10 @@ func _draw() -> void:
             var feat: Dictionary = features[feature_at[idx]]
             var kind := str(feat.get("kind", ""))
             _draw_feature(center, kind, feat, draw_full_detail)
+            _auras.append({"center": center, "kind": kind, "feat": feat, "full": draw_full_detail})
             sprite_draws += 1
+
+    _draw_feature_auras()
 
     # Mountain crags on explored mountain tiles (LOD 0/1 only).
     if lod <= 1:
@@ -808,26 +832,63 @@ func _feature_dest(center: Vector2, sprite_name: String, extra_scale: float) -> 
     return Rect2(center - anchor, size_px)
 
 
+const ALLIANCE_PALETTE := [
+    Color(0.80, 0.24, 0.20),  # Lions crimson
+    Color(0.26, 0.52, 0.86),  # Eagles azure
+    Color(0.90, 0.72, 0.32),  # Sun Shield gold
+    Color(0.62, 0.38, 0.80),  # Crown violet
+    Color(0.26, 0.72, 0.64),  # Star teal
+]
+# Governor city id -> alliance palette index (matches locale tags / territory overlay).
+const ALLIANCE_BY_CITY := {
+    1: 0, 2: 1, 3: 4, 4: 2, 5: 3, 6: 0, 7: 1, 8: 4, 9: 2, 10: 3,
+    11: 0, 12: 0, 13: 2, 14: 4, 15: 3, 16: 1, 17: 0, 18: 4, 19: 2,
+}
+
+
 func _alliance_color(feat: Dictionary) -> Color:
     var key := str(feat.get("name_key", ""))
     var idx := 1
     if key.begins_with("map.city."):
         idx = int(key.trim_prefix("map.city."))
-    var palette := [
-        Color(0.80, 0.24, 0.20),  # Lions crimson
-        Color(0.26, 0.52, 0.86),  # Eagles azure
-        Color(0.90, 0.72, 0.32),  # Sun Shield gold
-        Color(0.62, 0.38, 0.80),  # Crown violet
-        Color(0.26, 0.72, 0.64),  # Star teal
-    ]
-    return palette[(idx - 1) % palette.size()]
+    var pidx: int = int(ALLIANCE_BY_CITY.get(idx, (idx - 1) % ALLIANCE_PALETTE.size()))
+    return ALLIANCE_PALETTE[pidx]
+
+
+func _draw_feature_auras() -> void:
+    for entry in _auras:
+        var center: Vector2 = entry["center"]
+        var kind: String = entry["kind"]
+        var feat: Dictionary = entry["feat"]
+        var full_detail: bool = bool(entry["full"])
+        var base_scale: float = float(FEATURE_SCALES.get(kind, 0.68))
+        if kind == "player_city":
+            base_scale = 0.58 + float(int(feat.get("level", 3))) * 0.036
+        var faction := int(feat.get("faction", 1))
+        if kind == "royal_city":
+            var pulse := 0.5 + 0.5 * sin(elapsed * 1.8)
+            _bsp("ring_gold", center + Vector2(0, -8.0 * zoom), (96.0 + pulse * 8.0) * zoom, Color(1.0, 0.82, 0.42, 0.50 + pulse * 0.25))
+            _plates.append({"anchor": center + Vector2(0, 22.0 * zoom), "feat": feat, "royal": true})
+        elif kind == "player_city":
+            var pulse_c := 0.5 + 0.5 * sin(elapsed * 2.1 + float(int(feat.get("id", 1))) * 0.7)
+            var acl2 := _alliance_color(feat)
+            var ring_r := (30.0 + float(int(feat.get("level", 3))) * 1.6) * zoom
+            _bsp("ring_gold", center + Vector2(0, 4.0 * zoom), ring_r * 2.7, Color(acl2.r, acl2.g, acl2.b, 0.40 + pulse_c * 0.22))
+            _plates.append({"anchor": center + Vector2(0, 17.0 * zoom), "feat": feat, "royal": false})
+        elif kind == "barbarian_camp":
+            _bsp("ring_gold", center, 74.0 * zoom, Color(0.80, 0.18, 0.16, 0.45))
+        elif kind == "pass_watchtower":
+            _bsp("ring_gold", center, 64.0 * zoom, Color(0.92, 0.76, 0.36, 0.42))
+        elif faction == 1 and base_scale > 0.0:
+            var pulse2 := 0.5 + 0.5 * sin(elapsed * 2.4 + float(int(feat.get("id", 1))))
+            if pulse2 > 0.78:
+                _bsp("spark", center + Vector2(12.0, -18.0) * zoom, 14.0 * zoom, Color(1.0, 0.90, 0.52, 0.85))
 
 
 func _draw_feature(center: Vector2, kind: String, feat: Dictionary, full_detail: bool) -> void:
     var sprite_name := str(FEATURE_SPRITES.get(kind, "merchant_village"))
     var base_scale: float = float(FEATURE_SCALES.get(kind, 0.68))
     if kind == "player_city":
-        # Governor cities grow with their level so the kingdom reads in varied sizes.
         base_scale = 0.58 + float(int(feat.get("level", 3))) * 0.036
     var rect := _feature_dest(center, sprite_name, base_scale)
     if kind == "player_city":
@@ -835,31 +896,11 @@ func _draw_feature(center: Vector2, kind: String, feat: Dictionary, full_detail:
         draw_texture_rect_region(sprites_tex, rect, _sprite_rect(sprite_name), Color(1.0, 0.96, 0.90).lerp(acl, 0.10))
     else:
         draw_texture_rect_region(sprites_tex, rect, _sprite_rect(sprite_name))
-    if not full_detail:
-        return
-    # Faction ring and resource-node pulsing aura.
-    var faction := int(feat.get("faction", 1))
-    if kind == "royal_city":
-        var pulse := 0.5 + 0.5 * sin(elapsed * 1.8)
-        draw_circle(center + Vector2(0, -18.0 * zoom), (34.0 + pulse * 5.0) * zoom, Color(1.0, 0.75, 0.28, 0.045 + pulse * 0.035))
-        draw_arc(center + Vector2(0, -8.0 * zoom), 42.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.78, 0.32, 0.30 + pulse * 0.12), 1.4 * zoom)
-        _plates.append({"anchor": center + Vector2(0, 22.0 * zoom), "feat": feat, "royal": true})
-    elif kind == "player_city":
-        var pulse_c := 0.5 + 0.5 * sin(elapsed * 2.1 + float(int(feat.get("id", 1))) * 0.7)
-        var acl2 := _alliance_color(feat)
-        var ring_r := (30.0 + float(int(feat.get("level", 3))) * 1.6) * zoom
-        draw_circle(center + Vector2(0, 4.0 * zoom), ring_r, Color(acl2.r, acl2.g, acl2.b, 0.06 + pulse_c * 0.025))
-        draw_arc(center + Vector2(0, 4.0 * zoom), ring_r, 0.0, TAU, 24, Color(acl2.r, acl2.g, acl2.b, 0.42 + pulse_c * 0.18), 1.8 * zoom)
-        _plates.append({"anchor": center + Vector2(0, 17.0 * zoom), "feat": feat, "royal": false})
-    elif kind == "barbarian_camp":
-        draw_arc(center, 30.0 * zoom, 0.0, TAU, 20, Color(0.72, 0.14, 0.16, 0.45), 1.2 * zoom)
-    elif kind == "pass_watchtower":
-        draw_arc(center, 26.0 * zoom, 0.0, TAU, 18, Color(0.90, 0.74, 0.34, 0.42), 1.0 * zoom)
-    elif faction == 1 and base_scale > 0.0:
-        var pulse2 := 0.5 + 0.5 * sin(elapsed * 2.4 + float(int(feat.get("id", 1))))
-        if pulse2 > 0.78:
-            draw_circle(center + Vector2(12.0, -18.0) * zoom, 2.2 * zoom, Color(1.0, 0.88, 0.48, 0.85))
-
+    if full_detail and kind == "player_city":
+        # subtle golden crest glint above growing governor cities
+        var pulse3 := 0.5 + 0.5 * sin(elapsed * 2.0 + float(int(feat.get("id", 1))) * 0.5)
+        if pulse3 > 0.55:
+            draw_rect(Rect2(center + Vector2(-1.5, -26.0 - pulse3 * 5.0) * zoom, Vector2(3.0, 10.0) * zoom), Color(1.0, 0.86, 0.42, 0.35 + (pulse3 - 0.55) * 0.9), true)
 
 func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
     var key := str(feat.get("name_key", ""))
@@ -897,7 +938,39 @@ func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
     }
 
 
-func _paint_city_plate(m: Dictionary) -> void:
+func _paint_plate_rects(m: Dictionary) -> void:
+    var zoom_f: float = m["zoom_f"]
+    var acl: Color = m["acl"]
+    var crest_w: float = m["crest_w"]
+    var level_txt: String = m["level_txt"]
+    var lsize: Vector2 = m["lsize"]
+    var pw: float = m["pw"]
+    var ph: float = m["ph"]
+    var px: float = m["px"]
+    var py: float = m["py"]
+    var fs_tag: int = m["fs_tag"]
+    var royal: bool = bool(m.get("royal", false))
+    draw_rect(Rect2(px - 3.0 * zoom_f, py - 1.0 * zoom_f, pw + 6.0 * zoom_f, ph + 6.0 * zoom_f), Color(0.0, 0.0, 0.0, 0.35), true)
+    draw_rect(Rect2(px - 2.0 * zoom_f, py - 2.0 * zoom_f, pw + 4.0 * zoom_f, ph + 4.0 * zoom_f), Color(0.95, 0.78, 0.36, 0.98) if royal else Color(acl.r, acl.g, acl.b, 0.95), true)
+    draw_rect(Rect2(px - 0.8 * zoom_f, py - 0.8 * zoom_f, pw + 1.6 * zoom_f, ph + 1.6 * zoom_f), Color(0.30, 0.22, 0.10, 0.95), true)
+    draw_rect(Rect2(px, py, pw, ph), Color(0.055, 0.080, 0.115, 0.93), true)
+    draw_rect(Rect2(px, py, pw, ph * 0.42), Color(0.14, 0.18, 0.24, 0.35), true)
+    var cx := px + 3.0 * zoom_f
+    var cy := py + 3.0 * zoom_f
+    var cw := crest_w - 4.0 * zoom_f
+    var ch := ph - 6.0 * zoom_f
+    draw_rect(Rect2(cx - 1.0 * zoom_f, cy - 1.0 * zoom_f, cw + 2.0 * zoom_f, ch + 2.0 * zoom_f), Color(0.92, 0.78, 0.40, 0.95), true)
+    draw_rect(Rect2(cx, cy, cw, ch), acl.darkened(0.18), true)
+    draw_rect(Rect2(cx + cw * 0.28, cy + ch * 0.24, cw * 0.44, ch * 0.46), Color(1.0, 0.95, 0.80, 0.88), true)
+    if level_txt != "":
+        var chip_w := lsize.x + 8.0 * zoom_f
+        var chip_x := px + pw - chip_w - 3.0 * zoom_f
+        var chip_y := py + 3.0 * zoom_f
+        draw_rect(Rect2(chip_x, chip_y, chip_w, float(fs_tag) + 4.0 * zoom_f), Color(0.92, 0.76, 0.34, 0.92), true)
+        draw_rect(Rect2(chip_x + 1.0 * zoom_f, chip_y + 1.0 * zoom_f, chip_w - 2.0 * zoom_f, float(fs_tag) + 2.0 * zoom_f), Color(0.10, 0.08, 0.06, 0.95), true)
+
+
+func _paint_plate_texts(m: Dictionary) -> void:
     var font: Font = m["font"]
     var zoom_f: float = m["zoom_f"]
     var acl: Color = m["acl"]
@@ -913,18 +986,6 @@ func _paint_city_plate(m: Dictionary) -> void:
     var px: float = m["px"]
     var py: float = m["py"]
     var royal: bool = bool(m.get("royal", false))
-    draw_rect(Rect2(px - 3.0 * zoom_f, py - 1.0 * zoom_f, pw + 6.0 * zoom_f, ph + 6.0 * zoom_f), Color(0.0, 0.0, 0.0, 0.35), true)
-    draw_rect(Rect2(px - 2.0 * zoom_f, py - 2.0 * zoom_f, pw + 4.0 * zoom_f, ph + 4.0 * zoom_f), Color(0.95, 0.78, 0.36, 0.98) if royal else Color(acl.r, acl.g, acl.b, 0.95), true)
-    draw_rect(Rect2(px - 0.8 * zoom_f, py - 0.8 * zoom_f, pw + 1.6 * zoom_f, ph + 1.6 * zoom_f), Color(0.30, 0.22, 0.10, 0.95), true)
-    draw_rect(Rect2(px, py, pw, ph), Color(0.055, 0.080, 0.115, 0.93), true)
-    draw_rect(Rect2(px, py, pw, ph * 0.42), Color(0.14, 0.18, 0.24, 0.35), true)
-    var cx := px + 3.0 * zoom_f
-    var cy := py + 3.0 * zoom_f
-    var cw := crest_w - 4.0 * zoom_f
-    var ch := ph - 6.0 * zoom_f
-    draw_rect(Rect2(cx - 1.0 * zoom_f, cy - 1.0 * zoom_f, cw + 2.0 * zoom_f, ch + 2.0 * zoom_f), Color(0.92, 0.78, 0.40, 0.95), true)
-    draw_rect(Rect2(cx, cy, cw, ch), acl.darkened(0.18), true)
-    draw_rect(Rect2(cx + cw * 0.28, cy + ch * 0.24, cw * 0.44, ch * 0.46), Color(1.0, 0.95, 0.80, 0.88), true)
     var tx := px + crest_w + 4.0 * zoom_f
     draw_string(font, Vector2(tx, py + float(fs_name) + 2.5 * zoom_f), name_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name, Color(1.0, 0.94, 0.74) if royal else Color(0.98, 0.94, 0.84))
     if tag_part != "":
@@ -933,8 +994,6 @@ func _paint_city_plate(m: Dictionary) -> void:
         var chip_w := lsize.x + 8.0 * zoom_f
         var chip_x := px + pw - chip_w - 3.0 * zoom_f
         var chip_y := py + 3.0 * zoom_f
-        draw_rect(Rect2(chip_x, chip_y, chip_w, float(fs_tag) + 4.0 * zoom_f), Color(0.92, 0.76, 0.34, 0.92), true)
-        draw_rect(Rect2(chip_x + 1.0 * zoom_f, chip_y + 1.0 * zoom_f, chip_w - 2.0 * zoom_f, float(fs_tag) + 2.0 * zoom_f), Color(0.10, 0.08, 0.06, 0.95), true)
         draw_string(font, Vector2(chip_x + 4.0 * zoom_f, chip_y + float(fs_tag) + 1.5 * zoom_f), level_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag, Color(1.0, 0.88, 0.52))
 
 
@@ -949,6 +1008,7 @@ func _draw_city_plates(vp_size: Vector2) -> void:
     var safe := Rect2(10.0, 104.0, vp_size.x - 20.0, vp_size.y - 104.0 - 114.0)
     var obstacles: Array = [Rect2(12.0, 98.0, 206.0, 250.0)]
     var placed: Array = []
+    var chosen_list: Array = []
     for entry in queue:
         var feat: Dictionary = entry["feat"]
         var royal: bool = bool(entry["royal"])
@@ -991,7 +1051,11 @@ func _draw_city_plates(vp_size: Vector2) -> void:
             placed.append(r)
             break
         if not chosen.is_empty():
-            _paint_city_plate(chosen)
+            chosen_list.append(chosen)
+    for m in chosen_list:
+        _paint_plate_rects(m)
+    for m in chosen_list:
+        _paint_plate_texts(m)
 
 
 func _draw_city_plate(pos: Vector2, feat: Dictionary, royal: bool) -> void:
@@ -999,7 +1063,8 @@ func _draw_city_plate(pos: Vector2, feat: Dictionary, royal: bool) -> void:
     if m.is_empty():
         return
     m["royal"] = royal
-    _paint_city_plate(m)
+    _paint_plate_rects(m)
+    _paint_plate_texts(m)
 
 func _tile_center_screen(x: float, y: float) -> Vector2:
     var iso := Vector2((x - y) * TILE_W * 0.5, (x + y + 1.0) * TILE_H * 0.5)
