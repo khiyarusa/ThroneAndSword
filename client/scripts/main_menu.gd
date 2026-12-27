@@ -357,6 +357,7 @@ func _handle_cli() -> void:
     var map_wait := 0.0
     var map_wait_battle := false
     var playtest_battle := false
+    var playtest_slice := false
     var open_city_flag := false
     var open_commanders_flag := false
     var open_alliance_flag := false
@@ -396,6 +397,8 @@ func _handle_cli() -> void:
             map_wait_battle = true
         elif arg == "--playtest-battle":
             playtest_battle = true
+        elif arg == "--playtest-slice":
+            playtest_slice = true
         elif arg == "--screen=city":
             open_city_flag = true
         elif arg == "--screen=commanders":
@@ -575,6 +578,13 @@ func _handle_cli() -> void:
                 print("ALLIANCE_LIVE_PLAYTEST_%s" % ("PASS" if aok else "FAIL"))
                 get_tree().quit(0 if aok else 1)
                 return
+    if playtest_slice and _gate_token != "":
+        open_city(0.0)
+        await _city_sync_async()
+        var sok: bool = await _run_slice_live_playtest()
+        print("SLICE_PLAYTEST_%s" % ("PASS" if sok else "FAIL"))
+        get_tree().quit(0 if sok else 1)
+        return
     if playtest:
         var ok := _gate_token != "" and not _last_snapshot.is_empty() and _last_replayed and _replay_hash_stable
         print("GATE_PLAYTEST_%s tick=%d replayed=%s hash_stable=%s" % [
@@ -4549,6 +4559,107 @@ func open_gate(duration: float = 0.22) -> void:
 
 func close_gate() -> void:
     gate_overlay.visible = false
+
+
+func _run_slice_live_playtest() -> bool:
+    if _gate_token == "":
+        print("SLICE_PLAYTEST_NO_TOKEN")
+        return false
+    await _city_sync_async()
+    var start_tick := int(sim_data.get("tick", -1))
+    var start_food := int(_find_entry(sim_data.get("resources", []), "kind", "food").get("amount", -1))
+    var start_wood := int(_find_entry(sim_data.get("resources", []), "kind", "wood").get("amount", -1))
+    await get_tree().create_timer(1.1).timeout
+    await _city_sync_async()
+    var mid_tick := int(sim_data.get("tick", -1))
+    var mid_food := int(_find_entry(sim_data.get("resources", []), "kind", "food").get("amount", -1))
+    if mid_tick <= start_tick or mid_food <= start_food:
+        print("SLICE_ECONOMY_FAIL tick %d->%d food %d->%d" % [start_tick, mid_tick, start_food, mid_food])
+        return false
+    # Upgrade farm through the authoritative server.
+    var wood_before_upgrade := int(_find_entry(sim_data.get("resources", []), "kind", "wood").get("amount", 0))
+    var r_up: Dictionary = await _map_send_intent({"type": "start_upgrade", "building": "farm"})
+    var farm: Dictionary = _find_entry(sim_data.get("buildings", []), "kind", "farm")
+    if not bool(r_up.get("ok", false)) or not bool(farm.get("upgrading", false)):
+        print("SLICE_UPGRADE_FAIL %s" % str(r_up))
+        return false
+    var wood_after_upgrade := int(_find_entry(sim_data.get("resources", []), "kind", "wood").get("amount", 0))
+    if wood_after_upgrade >= wood_before_upgrade:
+        print("SLICE_UPGRADE_COST_FAIL %d->%d" % [wood_before_upgrade, wood_after_upgrade])
+        return false
+    # Train and skill-up commander Farrokh.
+    _select_commander("farrokh")
+    var cmd_id := _commander_selected_id()
+    if cmd_id <= 0:
+        print("SLICE_COMMANDER_MISSING")
+        return false
+    for _i in 3:
+        var rt: Dictionary = await _cmd_send_intent({"type": "train_commander", "commander": cmd_id})
+        if not bool(rt.get("ok", false)):
+            print("SLICE_TRAIN_FAIL %s" % str(rt))
+            return false
+    var rs: Dictionary = await _cmd_send_intent({"type": "upgrade_skill", "commander": cmd_id, "skill": 1})
+    var farrokh: Dictionary = _cmd_by_template("farrokh")
+    var skills: Array = farrokh.get("skill_levels", [])
+    if not bool(rs.get("ok", false)) or int(farrokh.get("level", 0)) < 4 or skills.size() < 2 or int(skills[1]) != 2:
+        print("SLICE_COMMANDER_FAIL %s" % str(farrokh))
+        return false
+    # Join the seeded alliance and chat on both channels.
+    var rj: Dictionary = await _ally_send_intent({"type": "join_alliance", "alliance_id": 1})
+    var rk: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "kingdom", "text": "Slice playtest hail"})
+    var ra: Dictionary = await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": "Sun Shield ready"})
+    if not bool(rj.get("ok", false)) or _my_alliance_id() != 1 or not bool(rk.get("ok", false)) or not bool(ra.get("ok", false)):
+        print("SLICE_ALLIANCE_FAIL join=%s kingdom=%s alliance=%s" % [str(rj), str(rk), str(ra)])
+        return false
+    # March on camp 1 and win the real-time battle.
+    if not _select_map_camp_by_id(1):
+        print("SLICE_CAMP_MISSING")
+        return false
+    var gold_before_battle := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    var sent: bool = await _send_map_march_selected()
+    if not sent:
+        print("SLICE_MARCH_FAIL %s" % map_status_label.text)
+        return false
+    var saw_battle := false
+    var report: Dictionary = {}
+    var known_reports: Dictionary = {}
+    for r in sim_data.get("battle_reports", []):
+        if r is Dictionary:
+            known_reports[int(r.get("battle_id", 0))] = true
+    for _j in 130:
+        await get_tree().create_timer(0.1).timeout
+        await _city_sync_async()
+        if not sim_data.get("battles", []).is_empty():
+            saw_battle = true
+        for r in sim_data.get("battle_reports", []):
+            if r is Dictionary and not known_reports.has(int(r.get("battle_id", 0))):
+                report = r
+                break
+        if not report.is_empty():
+            break
+    if not saw_battle or report.is_empty() or not bool(report.get("victory", false)):
+        print("SLICE_BATTLE_FAIL saw=%s report=%s" % [str(saw_battle), str(report)])
+        return false
+    var camp: Dictionary = {}
+    for c in sim_data.get("camps", []):
+        if c is Dictionary and int(c.get("id", 0)) == 1:
+            camp = c
+    if camp.is_empty() or not bool(camp.get("defeated", false)):
+        print("SLICE_CAMP_CLEAR_FAIL %s" % str(camp))
+        return false
+    var gold_after := int(_find_entry(sim_data.get("resources", []), "kind", "gold").get("amount", 0))
+    if gold_after <= gold_before_battle or int(report.get("loot_gold", 0)) <= 0:
+        print("SLICE_LOOT_FAIL %d->%d loot=%s" % [gold_before_battle, gold_after, str(report)])
+        return false
+    for res in sim_data.get("resources", []):
+        if int(res.get("amount", 0)) < 0 or int(res.get("amount", 0)) > int(res.get("cap", 0)):
+            print("SLICE_RESOURCE_BOUND_FAIL %s" % str(res))
+            return false
+    print("SLICE_PLAYTEST_DETAIL food=%d->%d farm_upgrading=true commander_level=%d commander_skill=%d alliance=1 chat=true battle_rounds=%d battle_victory=true camp_cleared=true loot_gold=%d" % [
+        start_food, mid_food, int(farrokh.get("level", 0)), int(skills[1]),
+        int(report.get("rounds", 0)), int(report.get("loot_gold", 0))
+    ])
+    return true
 
 
 func _to_fa_digits(text: String) -> String:

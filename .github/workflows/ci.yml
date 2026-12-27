@@ -81,6 +81,8 @@ jobs:
         run: bash scripts/playtest_stage07.sh
       - name: Automated alliance & chat playtest (validation, membership gate, create/join/leave)
         run: bash scripts/playtest_stage08.sh
+      - name: Automated slice end-to-end playtest (economy -> commander -> alliance -> battle)
+        run: bash scripts/playtest_stage09.sh
       - name: Capture screenshots fa/en (real client, living motion)
         run: bash scripts/capture_screenshots.sh screenshots/stage-00
       - name: Capture stage-01 chronicle screenshots fa/en
@@ -122,7 +124,7 @@ jobs:
           bash scripts/perf_report.sh docs/perf/stage-07-weak.json map07
           bash scripts/perf_battle_report.sh docs/perf/stage-07-battle-weak.json
           bash scripts/perf_report.sh docs/perf/stage-08-weak.json alliance
-          cat docs/perf/stage-08-weak.json
+          python3 scripts/perf_slice_summary.py
       - name: Golden screenshot regression
         run: |
           python3 scripts/verify_screenshots.py screenshots/stage-00 screenshots/golden
@@ -134,10 +136,20 @@ jobs:
           python3 scripts/verify_screenshots.py screenshots/stage-06 screenshots/golden fa_commanders.png en_commanders.png
           python3 scripts/verify_screenshots.py screenshots/stage-07 screenshots/golden fa_battle_map.png en_battle_map.png
           python3 scripts/verify_screenshots.py screenshots/stage-08 screenshots/golden fa_alliance.png en_alliance.png
+      - name: Assemble and verify stage-09 slice screenshot pack
+        run: |
+          bash scripts/assemble_slice_screens.sh
+          python3 scripts/verify_screenshots.py screenshots/stage-09 screenshots/golden \
+            fa.png en.png fa_settings.png en_settings.png \
+            fa_chronicle.png en_chronicle.png fa_gate.png en_gate.png \
+            fa_map.png en_map.png fa_map_overview.png en_map_overview.png \
+            fa_city.png en_city.png fa_city_live.png en_city_live.png \
+            fa_commanders.png en_commanders.png fa_battle_map.png en_battle_map.png \
+            fa_alliance.png en_alliance.png
       - name: Upload screenshots and motion evidence
         uses: actions/upload-artifact@v4
         with:
-          name: stage-00-08-screenshots-motion
+          name: stage-00-09-screenshots-motion
           path: |
             screenshots/stage-00/*.png
             screenshots/stage-01/*.png
@@ -155,3 +167,6 @@ jobs:
             screenshots/stage-07/motion/*.gif
             screenshots/stage-08/*.png
             screenshots/stage-08/motion/*.gif
+            screenshots/stage-09/*.png
+            screenshots/stage-09/motion/*.gif
+            docs/perf/stage-09-slice-weak.md
