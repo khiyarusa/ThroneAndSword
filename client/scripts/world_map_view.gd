@@ -1681,10 +1681,10 @@ func _draw_khiyar_marches(vp: Vector2) -> void:
         for r_i in rows.size():
             var kind := str(rows[r_i][0])
             var n := int(rows[r_i][1])
-            var dist := 16.0 + float(r_i) * 46.0
-            var w := _khiyar_unit_width(kind) * mu
+            var dist := 18.0 + float(r_i) * 56.0
+            var w := _khiyar_unit_width(kind) * mu * 0.74
             for k in n:
-                var lat := (float(k) - float(n - 1) * 0.5) * 44.0
+                var lat := (float(k) - float(n - 1) * 0.5) * 54.0
                 var base := center + dir * (-dist * mu) + side * (lat * mu)
                 var phase := float(k) * 1.37 + float(r_i) * 0.9
                 var spr := _khiyar_unit_frame(kind, "march", phase)

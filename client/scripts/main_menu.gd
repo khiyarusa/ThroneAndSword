@@ -743,6 +743,23 @@ func _handle_cli() -> void:
                 elif map_wait > 0.0:
                     await get_tree().create_timer(map_wait).timeout
                     await _city_sync_async()
+                    if map_view != null and sent_ok and map_focus == "mid":
+                        # Capture aid: keep the mid-route frame centred on the column.
+                        for m in map_view.live_marches:
+                            if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
+                                continue
+                            var fd: Dictionary = m.get("from", {})
+                            var td: Dictionary = m.get("to", {})
+                            var recv := float(m.get("recv_at", map_view.elapsed))
+                            var fprog := clampf((map_view.elapsed - recv) / 0.75, 0.0, 1.0)
+                            var prog := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog) / 1000.0
+                            var pf := Vector2(float(fd.get("x", 0)) + 0.5, float(fd.get("y", 0)) + 0.5).lerp(
+                                Vector2(float(td.get("x", 0)) + 0.5, float(td.get("y", 0)) + 0.5), clampf(prog, 0.0, 1.0))
+                            map_view.cam_iso = Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0)
+                            map_view.cam_iso.y -= 30.0
+                            map_view.zoom = 1.45
+                            map_view.queue_redraw()
+                            break
             if playtest_battle:
                 var bok: bool = await _run_battle_live_playtest()
                 print("BATTLE_LIVE_PLAYTEST_%s" % ("PASS" if bok else "FAIL"))

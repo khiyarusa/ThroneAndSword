@@ -230,7 +230,8 @@ Pack: `assets/khiyar/` (84 files, Khiyar-authored, copied as-is). Pipeline: `scr
 - Motion GIFs refreshed for shell, chronicle, gate, map, city, economy, commanders, battle, alliance (stage-02..08 motion dirs + `screenshots/khiyar-pass-01/motion/`).
 - Weak-tier perf (`docs/perf/stage-00..08-weak.json`, `stage-07-battle-weak.json`, summary `docs/perf/khiyar-pass-01-weak.md`, copies `docs/perf/khiyar-01-*.json`): draw calls shell 80, chronicle 72, gate 80, map 120, city 111, city live 112, commanders 121, battle 104, alliance 72 (all <= 150); static RAM ~77-78 MB (<= 600); texture memory ~125-129 MB (<= 256); raw client assets 82.68 MB (target <= 150, cap 250; includes Khiyar originals + weak derivatives + atlases). llvmpipe CPU floor reported honestly; 2 GB Android 60 fps gate still pending device hardware.
 - Review pack `screenshots/khiyar-pass-01/` (README + 24 fa/en PNGs incl. march formation + 9 motion GIFs).
-- CI for intermediate commit `00b4560` fails only on the old golden baseline; `55c50a4` (refreshed goldens) is the green candidate run.
+- CI: run 61 (`00b4560`) failed only on the old golden baseline (as expected); run 62 (`55c50a4`, refreshed goldens) is **green** (https://github.com/khiyarusa/ThroneAndSword/actions/runs/52355987560); run 63 (`9d57119`, review pack + doc) queued (https://github.com/khiyarusa/ThroneAndSword/actions/runs/52356778366).
+- Formation polish: march rows spaced wider (56 px row step, 54 px lateral, 0.74 width scale) so each army-type row reads clearly; `--map-focus=mid` now waits and re-centres on the live column (faster 200 ms server ticks in `march` capture mode); march screenshots refreshed in `screenshots/khiyar-pass-01/`. `SHELL_TEST_PASS` after the tweak.
 
 ### Khiyar integration evidence (per pass rules: commit + green CI + PROGRESS + fa/en screenshots + motion + perf)
 | Item | Evidence |

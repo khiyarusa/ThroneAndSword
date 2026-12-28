@@ -108,7 +108,7 @@ if [ "$SCREEN_MODE" = "march" ]; then
   for lang in fa en; do
     PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
     DB_PATH="$(mktemp /tmp/tns_march_XXXXXX.sqlite)"
-    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=900 > /tmp/tns_march_server.log 2>&1 &
+    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=200 > /tmp/tns_march_server.log 2>&1 &
     SERVER_PID=$!
     for _ in $(seq 1 50); do
       grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log 2>/dev/null && break
@@ -116,13 +116,15 @@ if [ "$SCREEN_MODE" = "march" ]; then
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log || { echo "server failed to start" >&2; exit 1; }
     for focus in city mid; do
+      wait_s="0.05"
+      if [ "$focus" = "mid" ]; then wait_s="2.4"; fi
       target="$OUT_DIR/${lang}_march_${focus}.png"
       set +e
       output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
         "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
         -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
         --gate-user="march_${lang}_${focus}" --gate-pass="sword-of-royal" --gate-action=register \
-        --map-march=camp --map-focus="$focus" --map-wait=0.05 --shot="$target" 2>&1)"
+        --map-march=camp --map-focus="$focus" --map-wait="$wait_s" --shot="$target" 2>&1)"
       status=$?
       set -e
       echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
