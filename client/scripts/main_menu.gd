@@ -222,7 +222,7 @@ const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
 const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
 const KhiyarAssets = preload("res://scripts/khiyar_assets.gd")
 const ShellPlate = preload("res://scripts/shell_plate.gd")
-const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur"]
+const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur", "mahin", "arash", "daryush", "kaveh"]
 var _khiyar_mode: bool = false
 var shell_plate = null
 var cmd_stage3d = null
@@ -263,7 +263,7 @@ var cmd_cycle: bool = false
 var cmd_cycle_accum: float = 0.0
 var cmd_status_is_error: bool = false
 var _portrait_cache: Dictionary = {}
-const CMD_ORDER := ["ardeshir", "shapur", "farrokh", "kianoush"]
+const CMD_ORDER := ["ardeshir", "shapur", "farrokh", "kianoush", "mahin", "arash", "daryush", "kaveh"]
 const CMD_STAT_KEYS := ["attack", "defense", "health", "march_speed_bps", "command_capacity"]
 var stage_label: String = "stage-02"
 var perf_samples: int = 120
@@ -3893,23 +3893,36 @@ func _build_commanders_overlay() -> void:
     cmd_roster_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_roster_title.add_theme_font_size_override("font_size", 16)
     roster_col.add_child(cmd_roster_title)
-    cmd_roster_box = VBoxContainer.new()
-    cmd_roster_box.add_theme_constant_override("separation", 8)
-    roster_col.add_child(cmd_roster_box)
-    var roster_fill := CenterContainer.new()
-    roster_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    roster_col.add_child(roster_fill)
+    # Roster stage: the eight royal commanders scroll inside the column; a
+    # faded Khiyar lion watermark sits behind the cards so no dark void shows.
+    var roster_stage := Control.new()
+    roster_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    roster_stage.custom_minimum_size = Vector2(0, 160)
+    roster_col.add_child(roster_stage)
     if _khiyar_mode:
         var lion_tex := KhiyarAssets.texture("lion_statue", KhiyarAssets.weak_for_tier(quality_tier))
         if lion_tex != null:
+            var roster_fill := CenterContainer.new()
+            roster_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+            roster_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            roster_stage.add_child(roster_fill)
             var lr := TextureRect.new()
             lr.texture = lion_tex
             lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
             lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            lr.custom_minimum_size = Vector2(132, 118)
-            lr.modulate = Color(1.0, 0.94, 0.84, 0.24)
+            lr.custom_minimum_size = Vector2(150, 134)
+            lr.modulate = Color(1.0, 0.94, 0.84, 0.22)
             lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
             roster_fill.add_child(lr)
+    var roster_scroll := ScrollContainer.new()
+    roster_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    roster_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    roster_stage.add_child(roster_scroll)
+    cmd_roster_box = VBoxContainer.new()
+    cmd_roster_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cmd_roster_box.add_theme_constant_override("separation", 6)
+    roster_scroll.add_child(cmd_roster_box)
 
     # Hero portrait column
     var hero_panel := PanelContainer.new()
@@ -4330,7 +4343,7 @@ func _refresh_commanders_ui() -> void:
             continue
         var selected: bool = str(template) == cmd_selected_template
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(220, 96)
+        btn.custom_minimum_size = Vector2(220, 80)
         btn.focus_mode = Control.FOCUS_NONE
         var bg := Color(0.12, 0.10, 0.055, 0.95) if selected else Color(0.045, 0.085, 0.13, 0.85)
         var border := _color("gold_400") if selected else _color("gold_700")
@@ -4354,7 +4367,7 @@ func _refresh_commanders_ui() -> void:
         margin.add_child(row)
         var ptex := TextureRect.new()
         ptex.texture = _portrait_tex(template)
-        ptex.custom_minimum_size = Vector2(68, 80)
+        ptex.custom_minimum_size = Vector2(58, 68)
         ptex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         ptex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
         ptex.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5188,6 +5201,22 @@ func _build_alliance_overlay() -> void:
             wmr.offset_top = 8.0
             wmr.offset_bottom = -8.0
             chat_stage.add_child(wmr)
+        # Faded royal sword crest centred behind the banner so the quiet chat
+        # scroll reads as a heraldic wall, never an empty dark box.
+        var crest := KhiyarAssets.texture("border_emblem", KhiyarAssets.weak_for_tier(quality_tier))
+        if crest != null:
+            var crest_fill := CenterContainer.new()
+            crest_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+            crest_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            chat_stage.add_child(crest_fill)
+            var crr := TextureRect.new()
+            crr.texture = crest
+            crr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            crr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            crr.custom_minimum_size = Vector2(148, 133)
+            crr.modulate = Color(1.0, 0.93, 0.82, 0.15)
+            crr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            crest_fill.add_child(crr)
     ally_scroll = ScrollContainer.new()
     ally_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
     ally_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

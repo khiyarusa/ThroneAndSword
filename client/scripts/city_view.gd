@@ -561,6 +561,10 @@ func _khiyar_motion_pools() -> void:
     _smokes.append({"pos": Vector2(5.50, 4.45), "h": 1.35, "phase": 0.2, "size": 1.0})
     _smokes.append({"pos": Vector2(7.90, 5.65), "h": 0.75, "phase": 1.4, "size": 0.8})
     _smokes.append({"pos": Vector2(8.10, 2.40), "h": 0.85, "phase": 2.1, "size": 0.85})
+    # outer ring life: village hearths, watermill and caravanserai kitchen smoke
+    _smokes.append({"pos": Vector2(12.50, 2.60), "h": 0.55, "phase": 0.6, "size": 0.7})
+    _smokes.append({"pos": Vector2(-0.20, 12.20), "h": 0.48, "phase": 1.9, "size": 0.65})
+    _smokes.append({"pos": Vector2(12.60, 6.60), "h": 0.50, "phase": 2.7, "size": 0.65})
     _torches.clear()
     _torches.append({"pos": Vector2(9.15, 9.30), "scale": 0.95, "phase": 0.0})
     _torches.append({"pos": Vector2(10.00, 9.30), "scale": 0.95, "phase": 1.3})
@@ -649,24 +653,46 @@ func _build_khiyar_layout() -> void:
     ]
     # Outer belt of royal greenery around the walls (delivered trees / palm /
     # cypress sprites) so the city sits in a living landscape, not on a board.
+    # Pass 03 outskirts (delivered Khiyar scenery, as-is): terraced farms, palm
+    # grove, watch hill, village, watermill, stone bridge, caravanserai and the
+    # city road frame the walls so the outer ring is dense and alive, not grass.
+    var outer_scenery: Array = [
+        ["life_scene_farms", "terraced_farms", -1.20, 2.40, 0.54],
+        ["life_scene_grove", "palm_grove", 2.40, -1.30, 0.52],
+        ["life_scene_hill", "watch_hill", 8.60, -1.40, 0.54],
+        ["life_scene_village", "village", 12.50, 2.60, 0.54],
+        ["life_scene_caravanserai", "caravanserai", 12.60, 6.60, 0.54],
+        ["life_scene_road", "city_road", 12.60, 10.00, 0.56],
+        ["life_scene_bridge", "stone_bridge", 3.80, 13.60, 0.52],
+        ["life_scene_mill", "watermill", -0.20, 12.20, 0.54],
+    ]
     var outer_green: Array = [
-        ["life_tree_a", "trees", 0.55, 2.35, 0.30],
-        ["life_tree_b", "trees", 10.55, 0.75, 0.28],
+        ["life_tree_a", "trees", 0.55, 2.55, 0.30],
+        ["life_tree_b", "trees", 8.00, 0.55, 0.28],
         ["life_tree_c", "trees", 0.85, 10.15, 0.28],
-        ["life_tree_d", "trees", 10.95, 10.35, 0.30],
-        ["life_tree_e", "trees", 0.30, 6.35, 0.26],
-        ["life_tree_f", "trees", 11.35, 5.55, 0.26],
+        ["life_tree_d", "trees", 11.95, 9.15, 0.30],
+        ["life_tree_e", "trees", 0.20, 5.05, 0.26],
+        ["life_tree_f", "trees", 11.45, 5.25, 0.26],
         ["life_tree_g", "trees", 4.85, 0.45, 0.24],
-        ["life_tree_h", "trees", 6.15, 11.45, 0.24],
-        ["life_tree_i", "trees", 0.45, 4.30, 0.22],
-        ["life_tree_j", "trees", 11.15, 8.10, 0.24],
+        ["life_tree_h", "trees", 4.95, 11.15, 0.24],
+        ["life_tree_i", "trees", 0.35, 3.75, 0.22],
+        ["life_tree_j", "trees", 11.25, 7.85, 0.24],
+        ["life_tree_k", "trees", 2.55, 0.35, 0.24],
+        ["life_tree_l", "trees", 7.35, 0.10, 0.22],
+        ["life_tree_m", "trees", 11.90, 1.85, 0.24],
+        ["life_tree_n", "trees", 0.15, 9.35, 0.24],
+        ["life_tree_o", "trees", 3.75, 12.35, 0.22],
+        ["life_tree_p", "trees", 8.95, 12.25, 0.22],
         ["life_palm_f", "palm", 0.55, 8.30, 0.26],
-        ["life_palm_g", "palm", 11.05, 2.50, 0.24],
-        ["life_cypress_e", "cypress", 10.95, 3.60, 0.22],
-        ["life_cypress_f", "cypress", 0.60, 7.30, 0.22],
+        ["life_palm_g", "palm", 11.65, 4.35, 0.24],
+        ["life_palm_h", "palm", 6.35, 0.35, 0.22],
+        ["life_cypress_e", "cypress", 11.65, 2.55, 0.22],
+        ["life_cypress_f", "cypress", 0.55, 7.35, 0.22],
+        ["life_cypress_g", "cypress", 1.95, 0.75, 0.22],
+        ["life_cypress_h", "cypress", 10.25, 9.85, 0.22],
     ]
     var life_i := 0
-    for li in life_list + outer_green:
+    for li in life_list + outer_scenery + outer_green:
         var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", float(li[2]), float(li[3]), float(li[4]), false, false)
         lo["phase"] = float(life_i) * 0.73
         life_i += 1
@@ -698,8 +724,13 @@ func _draw_khiyar_obj(obj: Dictionary, center: Vector2) -> void:
         return
     var flip := bool(obj.get("flip", false))
     var is_life := kind.begins_with("life_")
+    var is_scene := kind.begins_with("life_scene_")
     var base := center + Vector2(0.0, (6.0 if is_life else 10.0) * zoom)
     var phase := float(obj.get("phase", 0.0))
+    if is_scene:
+        _draw_khiyar_shadow(base, ns.x * eff * 0.86, 0.30)
+        KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+        return
     if is_life:
         if kind == "life_citizens":
             base += Vector2(cos(elapsed * 0.22 + phase) * 16.0, sin(elapsed * 0.44 + phase) * 5.0) * zoom
@@ -853,6 +884,7 @@ func _draw() -> void:
             var k_tl := iso_to_screen_city(khiyar_ground_iso_min)
             var k_sz := khiyar_ground_iso_size * zoom
             draw_texture_rect(khiyar_ground_tex, Rect2(k_tl, k_sz), false)
+            _draw_cloud_shadows(vp)
             draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.03, 0.05, 0.08), true)
         elif _khiyar_mode:
             # Warm dusk palette for the Khiyar royal city: tint the legacy garden ground
@@ -908,10 +940,34 @@ func _draw() -> void:
             ground_draws += 1
 
     _layout_labels()
+    # Outer-ring scenery vignettes are individual delivered textures (not in the
+    # atlas): draw them as one contiguous backdrop run behind the atlas-batched
+    # city so each costs a single draw call instead of splitting the atlas batch.
+    var scene_draws := 0
+    for obj in objects:
+        var o_kind := str(obj["kind"])
+        if not o_kind.begins_with("life_scene_"):
+            continue
+        var sc_center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        var sc_dest := _draw_object_dest(obj)
+        if sc_dest.end.x < -20.0 or sc_dest.position.x > vp.x + 20.0 or sc_dest.end.y < -20.0 or sc_dest.position.y > vp.y + 20.0:
+            continue
+        var sc_sprite := str(obj["sprite"])
+        var sc_ns := KhiyarAssets.natural_size(sc_sprite, false)
+        if sc_ns.x <= 0.0:
+            continue
+        var sc_eff: float = float(obj["scale"]) * zoom
+        var sc_flip := bool(obj.get("flip", false))
+        if sc_ns.x * sc_eff <= 0.0:
+            continue
+        KhiyarAssets.draw_sprite(self, sc_sprite, sc_center + Vector2(0.0, 6.0 * zoom), sc_ns.x * sc_eff, _khiyar_weak, sc_flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+        scene_draws += 1
     # Buildings and city structures in depth order.
-    var sprite_draws := 0
+    var sprite_draws := scene_draws
     var prop_draws := 0
     for obj in objects:
+        if str(obj["kind"]).begins_with("life_scene_"):
+            continue
         var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
         var dest := _draw_object_dest(obj)
         if dest.end.x < -20.0 or dest.position.x > vp.x + 20.0 or dest.end.y < -20.0 or dest.position.y > vp.y + 20.0:
@@ -967,6 +1023,23 @@ func _draw() -> void:
     last_ground_draws = ground_draws
     last_sprite_draws = sprite_draws + prop_draws
     last_prop_draws = prop_draws
+
+
+func _draw_cloud_shadows(vp: Vector2) -> void:
+    # Slow drifting cloud shadows keep the whole kingdom alive without any
+    # extra texture: the atlas fx_smoke blob stretched wide reads as a soft cloud.
+    var tex := KhiyarAssets.atlas_tex(_khiyar_weak)
+    var src := KhiyarAssets.region_exact("fx_smoke", _khiyar_weak)
+    if tex == null or src.size.x <= 0.0:
+        return
+    for i in 3:
+        var sp := 0.010 + float(i) * 0.004
+        var fx := fposmod(float(i) * 0.37 + 0.12 + elapsed * sp, 1.34) - 0.17
+        var fy := 0.22 + float(i) * 0.24 + sin(elapsed * 0.11 + float(i) * 1.7) * 0.03
+        var cw := (0.42 + float(i) * 0.08) * vp.x
+        var ch := cw * 0.42
+        var cpos := Vector2(fx * vp.x - cw * 0.5, fy * vp.y - ch * 0.5)
+        draw_texture_rect_region(tex, Rect2(cpos, Vector2(cw, ch)), src, Color(0.04, 0.05, 0.07, 0.085))
 
 
 func _draw_building_state(kind: String, center: Vector2) -> void:

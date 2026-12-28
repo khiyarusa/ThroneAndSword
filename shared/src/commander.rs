@@ -23,10 +23,23 @@ pub enum CommanderTemplate {
     Shapur,
     Farrokh,
     Kianoush,
+    Mahin,
+    Arash,
+    Daryush,
+    Kaveh,
 }
 
 impl CommanderTemplate {
-    pub const ALL: [Self; 4] = [Self::Ardeshir, Self::Shapur, Self::Farrokh, Self::Kianoush];
+    pub const ALL: [Self; 8] = [
+        Self::Ardeshir,
+        Self::Shapur,
+        Self::Farrokh,
+        Self::Kianoush,
+        Self::Mahin,
+        Self::Arash,
+        Self::Daryush,
+        Self::Kaveh,
+    ];
 
     #[must_use]
     pub const fn key(self) -> &'static str {
@@ -35,6 +48,10 @@ impl CommanderTemplate {
             Self::Shapur => "shapur",
             Self::Farrokh => "farrokh",
             Self::Kianoush => "kianoush",
+            Self::Mahin => "mahin",
+            Self::Arash => "arash",
+            Self::Daryush => "daryush",
+            Self::Kaveh => "kaveh",
         }
     }
 
@@ -45,6 +62,10 @@ impl CommanderTemplate {
             Self::Shapur => Rarity::Legendary,
             Self::Farrokh => Rarity::Elite,
             Self::Kianoush => Rarity::Veteran,
+            Self::Mahin => Rarity::Royal,
+            Self::Arash => Rarity::Legendary,
+            Self::Daryush => Rarity::Elite,
+            Self::Kaveh => Rarity::Veteran,
         }
     }
 
@@ -55,6 +76,10 @@ impl CommanderTemplate {
             Self::Shapur => CommanderRole::Lancer,
             Self::Farrokh => CommanderRole::Marksman,
             Self::Kianoush => CommanderRole::Engineer,
+            Self::Mahin => CommanderRole::Guardian,
+            Self::Arash => CommanderRole::Marksman,
+            Self::Daryush => CommanderRole::Lancer,
+            Self::Kaveh => CommanderRole::Engineer,
         }
     }
 
@@ -66,6 +91,10 @@ impl CommanderTemplate {
             Self::Shapur => (136, 102, 880, 5_600, 1_550),
             Self::Farrokh => (124, 86, 820, 5_200, 1_400),
             Self::Kianoush => (106, 118, 900, 4_800, 1_650),
+            Self::Mahin => (128, 126, 940, 5_300, 1_700),
+            Self::Arash => (140, 84, 800, 5_400, 1_400),
+            Self::Daryush => (130, 108, 900, 5_800, 1_600),
+            Self::Kaveh => (104, 122, 920, 4_700, 1_750),
         }
     }
 
@@ -221,7 +250,27 @@ impl Commander {
 
         let kianoush = Commander::new_starter(first_id + 3, owner, CommanderTemplate::Kianoush);
 
-        vec![ardeshir, shapur, farrokh, kianoush]
+        let mut mahin = Commander::new_starter(first_id + 4, owner, CommanderTemplate::Mahin);
+        mahin.level = 4;
+        mahin.stars = 1;
+        mahin.skill_levels = [1, 1, 0, 0];
+        mahin.talents = [true, false, false, false];
+        mahin.talent_points = 2;
+
+        let mut arash = Commander::new_starter(first_id + 5, owner, CommanderTemplate::Arash);
+        arash.level = 2;
+        arash.skill_levels = [1, 0, 0, 0];
+        arash.talent_points = 1;
+
+        let mut daryush = Commander::new_starter(first_id + 6, owner, CommanderTemplate::Daryush);
+        daryush.level = 2;
+        daryush.talent_points = 1;
+
+        let kaveh = Commander::new_starter(first_id + 7, owner, CommanderTemplate::Kaveh);
+
+        vec![
+            ardeshir, shapur, farrokh, kianoush, mahin, arash, daryush, kaveh,
+        ]
     }
 
     #[must_use]
@@ -529,8 +578,11 @@ mod tests {
     #[test]
     fn starter_roster_is_deterministic_and_complete() {
         let roster = Commander::starter_roster(PlayerId(1), 1);
-        assert_eq!(roster.len(), 4);
+        assert_eq!(roster.len(), 8);
         assert_eq!(roster[0].template, CommanderTemplate::Ardeshir);
+        assert_eq!(roster[4].template, CommanderTemplate::Mahin);
+        assert_eq!(roster[7].template, CommanderTemplate::Kaveh);
+        assert_eq!(roster.len(), CommanderTemplate::ALL.len());
         assert_eq!(
             roster[0].derived_stats().0,
             112 * (100 + 6 * 7 + 8 * 2 + 2 * 7 + 6) / 100

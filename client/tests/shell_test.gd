@@ -208,7 +208,7 @@ func _initialize() -> void:
     check(menu.cmd_title.text == "فرماندهان پادشاهی", "fa commanders title")
     check(menu.cmd_title.text_direction == Control.TEXT_DIRECTION_RTL, "fa commanders RTL")
     check(menu.commanders_button.text == "فرماندهان", "fa commanders top button")
-    check(menu.cmd_data.size() == 4, "four commanders from Rust snapshot")
+    check(menu.cmd_data.size() == 8, "eight commanders from Rust snapshot")
     check(menu.cmd_name_label.text == "اردشیر", "fa ardeshir selected by default")
     check(menu.cmd_star_icons.size() == 5, "five star slots rendered")
     check(menu.cmd_skills_box.get_child_count() == 4, "four skills rendered")

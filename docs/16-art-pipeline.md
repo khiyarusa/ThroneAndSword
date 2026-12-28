@@ -313,3 +313,58 @@ remaining gaps are logged in PROGRESS.md → KHIYAR ASSET REQUESTS (new items 11
 - **Royal panel fill (`main_menu.gd`)**: faded Khiyar `banner` watermark behind the alliance chat scroll
   (`chat_stage`), faded `crown` watermark in the alliance members column, faded `lion_statue` watermark in the
   commanders roster, Khiyar `divider` flourish under the hero column.
+
+## Pass 04 — art iteration (Khiyar pass-03 pack: border ribbons, outer-ring scenery, solid mounted commanders, commanders 5-8)
+
+Art iteration only (stage 10+ still frozen). Every graphic is Khiyar's delivered pack (pass-03 commit
+`0571dfb`: 24 new PNGs → 141 in `assets/khiyar/`); remaining gaps stay in PROGRESS.md → KHIYAR ASSET
+REQUESTS (item 13 fulfilled, item 11 and 4 partial, items 12/14/15 updated).
+
+- **New Khiyar pack integrated (`scripts/prepare_khiyar.py`)**: atlas lists now carry
+  `commander_march_solid_1..4` instead of the translucent `commander_march_1..4`; the 8 new scout/map
+  scenery PNGs, the 8 border/ribbon PNGs and `commander_5..8` are copied + weak-scaled as delivered
+  (`KHIYAR_PREPARE_OK files=141 atlas_full=(4096,4096) atlas_weak=(2048,4096) ui9=12`). The 16 new
+  static sprites (8 scenery vignettes + 8 border/ribbon markers) are packed into the **weak atlas only**
+  (`ATLAS_WEAK_ONLY` — the full atlas stays 4096x4096 so strong devices keep the originals without a
+  8192 page); this keeps the weak-tier draw-call budget after the scenery first pushed city to 154.
+  `SOURCES.md` and `assets/khiyar/SHA256SUMS` refreshed by the script.
+- **Commanders 5-8 wired end to end (`shared/src/commander.rs`, `main_menu.gd`, `khiyar_assets.gd`,
+  locales)**: `Mahin` (woman commander, `commander_5`), `Arash` (archer, `commander_6`), `Daryush`
+  (naval, `commander_7`), `Kaveh` (siege engineer, `commander_8`) join `ALL` and `starter_roster`
+  (now 8 entries), with Persian royal names/titles and 4 skill names/descriptions each in `fa.json` and
+  `en.json` (504 keys, parity OK). The roster column is a `ScrollContainer` so all 8 cards scroll
+  under the `lion_statue` watermark. March/battle riders use the delivered solid sprites:
+  `commander_march_solid_1..4` for the 8 templates (mahin→solid_1, arash→solid_2, daryush→solid_3,
+  kaveh→solid_4 until dedicated `commander_march_5..8` arrive — item 14).
+- **World map (`world_map_view.gd`, `scripts/gen_territory_overlay.py`, `scripts/gen_world_ground.py`)**:
+  - terrain: `gen_world_ground.py` roads no longer pave across water (tracks fade to a faint ford) and
+    the final grade is richer (contrast 1.10, saturation 1.14, warm gold lift).
+  - territory overlay: soft warm parchment wash only, all crisp border/bead lines removed; the JSON now
+    also exports 35 frontier `borders` anchors per alliance (up to 6 frontier tiles spaced ≥ 3.4 tiles,
+    cycled `border_post` / `ribbon_*` / `border_corner`, plus one `border_emblem` crest by the strongest
+    city). `world_map_view.gd` draws them from Khiyar's delivered sprites (`_draw_khiyar_territory_borders`):
+    watch post / corner stone / heraldic crest with honour glow and slow float, waving ribbons with a
+    small rotation sway. Anchors live in `territory_overlay.json`, so no per-frame geometry.
+  - selection: the raw yellow diamond outline is gone; hover shows no diamond, the selected tile shows
+    the royal gold `ring_gold` pulse only. City name plates now also avoid the minimap column
+    (`obstacles` adds top-right rect in Khiyar mode).
+- **March (`world_map_view.gd` `_draw_khiyar_marches`)**: commander 172 px x zoom riding
+  `commander_march_solid_*` (opaque body), rows behind spaced wider along the travel direction
+  (62 + 116 px per row) and laterally (104 px), unit scale 0.86, so cavalry / archers / infantry / siege
+  read as separate ranks; dust trail, banner and bob kept.
+- **Battle (`world_map_view.gd` `_khiyar_battle_items`, `_draw_khiyar_battles`)**: battle scale capped at
+  `bu = min(zoom, 1.42) * 1.02`, two echeloned formations (royal ranks step west = up-left, warband
+  ranks step east = down-right in iso), row step 94/102 px, each row draws 1-2 squad sprites (troop count
+  ≥ 60 adds the second squad 54 px deeper), royal solid mounted commander at the front, barbarian chief
+  at the front of the warband, warm backlight behind the warband, scorch + clash slashes + arrow rain +
+  skill burst kept.
+- **City (`city_view.gd`)**: 8 delivered outer-ring scenery vignettes (terraced_farms, palm_grove,
+  watch_hill, village, caravanserai, city_road, stone_bridge, watermill) placed around the walls
+  outside the 12x12 city square at 0.52-0.56 scale, sorted by depth as one backdrop pass (see below); outer ring
+  trees (palms, cypresses, green trees) repositioned around them; drifting cloud-shadow blobs
+  (`_draw_cloud_shadows`, 3 stretched `fx_smoke` atlas quads over the ground); village, watermill and
+  caravanserai smoke columns added to the motion pools. Scenery is drawn as one depth-sorted backdrop
+  pass behind the atlas-batched city (one draw call per scene, no contact shadow) so the atlas batch is
+  never split.
+- **Panels (`main_menu.gd`)**: the alliance chat column adds a centred faded `border_emblem` heraldic
+  crest behind the existing `banner` watermark; the commanders roster is a `ScrollContainer` (8 cards).

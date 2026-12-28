@@ -167,19 +167,39 @@ static func commander_portrait_name(template: String) -> String:
 			return "commander_3"
 		"kianoush":
 			return "commander_4"
+		"mahin":
+			return "commander_5"
+		"arash":
+			return "commander_6"
+		"daryush":
+			return "commander_7"
+		"kaveh":
+			return "commander_8"
 	return "commander_1"
 
+## Mounted march commander sprites. Pass 03 delivered solid-body riders for the
+## four original commanders (commander_march_solid_1..4); the four newer
+## commanders (5-8) have no mounted sprite yet (KHIYAR ASSET REQUESTS) and
+## borrow a solid rider so the front figure never reads ghost-like.
 static func commander_march_name(template: String) -> String:
 	match template:
 		"ardeshir":
-			return "commander_march_1"
+			return "commander_march_solid_1"
 		"shapur":
-			return "commander_march_2"
+			return "commander_march_solid_2"
 		"farrokh":
-			return "commander_march_3"
+			return "commander_march_solid_3"
 		"kianoush":
-			return "commander_march_4"
-	return "commander_march_1"
+			return "commander_march_solid_4"
+		"mahin":
+			return "commander_march_solid_1"
+		"arash":
+			return "commander_march_solid_2"
+		"daryush":
+			return "commander_march_solid_3"
+		"kaveh":
+			return "commander_march_solid_4"
+	return "commander_march_solid_1"
 
 static func building_sprite(kind: String) -> String:
 	match kind:

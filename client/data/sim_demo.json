@@ -657,6 +657,446 @@
           ]
         ]
       ]
+    },
+    {
+      "id": 5,
+      "template": "mahin",
+      "rarity": "royal",
+      "role": "guardian",
+      "active": false,
+      "level": 4,
+      "xp": 0,
+      "xp_needed": 280,
+      "stars": 1,
+      "max_stars": 5,
+      "talent_points": 2,
+      "skill_levels": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "skill_max_level": 5,
+      "skill_upgrades": [
+        {
+          "gold_cost": 360,
+          "required_level": 4,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 360,
+          "required_level": 4,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 180,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 180,
+          "required_level": 1,
+          "can_upgrade": true
+        }
+      ],
+      "talents_unlocked": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "talent_required_stars": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attack": 174,
+      "defense": 163,
+      "health": 1222,
+      "march_speed_bps": 5300,
+      "command_capacity": 1768,
+      "train_food_cost": 168,
+      "train_gold_cost": 56,
+      "train_xp_gain": 80,
+      "star_stone_cost": 440,
+      "star_gold_cost": 280,
+      "star_required_level": 8,
+      "can_star_upgrade": false,
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_costs": [
+        [
+          [
+            "wood",
+            240
+          ],
+          [
+            "gold",
+            160
+          ]
+        ],
+        [
+          [
+            "stone",
+            280
+          ],
+          [
+            "gold",
+            140
+          ]
+        ],
+        [
+          [
+            "food",
+            200
+          ],
+          [
+            "gold",
+            180
+          ]
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "template": "arash",
+      "rarity": "legendary",
+      "role": "marksman",
+      "active": false,
+      "level": 2,
+      "xp": 0,
+      "xp_needed": 160,
+      "stars": 0,
+      "max_stars": 5,
+      "talent_points": 1,
+      "skill_levels": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "skill_max_level": 5,
+      "skill_upgrades": [
+        {
+          "gold_cost": 270,
+          "required_level": 4,
+          "can_upgrade": false
+        },
+        {
+          "gold_cost": 135,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 135,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 135,
+          "required_level": 1,
+          "can_upgrade": true
+        }
+      ],
+      "talents_unlocked": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "talent_required_stars": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attack": 151,
+      "defense": 90,
+      "health": 864,
+      "march_speed_bps": 5400,
+      "command_capacity": 1400,
+      "train_food_cost": 144,
+      "train_gold_cost": 48,
+      "train_xp_gain": 80,
+      "star_stone_cost": 220,
+      "star_gold_cost": 140,
+      "star_required_level": 4,
+      "can_star_upgrade": false,
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_costs": [
+        [
+          [
+            "wood",
+            180
+          ],
+          [
+            "gold",
+            120
+          ]
+        ],
+        [
+          [
+            "stone",
+            210
+          ],
+          [
+            "gold",
+            105
+          ]
+        ],
+        [
+          [
+            "food",
+            150
+          ],
+          [
+            "gold",
+            135
+          ]
+        ]
+      ]
+    },
+    {
+      "id": 7,
+      "template": "daryush",
+      "rarity": "elite",
+      "role": "lancer",
+      "active": false,
+      "level": 2,
+      "xp": 0,
+      "xp_needed": 160,
+      "stars": 0,
+      "max_stars": 5,
+      "talent_points": 1,
+      "skill_levels": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "skill_max_level": 5,
+      "skill_upgrades": [
+        {
+          "gold_cost": 180,
+          "required_level": 4,
+          "can_upgrade": false
+        },
+        {
+          "gold_cost": 90,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 90,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 90,
+          "required_level": 1,
+          "can_upgrade": true
+        }
+      ],
+      "talents_unlocked": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "talent_required_stars": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attack": 140,
+      "defense": 116,
+      "health": 972,
+      "march_speed_bps": 5800,
+      "command_capacity": 1600,
+      "train_food_cost": 144,
+      "train_gold_cost": 48,
+      "train_xp_gain": 80,
+      "star_stone_cost": 220,
+      "star_gold_cost": 140,
+      "star_required_level": 4,
+      "can_star_upgrade": false,
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_costs": [
+        [
+          [
+            "wood",
+            120
+          ],
+          [
+            "gold",
+            80
+          ]
+        ],
+        [
+          [
+            "stone",
+            140
+          ],
+          [
+            "gold",
+            70
+          ]
+        ],
+        [
+          [
+            "food",
+            100
+          ],
+          [
+            "gold",
+            90
+          ]
+        ]
+      ]
+    },
+    {
+      "id": 8,
+      "template": "kaveh",
+      "rarity": "veteran",
+      "role": "engineer",
+      "active": false,
+      "level": 1,
+      "xp": 0,
+      "xp_needed": 100,
+      "stars": 0,
+      "max_stars": 5,
+      "talent_points": 0,
+      "skill_levels": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "skill_max_level": 5,
+      "skill_upgrades": [
+        {
+          "gold_cost": 90,
+          "required_level": 4,
+          "can_upgrade": false
+        },
+        {
+          "gold_cost": 45,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 45,
+          "required_level": 1,
+          "can_upgrade": true
+        },
+        {
+          "gold_cost": 45,
+          "required_level": 1,
+          "can_upgrade": true
+        }
+      ],
+      "talents_unlocked": [
+        false,
+        false,
+        false,
+        false
+      ],
+      "talent_required_stars": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "attack": 106,
+      "defense": 124,
+      "health": 938,
+      "march_speed_bps": 4700,
+      "command_capacity": 1750,
+      "train_food_cost": 132,
+      "train_gold_cost": 44,
+      "train_xp_gain": 80,
+      "star_stone_cost": 220,
+      "star_gold_cost": 140,
+      "star_required_level": 4,
+      "can_star_upgrade": false,
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_costs": [
+        [
+          [
+            "wood",
+            60
+          ],
+          [
+            "gold",
+            40
+          ]
+        ],
+        [
+          [
+            "stone",
+            70
+          ],
+          [
+            "gold",
+            35
+          ]
+        ],
+        [
+          [
+            "food",
+            50
+          ],
+          [
+            "gold",
+            45
+          ]
+        ]
+      ]
     }
   ],
   "active_commander": 1,
@@ -834,7 +1274,7 @@
     }
   ],
   "my_alliance_id": null,
-  "state_hash": "0b2bb0829819800f",
+  "state_hash": "2e905e18b7c82c08",
   "resource_nodes": [
     {
       "id": 1,
@@ -1112,7 +1552,7 @@
       "rank": 5,
       "name": "chat.governor",
       "alliance_tag": "—",
-      "power": 10926,
+      "power": 13596,
       "is_player": true,
       "is_npc": false
     }

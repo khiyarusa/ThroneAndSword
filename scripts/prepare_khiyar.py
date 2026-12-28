@@ -42,7 +42,7 @@ ATLAS_WEAK_NAMES = [
     "cavalry_idle", "cavalry_charge", "cavalry_attack",
     "archers_idle", "archers_shoot", "spearmen_idle", "spearmen_defend",
     "catapult", "siege_tower",
-    "commander_march_1", "commander_march_2", "commander_march_3", "commander_march_4",
+    "commander_march_solid_1", "commander_march_solid_2", "commander_march_solid_3", "commander_march_solid_4",
     "fx_fire", "fx_golden_lightning", "fx_march_dust", "fx_battle_impact",
     "fx_heal", "fx_arrow_rain", "fx_smoke", "fx_victory",
     # pass 02: city life
@@ -51,6 +51,16 @@ ATLAS_WEAK_NAMES = [
     # pass 02: barbarian frames
     "barbarian_idle", "barbarian_run", "barbarian_attack", "barbarian_chief",
     "barbarian_archers", "barbarian_spearmen", "barbarian_campfire", "barbarian_ram",
+]
+
+# pass 04: delivered border/ribbon markers + outer-ring scenery vignettes are
+# static weak-tier set dressing; packed into the weak atlas only (the full atlas
+# stays 4096^2 so strong devices keep individual originals without a huge page).
+ATLAS_WEAK_ONLY = [
+    "border_corner", "border_emblem", "border_gate", "border_glow",
+    "border_post", "ribbon_crimson", "ribbon_gold", "ribbon_turquoise",
+    "caravanserai", "city_road", "palm_grove", "stone_bridge",
+    "terraced_farms", "village", "watch_hill", "watermill",
 ]
 
 ATLAS_NAMES = [
@@ -64,7 +74,7 @@ ATLAS_NAMES = [
     "archers_idle", "archers_shoot", "spearmen_idle", "spearmen_defend",
     "catapult", "siege_tower",
     # mounted commander march sprites
-    "commander_march_1", "commander_march_2", "commander_march_3", "commander_march_4",
+    "commander_march_solid_1", "commander_march_solid_2", "commander_march_solid_3", "commander_march_solid_4",
     # fx
     "fx_fire", "fx_golden_lightning", "fx_march_dust", "fx_battle_impact",
     "fx_heal", "fx_arrow_rain", "fx_smoke", "fx_victory",
@@ -657,6 +667,8 @@ def main() -> None:
             atlas_full[name] = im
             if name in ATLAS_WEAK_NAMES:
                 atlas_weak[name] = weak
+        elif name in ATLAS_WEAK_ONLY:
+            atlas_weak[name] = weak
 
     missing = [n for n in ATLAS_NAMES if n not in atlas_full]
     if missing:

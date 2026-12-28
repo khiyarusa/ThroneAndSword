@@ -295,25 +295,18 @@ def main():
     road_color = mix(road_a, road_b, np.clip(0.32 + n_mid * 0.7 + (brush - 0.5) * 0.35, 0, 1))
     edge = np.clip(road_alpha * (1.0 - road_alpha) * 4.5, 0, 1)
     road_color = road_color * (1.0 - 0.38 * edge)[..., None]
-    # paving stones: diamond grid along iso axes with per-stone tone jitter
-    pav_x = np.floor((iso_x + iso_y * 0.5) / 10.0)
-    pav_y = np.floor((iso_y - iso_x * 0.25) / 6.0)
-    ph = np.sin(pav_x * 12.9898 + pav_y * 78.233) * 43758.5453
-    ph = ph - np.floor(ph)
-    road_color = road_color * (0.90 + 0.20 * ph)[..., None]
-    joint = np.clip(1.0 - np.abs((((iso_x + iso_y * 0.5) / 10.0) % 1.0) - 0.5) * 8.0, 0, 1)
-    road_color = road_color * (1.0 - 0.14 * joint)[..., None]
-    peb = (speck > 0.985).astype(np.float32)
-    road_color = mix(road_color, road_b * 1.18, peb * 0.40)
-    # wooden plank bridge where roads cross water
-    over_water = np.clip(water_w * 1.4, 0, 1)
-    bridge = np.clip(road_alpha * 5.0, 0, 1) * over_water
-    plank = 0.5 + 0.5 * np.sin((iso_x + iso_y * 0.6) * 0.20)
-    bridge_col = mix(np.array([0.36, 0.24, 0.13], dtype=np.float32), np.array([0.60, 0.44, 0.25], dtype=np.float32), plank)
-    rail = np.clip(1.0 - np.abs(road_alpha - 0.55) * 6.0, 0, 1)
-    bridge_col = bridge_col * (1.0 - 0.35 * rail)[..., None]
-    road_color = mix(road_color, bridge_col, bridge)
-    road_alpha = np.maximum(road_alpha, np.clip(bridge * 0.95, 0, 0.96))
+    # Natural worn dirt track: soft mottled tone (no paving hatch / plank stripes).
+    mottle = 0.94 + 0.10 * n_mid + 0.05 * (n_low - 0.5)
+    road_color = road_color * mottle[..., None]
+    peb = (speck > 0.988).astype(np.float32)
+    road_color = mix(road_color, road_b * 1.12, peb * 0.35)
+    # tracks never pave over water: only a faint damp ford trace at a crossing
+    dry_w = 1.0 - np.clip(water_w * 1.9, 0, 1)
+    road_alpha = road_alpha * (0.10 + 0.90 * dry_w)
+    ford = np.clip(road_f * 4.0, 0, 1) * np.clip(water_w * 1.4, 0, 1)
+    ford_col = mix(np.array([0.36, 0.29, 0.19], dtype=np.float32), np.array([0.50, 0.42, 0.27], dtype=np.float32), np.clip(0.4 + n_mid * 0.5, 0, 1))
+    road_color = mix(road_color, ford_col, ford)
+    road_alpha = np.maximum(road_alpha, ford * 0.16)
     col = col * (1.0 - road_alpha[..., None]) + road_color * road_alpha[..., None]
 
     # --- gentle macro light + cloud/baked variation + painterly grain ---
@@ -326,12 +319,12 @@ def main():
     col[..., 2] -= grad * 0.018
     # filmic contrast + richer saturation + golden hour warmth
     col = np.clip(col, 0, 1.2)
-    col = (col - 0.5) * 1.06 + 0.5
+    col = (col - 0.5) * 1.10 + 0.5
     lum = col[..., 0:1] * 0.30 + col[..., 1:2] * 0.59 + col[..., 2:3] * 0.11
-    col = lum + (col - lum) * 0.96
-    col[..., 0] *= 1.01
-    col[..., 1] *= 1.005
-    col[..., 2] *= 1.0
+    col = lum + (col - lum) * 1.14
+    col[..., 0] *= 1.03
+    col[..., 1] *= 1.025
+    col[..., 2] *= 0.97
     # broad painterly light/shade variation across the kingdom
     col = col * (0.94 + 0.13 * n_low)[..., None]
     # fine painterly grain

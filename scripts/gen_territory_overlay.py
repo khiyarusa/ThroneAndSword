@@ -19,13 +19,21 @@ LOCALE_EN = ROOT / "client" / "data" / "locales" / "en.json"
 OUT = ROOT / "client" / "assets" / "map" / "territory_overlay.png"
 META = ROOT / "client" / "assets" / "map" / "territory_overlay.json"
 
-SCALE = 0.44  # sharper overlay so the 1px gold frontier stays crisp on screen
+SCALE = 0.44  # overlay pixels per iso pixel
 ALLIANCE_COLORS = {
     "Lions": (0.80, 0.24, 0.20),
     "Eagles": (0.26, 0.52, 0.86),
     "Sun Shield": (0.90, 0.72, 0.32),
     "Crown": (0.62, 0.38, 0.80),
     "Star": (0.26, 0.72, 0.64),
+}
+# Khiyar pass-03 territory ribbon sprites (delivered as-is).
+ALLIANCE_RIBBON = {
+    "Lions": "ribbon_crimson",
+    "Eagles": "ribbon_turquoise",
+    "Sun Shield": "ribbon_gold",
+    "Crown": "ribbon_crimson",
+    "Star": "ribbon_turquoise",
 }
 
 
@@ -124,35 +132,79 @@ def main():
     col[has] = palette[np.clip(owned[has], 0, len(palette) - 1)]
     # Natural royal wash: blend the alliance colour toward warm parchment so the
     # territory reads as a soft heraldic tint, not a flat translucent polygon.
-    warm = np.array([0.86, 0.74, 0.52], dtype=np.float32)
-    wash = np.clip(col * 0.40 + warm * 0.60, 0.0, 1.0)
-    fill_a = np.where(has, (0.035 + 0.050 * strength) * grain, 0.0)
+    warm = np.array([0.88, 0.76, 0.52], dtype=np.float32)
+    wash = np.clip(col * 0.52 + warm * 0.48, 0.0, 1.0)
+    edge_fade = np.clip(strength * 3.2, 0.0, 1.0)
+    fill_a = np.where(has, (0.085 + 0.135 * strength) * grain * edge_fade, 0.0)
     rgba[..., :3] = wash
     rgba[..., 3] = fill_a
 
-    # Heraldic frontier: soft gold inner falloff, dark ink underlay, dashed gold
-    # cord and a warm inner hairline — ornamental, not a raw polygon edge.
-    b1 = np.pad(border, 1, mode="constant")
-    ring1 = (b1[:-2, 1:-1] | b1[2:, 1:-1] | b1[1:-1, :-2] | b1[1:-1, 2:]) & has
-    b4 = np.pad(border, 4, mode="constant")
-    ring4 = (b4[:-8, 4:-4] | b4[8:, 4:-4] | b4[4:-4, :-8] | b4[4:-4, 8:]) & has
-    inner_band = (ring1 | ring4) & ~border
+    # Soft heraldic frontier: warm gold inner falloff inside the territory only.
+    # No crisp 1px tile-edge lines (they read as raw grid lines across the map);
+    # the natural royal border is drawn with Khiyar's delivered ribbon/border
+    # sprites at the anchors written into the metadata below.
+    b_ptr = np.pad(border, 1, mode="constant")
+    ring_in = (b_ptr[:-2, 1:-1] | b_ptr[2:, 1:-1] | b_ptr[1:-1, :-2] | b_ptr[1:-1, 2:]) & has
+    ring_in &= ~border
     gold = np.array([0.96, 0.80, 0.42], dtype=np.float32)
-    # 1) soft warm falloff inside the frontier
-    rgba[inner_band, :3] = np.clip(rgba[inner_band, :3] * 0.35 + gold * 0.65, 0, 1)
-    rgba[inner_band, 3] = 0.10
-    # 2) gold cord with a beaded dash pattern along the frontier
-    bead = 0.72 + 0.28 * (0.5 + 0.5 * np.sin((X + Y) * 9.0 + 0.6) * np.cos((X - Y) * 9.0))
-    rgba[ring1, :3] = np.clip(gold * 0.90 + col[ring1] * 0.10, 0, 1)
-    rgba[ring1, 3] = 0.40 + 0.28 * bead[ring1]
-    # 3) main frontier line: warm gold over a dark ink edge
-    rgba[border, :3] = np.clip(gold * 0.82 + col[border] * 0.18, 0, 1)
-    rgba[border, 3] = 0.84
-    # 4) faint dark outer ink so the cord separates from bright terrain
-    b2 = np.pad(border, 1, mode="constant")
-    outer = (b2[:-2, 1:-1] | b2[2:, 1:-1] | b2[1:-1, :-2] | b2[1:-1, 2:]) & ~border & has
-    rgba[outer, :3] = np.clip(rgba[outer, :3] * 0.25 + np.array([0.10, 0.07, 0.03]) * 0.75, 0, 1)
-    rgba[outer, 3] = 0.42
+    rgba[ring_in, :3] = np.clip(rgba[ring_in, :3] * 0.45 + gold * 0.55, 0, 1)
+    rgba[ring_in, 3] = np.clip(rgba[ring_in, 3] + 0.16, 0.0, 0.40)
+    # gentle warm halo on the frontier pixels themselves (soft, not a hard line)
+    rgba[border, :3] = np.clip(rgba[border, :3] * 0.50 + gold * 0.50, 0, 1)
+    rgba[border, 3] = np.clip(rgba[border, 3] + 0.10, 0.0, 0.34)
+
+    # --- Border anchors for the Khiyar ribbon / border sprites (tile space) ---
+    owner_tile = np.full((H, W), -1, dtype=np.int16)
+    for ty in range(H):
+        for tx in range(W):
+            ipx = int(round(((tx - ty) * 64.0 - min_x) * SCALE))
+            ipy = int(round(((tx + ty + 2) * 32.0) * SCALE))
+            ipx = min(max(ipx, 0), out_w - 1)
+            ipy = min(max(ipy, 0), out_h - 1)
+            owner_tile[ty, tx] = owned[ipy, ipx]
+    borders = []
+    for aid, aname in enumerate(alliance_names):
+        mask = owner_tile == aid
+        if not mask.any():
+            continue
+        frontier = []
+        ys, xs = np.nonzero(mask)
+        for ty, tx in zip(ys.tolist(), xs.tolist()):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = tx + dx, ty + dy
+                if nx < 0 or ny < 0 or nx >= W or ny >= H or owner_tile[ny, nx] != aid:
+                    frontier.append((tx, ty))
+                    break
+        # deterministic greedy spacing so posts do not clump
+        frontier.sort(key=lambda t: ((t[0] * 73 + t[1] * 151 + aid * 17) % 997, t[0], t[1]))
+        picked = []
+        for tx, ty in frontier:
+            if all((tx - px_) ** 2 + (ty - py_) ** 2 >= 3.4 ** 2 for px_, py_ in picked):
+                picked.append((tx, ty))
+            if len(picked) >= 6:
+                break
+        # order picked around the territory centroid so kinds alternate.
+        cx_s = float(xs.mean())
+        cy_s = float(ys.mean())
+        picked.sort(key=lambda t: (t[0] - cx_s) * (t[0] - cx_s) + (t[1] - cy_s) * (t[1] - cy_s))
+        ribbon = ALLIANCE_RIBBON.get(aname, "ribbon_gold")
+        kinds = ["border_post", ribbon, "border_corner", "border_post", ribbon, "border_post"]
+        for i, (tx, ty) in enumerate(picked):
+            borders.append({"alliance": aname, "sprite": kinds[i % len(kinds)],
+                            "x": tx + 0.5, "y": ty + 0.5})
+        # heraldic crest (border_emblem) beside the alliance's strongest city
+        best_city = None
+        for feat in data.get("features", []):
+            if feat.get("kind") != "player_city":
+                continue
+            label = en.get(str(feat.get("name_key", "")), "")
+            tag = label[label.index("[") + 1 : label.index("]")] if "[" in label else ""
+            if tag == aname and (best_city is None or int(feat.get("level", 1)) > int(best_city.get("level", 1))):
+                best_city = feat
+        if best_city is not None:
+            borders.append({"alliance": aname, "sprite": "border_emblem",
+                            "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 0.5,
+                            "emblem": True})
 
     out = np.clip(rgba * 255.0, 0, 255).astype(np.uint8)
     Image.fromarray(out, "RGBA").save(OUT, optimize=True)
@@ -162,8 +214,10 @@ def main():
         "iso_min": [min_x, min_y],
         "iso_size": [max_x - min_x, max_y - min_y],
         "alliances": alliance_names,
+        "borders": borders,
     }, indent=2) + "\n")
-    print(f"wrote {OUT.name} {out_w}x{out_h}, owned cities:", int(((owned >= 0).sum()) > 0))
+    print(f"wrote {OUT.name} {out_w}x{out_h}, owned cities:", int(((owned >= 0).sum()) > 0),
+          "border anchors:", len(borders))
 
 
 if __name__ == "__main__":
