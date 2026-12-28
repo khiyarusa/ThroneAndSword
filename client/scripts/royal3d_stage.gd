@@ -98,32 +98,41 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "RoyalSun"
 	sun.rotation_degrees = Vector3(-50.0, -38.0, 0.0)
-	sun.light_color = Color(1.0, 0.87, 0.68)
-	sun.light_energy = 1.16
+	sun.light_color = Color(1.0, 0.84, 0.64)
+	sun.light_energy = 1.02
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 26.0
 	sun.shadow_bias = 0.05
-	sun.set("shadow_opacity", 0.82)
+	sun.set("shadow_opacity", 0.66)
 	sun.shadow_normal_bias = 1.6
-	sun.light_specular = 0.72
+	sun.light_specular = 0.55
 	world.add_child(sun)
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "RoyalFill"
 	fill_light.rotation_degrees = Vector3(-26.0, 140.0, 0.0)
-	fill_light.light_color = Color(0.42, 0.66, 0.96)
-	fill_light.light_energy = 0.22
+	fill_light.light_color = Color(0.46, 0.64, 0.90)
+	fill_light.light_energy = 0.18
 	fill_light.shadow_enabled = false
 	world.add_child(fill_light)
 	env = WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.045, 0.135, 0.205, 1.0)
+	e.background_color = Color(0.045, 0.125, 0.180, 1.0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.50, 0.62, 0.86)
-	e.ambient_light_energy = 0.38
+	e.ambient_light_color = Color(0.54, 0.58, 0.64)
+	e.ambient_light_energy = 0.30
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.94
+	e.tonemap_exposure = 0.92
+	e.adjustment_enabled = true
+	e.adjustment_brightness = 1.0
+	e.adjustment_contrast = 1.04
+	e.adjustment_saturation = 0.86
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.62, 0.66, 0.62)
+	e.fog_light_energy = 0.55
+	e.fog_density = 0.0035
+	e.fog_sky_affect = 0.0
 	env.environment = e
 	world.add_child(env)
 	# Weak-tier shadow atlas cap (light memory + fill cost).
@@ -148,8 +157,7 @@ func freeze_at(t: float) -> void:
 			var sm: ShaderMaterial = mat
 			sm.set_shader_parameter("anim_time", t)
 		elif mat is StandardMaterial3D:
-			var std: StandardMaterial3D = mat
-			std.emission_energy_multiplier = 1.9 if std.emission_enabled else 1.0
+			pass
 	for i in _particles.size():
 		var pv = _particles[i]
 		if not is_instance_valid(pv):
@@ -163,29 +171,59 @@ func freeze_at(t: float) -> void:
 		units.set_time(t)
 
 
+func set_lighting_profile(profile: String) -> void:
+	if env == null:
+		return
+	var e: Environment = env.environment
+	if profile == "portrait":
+		sun.light_energy = 0.34
+		sun.light_color = Color(1.0, 0.86, 0.70)
+		fill_light.light_energy = 0.10
+		e.background_color = Color(0.012, 0.030, 0.044, 1.0)
+		e.ambient_light_color = Color(0.42, 0.48, 0.60)
+		e.ambient_light_energy = 0.24
+		e.adjustment_saturation = 0.94
+		e.adjustment_contrast = 1.08
+		e.adjustment_brightness = 0.98
+		e.tonemap_exposure = 0.98
+		e.fog_enabled = false
+	else:
+		sun.light_energy = 1.02
+		sun.light_color = Color(1.0, 0.84, 0.64)
+		fill_light.light_energy = 0.18
+		e.background_color = Color(0.045, 0.125, 0.180, 1.0)
+		e.ambient_light_color = Color(0.54, 0.58, 0.64)
+		e.ambient_light_energy = 0.30
+		e.adjustment_saturation = 0.86
+		e.adjustment_contrast = 1.04
+		e.adjustment_brightness = 1.0
+		e.tonemap_exposure = 0.92
+		e.fog_enabled = true
+
+
 func _build_materials() -> void:
 	var surf := ShaderMaterial.new()
 	surf.shader = load(SURFACE_SHADER)
-	surf.set_shader_parameter("roughness_base", 0.82)
-	surf.set_shader_parameter("grain_strength", 0.18)
+	surf.set_shader_parameter("roughness_base", 0.90)
+	surf.set_shader_parameter("grain_strength", 0.14)
 	surf.set_shader_parameter("course_scale", 4.0)
-	surf.set_shader_parameter("masonry_amount", 1.0)
+	surf.set_shader_parameter("masonry_amount", 0.72)
 	materials["surface"] = surf
 	var glaze := ShaderMaterial.new()
 	glaze.shader = load(GLAZE_SHADER)
 	glaze.set_shader_parameter("tile_scale", 7.0)
-	glaze.set_shader_parameter("gold_amount", 0.32)
+	glaze.set_shader_parameter("gold_amount", 0.30)
 	materials["glaze"] = glaze
 	var gold := StandardMaterial3D.new()
 	gold.albedo_color = Color(1, 1, 1)
 	gold.vertex_color_use_as_albedo = true
 	gold.vertex_color_is_srgb = true
-	gold.metallic = 0.35
-	gold.roughness = 0.26
-	gold.metallic_specular = 0.92
+	gold.metallic = 0.48
+	gold.roughness = 0.40
+	gold.metallic_specular = 0.78
 	gold.emission_enabled = true
-	gold.emission = Color(0.50, 0.32, 0.05)
-	gold.emission_energy_multiplier = 0.24
+	gold.emission = Color(0.40, 0.27, 0.08)
+	gold.emission_energy_multiplier = 0.12
 	materials["gold"] = gold
 	var emissive := StandardMaterial3D.new()
 	emissive.albedo_color = Color(1.0, 0.86, 0.55)
@@ -206,13 +244,13 @@ func _build_materials() -> void:
 		_track_material(materials[k])
 	# Painted matte / satin buckets (foliage, fabric, figures) keep vertex paint
 	# while still receiving real 3D sun + shadows.
-	for pair in [["foliage", 0.92, 0.08], ["fabric", 0.86, 0.10], ["figure", 0.58, 0.28], ["wood", 0.88, 0.05], ["steel", 0.32, 0.55]]:
+	for pair in [["foliage", 0.95, 0.04, 0.0], ["fabric", 0.92, 0.05, 0.0], ["figure", 0.72, 0.16, 0.0], ["wood", 0.90, 0.04, 0.0], ["steel", 0.36, 0.55, 0.55]]:
 		var sm := StandardMaterial3D.new()
 		sm.albedo_color = Color(1, 1, 1)
 		sm.vertex_color_use_as_albedo = true
 		sm.vertex_color_is_srgb = true
 		sm.roughness = float(pair[1])
-		sm.metallic = 0.65 if str(pair[0]) == "steel" else 0.0
+		sm.metallic = float(pair[3])
 		sm.metallic_specular = float(pair[2])
 		materials[str(pair[0])] = sm
 		_track_material(sm)

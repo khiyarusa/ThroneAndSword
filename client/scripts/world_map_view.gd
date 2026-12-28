@@ -728,7 +728,7 @@ func _draw_3d_frame() -> void:
     if territory_tex != null:
         var t_tl := iso_to_screen(territory_iso_min)
         var t_size := territory_iso_size * zoom
-        var t_pulse := 0.86 + 0.10 * sin(elapsed * 1.7)
+        var t_pulse := 0.80 + 0.08 * sin(elapsed * 1.7)
         draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
     _plates.clear()
     _auras.clear()
@@ -817,7 +817,7 @@ func _draw() -> void:
     if territory_tex != null:
         var t_tl := iso_to_screen(territory_iso_min)
         var t_size := territory_iso_size * zoom
-        var t_pulse := 0.86 + 0.10 * sin(elapsed * 1.7)
+        var t_pulse := 0.80 + 0.08 * sin(elapsed * 1.7)
         draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
 
     # Precomputed back-to-front order; off-screen tiles culled before drawing.
@@ -1116,18 +1116,18 @@ func _draw_feature_auras() -> void:
         var faction := int(feat.get("faction", 1))
         if kind == "royal_city":
             var pulse := 0.5 + 0.5 * sin(elapsed * 1.8)
-            _bsp("ring_gold", center + Vector2(0, -8.0 * zoom), (96.0 + pulse * 8.0) * zoom, Color(1.0, 0.82, 0.42, 0.50 + pulse * 0.25))
+            _bsp("ring_gold", center + Vector2(0, -8.0 * zoom), (96.0 + pulse * 8.0) * zoom, Color(1.0, 0.82, 0.42, 0.28 + pulse * 0.14))
             _plates.append({"anchor": center + Vector2(0, 22.0 * zoom), "feat": feat, "royal": true})
         elif kind == "player_city":
             var pulse_c := 0.5 + 0.5 * sin(elapsed * 2.1 + float(int(feat.get("id", 1))) * 0.7)
             var acl2 := _alliance_color(feat)
             var ring_r := (30.0 + float(int(feat.get("level", 3))) * 1.6) * zoom
-            _bsp("ring_gold", center + Vector2(0, 4.0 * zoom), ring_r * 2.7, Color(acl2.r, acl2.g, acl2.b, 0.40 + pulse_c * 0.22))
+            _bsp("ring_gold", center + Vector2(0, 4.0 * zoom), ring_r * 2.7, Color(acl2.r, acl2.g, acl2.b, 0.22 + pulse_c * 0.12))
             _plates.append({"anchor": center + Vector2(0, 17.0 * zoom), "feat": feat, "royal": false})
         elif kind == "barbarian_camp":
-            _bsp("ring_gold", center, 74.0 * zoom, Color(0.80, 0.18, 0.16, 0.45))
+            _bsp("ring_gold", center, 74.0 * zoom, Color(0.80, 0.18, 0.16, 0.26))
         elif kind == "pass_watchtower":
-            _bsp("ring_gold", center, 64.0 * zoom, Color(0.92, 0.76, 0.36, 0.42))
+            _bsp("ring_gold", center, 64.0 * zoom, Color(0.92, 0.76, 0.36, 0.24))
         elif faction == 1 and base_scale > 0.0:
             var pulse2 := 0.5 + 0.5 * sin(elapsed * 2.4 + float(int(feat.get("id", 1))))
             if pulse2 > 0.78:

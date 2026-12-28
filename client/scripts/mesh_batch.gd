@@ -74,17 +74,20 @@ func add_quad(mat: String, p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, c
 
 
 func add_box(mat: String, center: Vector3, size: Vector3, color: Color, rot_y: float = 0.0, top_tint: float = 1.06, side_tint: float = 1.0, skip_bottom: bool = true) -> void:
+	add_box_rot(mat, center, size, color, Vector3(0.0, rot_y, 0.0), top_tint, side_tint, skip_bottom)
+
+
+func add_box_rot(mat: String, center: Vector3, size: Vector3, color: Color, rot_euler: Vector3 = Vector3.ZERO, top_tint: float = 1.06, side_tint: float = 1.0, skip_bottom: bool = true) -> void:
 	var hx := size.x * 0.5
 	var hy := size.y * 0.5
 	var hz := size.z * 0.5
-	var cs := cos(rot_y)
-	var sn := sin(rot_y)
+	var basis := Basis.from_euler(rot_euler)
 	var corners: Array = []
 	for i in 8:
 		var lx := hx if (i & 1) != 0 else -hx
 		var ly := hy if (i & 2) != 0 else -hy
 		var lz := hz if (i & 4) != 0 else -hz
-		corners.append(center + Vector3(lx * cs + lz * sn, ly, -lx * sn + lz * cs))
+		corners.append(center + basis * Vector3(lx, ly, lz))
 	var ctop := color * Color(top_tint, top_tint, top_tint, 1.0)
 	ctop.a = color.a
 	var cside := color * Color(side_tint, side_tint, side_tint, 1.0)
@@ -97,7 +100,7 @@ func add_box(mat: String, center: Vector3, size: Vector3, color: Color, rot_y: f
 			continue
 		var f: Array = faces[fi]
 		var nl: Vector3 = normals[fi]
-		var nw := Vector3(nl.x * cs + nl.z * sn, nl.y, -nl.x * sn + nl.z * cs)
+		var nw := (basis * nl).normalized()
 		var is_top: bool = fi == 4
 		var shade: Color = ctop if is_top else cside
 		if fi == 1 or fi == 3:
@@ -108,6 +111,76 @@ func add_box(mat: String, center: Vector3, size: Vector3, color: Color, rot_y: f
 		var p2: Vector3 = corners[f[2]]
 		var p3: Vector3 = corners[f[3]]
 		_emit_quad(mat, p0, p1, p2, p3, nw, nw, nw, nw, shade, shade, shade, shade, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), nw)
+
+
+func add_ellipsoid(mat: String, center: Vector3, radii: Vector3, color: Color, color_top: Color = Color(-1, 0, 0), sides: int = 16, rings: int = 9) -> void:
+	# Smooth original ellipsoid (cheeks, beard masses, cloth knots, fruit, clouds).
+	var ctop := color if color_top.r < 0.0 else color_top
+	var grid: Array = []
+	for r in range(rings + 1):
+		var v := float(r) / float(rings)
+		var phi := (v - 0.5) * PI
+		var cy := sin(phi)
+		var cr := maxf(cos(phi), 0.0001)
+		var row: Array = []
+		for s_i in range(sides + 1):
+			var u := float(s_i) / float(sides)
+			var th := u * TAU
+			var nx := cos(th) * cr
+			var nz := sin(th) * cr
+			var ny := cy
+			var p := center + Vector3(nx * radii.x, ny * radii.y, nz * radii.z)
+			var nn := Vector3(nx / maxf(radii.x, 0.001), ny / maxf(radii.y, 0.001), nz / maxf(radii.z, 0.001)).normalized()
+			var t := clampf(v, 0.0, 1.0)
+			var cc := color.lerp(ctop, smoothstep(0.35, 1.0, t) * 0.5)
+			row.append([p, nn, cc])
+		grid.append(row)
+	for r in range(rings):
+		for s_i in range(sides):
+			var a = grid[r][s_i]
+			var b = grid[r][s_i + 1]
+			var c = grid[r + 1][s_i + 1]
+			var d = grid[r + 1][s_i]
+			var hint: Vector3 = ((a[1] as Vector3) + (c[1] as Vector3)).normalized()
+			if hint.length_squared() < 0.001:
+				hint = Vector3.UP
+			_emit_quad(mat, a[0], b[0], c[0], d[0], a[1], b[1], c[1], d[1], a[2], b[2], c[2], d[2], Vector2(float(s_i) / sides, float(r) / rings), Vector2(float(s_i + 1) / sides, float(r) / rings), Vector2(float(s_i + 1) / sides, float(r + 1) / rings), Vector2(float(s_i) / sides, float(r + 1) / rings), hint)
+
+
+func add_torus(mat: String, center: Vector3, major_r: float, minor_r: float, color: Color, seg_major: int = 20, seg_minor: int = 8, rot_euler: Vector3 = Vector3.ZERO, arc_start: float = 0.0, arc_len: float = TAU, minor_scale_y: float = 1.0, color_top: Color = Color(-1, 0, 0)) -> void:
+	# Original swept tube (tilted cloth wrap rolls, gold rings, arches, turban folds).
+	var basis := Basis.from_euler(rot_euler)
+	var ctop := color if color_top.r < 0.0 else color_top
+	var grid: Array = []
+	for i in range(seg_major + 1):
+		var u := arc_start + float(i) / float(seg_major) * arc_len
+		var cu := cos(u)
+		var su := sin(u)
+		var ring: Array = []
+		for j in range(seg_minor + 1):
+			var v := float(j) / float(seg_minor) * TAU
+			var cv := cos(v)
+			var sv := sin(v)
+			var rr := major_r + cv * minor_r
+			var local := Vector3(cu * rr, sv * minor_r * minor_scale_y, su * rr)
+			var nloc := Vector3(cu * cv, sv / maxf(minor_scale_y, 0.05), su * cv).normalized()
+			var p := center + basis * local
+			var nn := (basis * nloc).normalized()
+			var cc := color.lerp(ctop, clampf(sv * 0.5 + 0.5, 0.0, 1.0))
+			cc = cc * (0.93 + 0.07 * sin(u * 3.0 + v * 2.0))
+			cc.a = color.a
+			ring.append([p, nn, cc])
+		grid.append(ring)
+	for i in range(seg_major):
+		for j in range(seg_minor):
+			var a = grid[i][j]
+			var b = grid[i + 1][j]
+			var c = grid[i + 1][j + 1]
+			var d = grid[i][j + 1]
+			var hint: Vector3 = ((a[1] as Vector3) + (c[1] as Vector3)).normalized()
+			if hint.length_squared() < 0.001:
+				hint = Vector3.UP
+			_emit_quad(mat, a[0], b[0], c[0], d[0], a[1], b[1], c[1], d[1], a[2], b[2], c[2], d[2], Vector2(float(i) / seg_major, float(j) / seg_minor), Vector2(float(i + 1) / seg_major, float(j) / seg_minor), Vector2(float(i + 1) / seg_major, float(j + 1) / seg_minor), Vector2(float(i) / seg_major, float(j + 1) / seg_minor), hint)
 
 
 func add_cyl(mat: String, base: Vector3, r_bottom: float, r_top: float, height: float, sides: int, color: Color, cap_top: bool = true, cap_bottom: bool = false, top_color: Color = Color(-1, 0, 0)) -> void:
@@ -151,8 +224,14 @@ func add_cyl(mat: String, base: Vector3, r_bottom: float, r_top: float, height: 
 			_emit_quad(mat, p0, p1, p2, p2, dn, dn, dn, dn, cc, cc, cc, cc, Vector2(0.5, 0.5), Vector2(0, 0), Vector2(1, 0), Vector2(1, 0), dn)
 
 
-func add_lathe(mat: String, base: Vector3, profile: Array, sides: int, color: Color, smooth: bool = true, cap_bottom: bool = false) -> void:
+func add_lathe(mat: String, base: Vector3, profile: Array, sides: int, color: Color, smooth: bool = true, cap_bottom: bool = false, xz_scale: Vector2 = Vector2(1.0, 1.0)) -> void:
 	# profile: Array of Vector2(radius, height) from bottom to top, y up.
+	# Optional elliptical cross-section xz_scale = Vector2(x_radius_scale, z_radius_scale)
+	# for sculpted torsos / heads instead of circular vases.
+	var sx := maxf(xz_scale.x, 0.001)
+	var sz := maxf(xz_scale.y, 0.001)
+	var inv_sx := 1.0 / sx
+	var inv_sz := 1.0 / sz
 	var rings := profile.size()
 	if rings < 2:
 		return
@@ -182,14 +261,14 @@ func add_lathe(mat: String, base: Vector3, profile: Array, sides: int, color: Co
 			var s0 := sin(a0)
 			var c1 := cos(a1)
 			var s1 := sin(a1)
-			var p00 := base + Vector3(c0 * r0, y0, s0 * r0)
-			var p10 := base + Vector3(c1 * r0, y0, s1 * r0)
-			var p11 := base + Vector3(c1 * r1, y1, s1 * r1)
-			var p01 := base + Vector3(c0 * r1, y1, s0 * r1)
-			var n00 := Vector3(c0 * n0r.x, n0r.y, s0 * n0r.x).normalized()
-			var n10 := Vector3(c1 * n0r.x, n0r.y, s1 * n0r.x).normalized()
-			var n11 := Vector3(c1 * n1r.x, n1r.y, s1 * n1r.x).normalized()
-			var n01 := Vector3(c0 * n1r.x, n1r.y, s0 * n1r.x).normalized()
+			var p00 := base + Vector3(c0 * r0 * sx, y0, s0 * r0 * sz)
+			var p10 := base + Vector3(c1 * r0 * sx, y0, s1 * r0 * sz)
+			var p11 := base + Vector3(c1 * r1 * sx, y1, s1 * r1 * sz)
+			var p01 := base + Vector3(c0 * r1 * sx, y1, s0 * r1 * sz)
+			var n00 := Vector3(c0 * n0r.x * inv_sx, n0r.y, s0 * n0r.x * inv_sz).normalized()
+			var n10 := Vector3(c1 * n0r.x * inv_sx, n0r.y, s1 * n0r.x * inv_sz).normalized()
+			var n11 := Vector3(c1 * n1r.x * inv_sx, n1r.y, s1 * n1r.x * inv_sz).normalized()
+			var n01 := Vector3(c0 * n1r.x * inv_sx, n1r.y, s0 * n1r.x * inv_sz).normalized()
 			var hint := (n00 + n11).normalized()
 			var shade := color * (0.94 + 0.06 * float(j % 2))
 			shade.a = color.a
@@ -209,8 +288,8 @@ func add_lathe(mat: String, base: Vector3, profile: Array, sides: int, color: Co
 			var a0 := TAU * float(j) / float(sides)
 			var a1 := TAU * float(j + 1) / float(sides)
 			var p0 := base + Vector3(0, yb, 0)
-			var p1 := base + Vector3(cos(a0) * r, yb, sin(a0) * r)
-			var p2 := base + Vector3(cos(a1) * r, yb, sin(a1) * r)
+			var p1 := base + Vector3(cos(a0) * r * sx, yb, sin(a0) * r * sz)
+			var p2 := base + Vector3(cos(a1) * r * sx, yb, sin(a1) * r * sz)
 			_emit_quad(mat, p0, p1, p2, p2, dn, dn, dn, dn, color, color, color, color, Vector2(0.5, 0.5), Vector2(0, 0), Vector2(1, 0), Vector2(1, 0), dn)
 
 

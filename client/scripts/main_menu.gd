@@ -1097,7 +1097,7 @@ func _setup_shell_bg() -> void:
     add_child(shell_stage3d)
     shell_stage3d.setup(Vector2i(1280, 720), quality_tier)
     Royal3DScenes.build_city(shell_stage3d, sim_data)
-    shell_stage3d.set_iso_camera(Vector2(0.0, 340.0), 0.72, 0.0)
+    shell_stage3d.set_iso_camera(Vector2(40.0, 352.0), 0.88, 0.0)
     if shell_bg != null:
         shell_bg.texture = shell_stage3d.get_texture()
     _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else 0.0)
@@ -1107,8 +1107,8 @@ func _setup_shell_bg() -> void:
 func _update_shell_bg(t: float) -> void:
     if not shell_bg_ready or shell_stage3d == null:
         return
-    var drift := Vector2(sin(t * 0.07) * 110.0, 336.0 + cos(t * 0.055) * 34.0)
-    shell_stage3d.set_iso_camera(drift, 0.74, 0.0)
+    var drift := Vector2(40.0 + sin(t * 0.07) * 92.0, 352.0 + cos(t * 0.055) * 26.0)
+    shell_stage3d.set_iso_camera(drift, 0.88, 0.0)
     if shell_stage3d.units != null:
         var ring: Array = []
         for i in 6:
@@ -1196,7 +1196,7 @@ func _build_ui() -> void:
     pattern.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     pattern.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     pattern.stretch_mode = TextureRect.STRETCH_TILE
-    pattern.modulate = Color(1, 1, 1, 0.16)
+    pattern.modulate = Color(1, 1, 1, 0.07)
     pattern.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(pattern)
 
@@ -1417,7 +1417,7 @@ func _build_ui() -> void:
 
     emblem = TextureRect.new()
     emblem.name = "Emblem"
-    emblem.texture = load("res://assets/theme/emblem.svg")
+    emblem.texture = load("res://assets/theme/emblem_royal.png")
     emblem.custom_minimum_size = Vector2(190, 190)
     emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -3967,7 +3967,7 @@ func _ensure_cmd_stage3d(template: String) -> void:
         cmd_stage3d = Royal3DStage.new()
         cmd_stage3d.name = "RoyalCommander3D"
         add_child(cmd_stage3d)
-        cmd_stage3d.setup(Vector2i(512, 512), quality_tier)
+        cmd_stage3d.setup(Vector2i(640, 640), quality_tier)
         cmd_stage3d.set_active(false)
     if v != cmd_stage_variant:
         cmd_stage_variant = v
@@ -3981,7 +3981,7 @@ func _update_cmd_stage_camera(t: float, force_az: bool = false, az_deg: float = 
     if cmd_stage3d == null:
         return
     var az := az_deg if force_az else (10.0 + sin(t * 0.45) * 13.0)
-    cmd_stage3d.orbit_camera(Vector3(0.0, 2.08, 0.0), az, 5.0, 26.0, 4.75)
+    cmd_stage3d.orbit_camera(Vector3(0.0, 2.16, 0.0), az, 4.0, 26.0, 3.24)
 
 
 func _render_roster_3d_wait() -> void:
@@ -4000,13 +4000,13 @@ func _render_roster_3d() -> void:
     var stage = Royal3DStage.new()
     stage.name = "Roster3DRender"
     add_child(stage)
-    stage.setup(Vector2i(256, 256), quality_tier)
+    stage.setup(Vector2i(320, 320), quality_tier)
     for i in CMD_TEMPLATES.size():
         var template: String = CMD_TEMPLATES[i]
         stage.set_active(true)
         Royal3DScenes.build_commander_bust(stage, i)
         stage.freeze_at(CaptureFreeze.fixed_time)
-        stage.orbit_camera(Vector3(0.0, 2.08, 0.0), 8.0, 5.0, 26.0, 4.75)
+        stage.orbit_camera(Vector3(0.0, 2.16, 0.0), 14.0, 4.0, 26.0, 3.24)
         for _w in 2:
             await get_tree().process_frame
         await RenderingServer.frame_post_draw

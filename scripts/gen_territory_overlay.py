@@ -126,19 +126,19 @@ def main():
     col = np.zeros((out_h, out_w, 3), dtype=np.float32)
     col[has] = palette[np.clip(owned[has], 0, len(palette) - 1)]
     # Inner fill glow stronger near borders so territory reads as a political map.
-    fill_a = np.where(has, (0.13 + 0.16 * strength) * grain, 0.0)
+    fill_a = np.where(has, (0.075 + 0.10 * strength) * grain, 0.0)
     rgba[..., :3] = col
     rgba[..., 3] = fill_a
     # Border strokes: bright gold-tinted alliance color, double edge highlight.
-    edge_col = np.clip(col * 1.25 + 0.16, 0.0, 1.0)
+    edge_col = np.clip(col * 0.92 + 0.10, 0.0, 1.0)
     rgba[border, :3] = edge_col[border]
-    rgba[border, 3] = 0.88
+    rgba[border, 3] = 0.58
     # subtle inner gold trace just inside border
     bpad = np.pad(border, 2, mode="constant")
     inner = bpad[:-4, 2:-2] | bpad[4:, 2:-2] | bpad[2:-2, :-4] | bpad[2:-2, 4:]
     inner &= has & ~border
-    rgba[inner, :3] = np.clip(rgba[inner, :3] * 0.5 + np.array([0.96, 0.82, 0.44]) * 0.5, 0, 1)
-    rgba[inner, 3] = 0.55
+    rgba[inner, :3] = np.clip(rgba[inner, :3] * 0.55 + np.array([0.78, 0.62, 0.32]) * 0.45, 0, 1)
+    rgba[inner, 3] = 0.30
 
     out = np.clip(rgba * 255.0, 0, 255).astype(np.uint8)
     Image.fromarray(out, "RGBA").save(OUT, optimize=True)

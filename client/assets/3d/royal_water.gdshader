@@ -3,8 +3,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 // Original living 3D water: layered moving ripples, glints and caustic sheen.
 
-uniform vec4 deep_color : source_color = vec4(0.02, 0.24, 0.42, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.10, 0.58, 0.66, 1.0);
+uniform vec4 deep_color : source_color = vec4(0.05, 0.20, 0.30, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.13, 0.42, 0.44, 1.0);
 uniform float anim_time = -1.0;
 
 varying vec3 wpos;
@@ -21,10 +21,10 @@ void fragment() {
     float ripple = r1 * 0.50 + r2 * 0.36 + r3 * 0.14;
     vec3 col = mix(deep_color.rgb, shallow_color.rgb, 0.28 + 0.52 * ripple);
     float glint = smoothstep(0.88, 0.99, sin(wpos.x * 4.2 + wpos.z * 2.6 + t * 1.5 + sin(wpos.x * 2.1 - t * 0.6) * 2.0) * 0.5 + 0.5);
-    col += vec3(0.98, 0.92, 0.72) * glint * 0.34;
+    col += vec3(0.86, 0.80, 0.60) * glint * 0.24;
     ALBEDO = col;
     ROUGHNESS = 0.16 + 0.18 * ripple;
     METALLIC = 0.05;
     SPECULAR = 0.75;
-    EMISSION = shallow_color.rgb * 0.07 * ripple + vec3(0.9, 0.85, 0.6) * glint * 0.10;
+    EMISSION = shallow_color.rgb * 0.04 * ripple + vec3(0.8, 0.75, 0.55) * glint * 0.06;
 }

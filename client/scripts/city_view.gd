@@ -791,8 +791,8 @@ func _layout_labels() -> void:
         var obj: Dictionary = building_objects[kind]
         var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
         var label := _label_text(str(kind))
-        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(118.0, tw + 26.0)})
+        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(92.0, tw + 20.0)})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -800,14 +800,14 @@ func _layout_labels() -> void:
             return false
         return float(a["c"].y) < float(b["c"].y))
     var placed: Array = []
-    var cands: Array = [-118.0, -86.0, -150.0, 26.0, -54.0]
+    var cands: Array = [-96.0, -68.0, -128.0, 16.0, -44.0]
     for it in items:
         var c: Vector2 = it["c"]
         var w: float = float(it["w"])
-        var ph := 25.0
+        var ph := 21.0
         for off in cands:
             var plate_y := c.y + float(off) * zoom
-            var rect := Rect2(c.x - w * 0.5, plate_y - 17.0, w, ph)
+            var rect := Rect2(c.x - w * 0.5, plate_y - 14.0, w, ph)
             if rect.position.x < 4.0 or rect.end.x > 1276.0 or rect.position.y < 4.0 or rect.end.y > 650.0:
                 continue
             var clash := false
@@ -833,10 +833,10 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     var x := rect.position.x
     var label := _label_text(kind)
     var col := Color(1.0, 0.86, 0.46, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.95)
-    draw_rect(Rect2(x - 2.0, plate_y - 18.0, w + 4.0, 27.0), Color(0.92, 0.74, 0.30, 0.95 if highlight else 0.78), true)
-    draw_rect(Rect2(x, plate_y - 16.0, w, 23.0), Color(0.035, 0.075, 0.15, 0.92), true)
-    draw_rect(Rect2(x + 2.0, plate_y - 14.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.35), true)
-    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + 2.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 15, col)
+    draw_rect(Rect2(x - 2.0, plate_y - 15.0, w + 4.0, 23.0), Color(0.86, 0.68, 0.28, 0.92 if highlight else 0.72), true)
+    draw_rect(Rect2(x, plate_y - 13.0, w, 19.0), Color(0.035, 0.070, 0.135, 0.88), true)
+    draw_rect(Rect2(x + 2.0, plate_y - 11.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.28), true)
+    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 13, col)
 
 
 func _fmt_small(v: int) -> String:

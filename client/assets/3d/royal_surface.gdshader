@@ -62,6 +62,6 @@ void fragment() {
     ALBEDO = base * grain * mix(1.0, 0.86, mortar) * height_tint;
     ROUGHNESS = clamp(roughness_base + (n2 - 0.5) * 0.10, 0.30, 1.0);
     METALLIC = 0.0;
-    SPECULAR = 0.34;
-    EMISSION = base * 0.015;
+    SPECULAR = 0.22;
+    EMISSION = base * 0.010;
 }

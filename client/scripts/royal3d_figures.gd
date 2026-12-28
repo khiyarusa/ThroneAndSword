@@ -259,157 +259,262 @@ static func add_camel_body(mb, accent: Color = CRIMSON) -> void:
 
 
 static func add_commander_bust(mb, accent: Color = CRIMSON, hat: String = "turban", beard_col: Color = BEARD, skin: Color = SKIN, scale: float = 1.0) -> void:
-	# Royal 3D commander bust (Art Pass 5): heroic realistic proportions with a
-	# large stern sculpted face, broad lamellar-armoured shoulders, draped cloak
-	# with gold trim, tall jewelled turban / pointed helmet, curved shamshir
-	# hilt and marble pedestal with turquoise glazed inlay.
+	# Original royal Mamluk/Persian commander bust (Art Pass 6): chest-up
+	# heroic sculpture with realistic proportions, sculpted stern face, full
+	# beard, wrapped turban or pointed helmet with metal/jewel detail,
+	# lamellar cuirass, layered pauldrons, fur-trimmed cloak and ornate sword
+	# hilt. Faces +X; framed tight by the portrait camera (chest .. plume).
 	var s := scale
-	var skin_sh := Color(skin.r * 0.74, skin.g * 0.68, skin.b * 0.64)
-	var skin_hi := Color(minf(1.0, skin.r * 1.10), minf(1.0, skin.g * 1.08), minf(1.0, skin.b * 1.06))
-	var accent_dark := Color(accent.r * 0.60, accent.g * 0.60, accent.b * 0.60)
-	var cream := Color(0.97, 0.91, 0.79)
-	var teal_jewel := Color(0.10, 0.86, 0.80)
-	var wrap2 := Color(accent.r * 0.55 + cream.r * 0.45, accent.g * 0.55 + cream.g * 0.45, accent.b * 0.55 + cream.b * 0.45)
-	# --- Pedestal ---
-	mb.add_lathe("surface", Vector3(0, 0, 0), [Vector2(1.02 * s, 0.0), Vector2(0.98 * s, 0.10 * s), Vector2(0.88 * s, 0.18 * s), Vector2(0.82 * s, 0.30 * s), Vector2(0.76 * s, 0.38 * s)], 16, Color(0.80, 0.72, 0.58), true, true)
-	mb.add_cyl("glaze", Vector3(0, 0.14 * s, 0), 0.91 * s, 0.88 * s, 0.09 * s, 16, TURQ_LIGHT, false)
-	mb.add_cyl("gold", Vector3(0, 0.32 * s, 0), 0.78 * s, 0.78 * s, 0.055 * s, 16, GOLD, false)
-	mb.add_cyl("gold", Vector3(0, 0.38 * s, 0), 0.77 * s, 0.73 * s, 0.065 * s, 16, GOLD_DEEP, false)
-	# --- Draped royal cloak (behind -X) + gold edging ---
-	mb.add_lathe("fabric", Vector3(-0.06 * s, 0.46 * s, 0), [Vector2(0.76 * s, 0.0), Vector2(0.74 * s, 0.18 * s), Vector2(0.62 * s, 0.44 * s), Vector2(0.44 * s, 0.64 * s)], 16, accent_dark, true, true)
-	mb.add_box("fabric", Vector3(-0.40 * s, 1.02 * s, 0), Vector3(0.12 * s, 1.12 * s, 1.00 * s), accent, 0.0, 1.0, 1.0)
-	mb.add_box("fabric", Vector3(-0.47 * s, 0.84 * s, 0.34 * s), Vector3(0.08 * s, 0.84 * s, 0.34 * s), accent_dark, 0.0, 1.0, 1.0)
-	mb.add_box("fabric", Vector3(-0.47 * s, 0.84 * s, -0.34 * s), Vector3(0.08 * s, 0.84 * s, 0.34 * s), accent_dark, 0.0, 1.0, 1.0)
-	mb.add_box("gold", Vector3(-0.475 * s, 1.50 * s, 0), Vector3(0.04 * s, 0.08 * s, 1.02 * s), GOLD)
-	# --- Ornate lamellar cuirass ---
-	mb.add_lathe("figure", Vector3(0, 0.48 * s, 0), [Vector2(0.58 * s, 0.0), Vector2(0.66 * s, 0.18 * s), Vector2(0.70 * s, 0.46 * s), Vector2(0.66 * s, 0.74 * s), Vector2(0.52 * s, 0.90 * s), Vector2(0.36 * s, 0.98 * s)], 18, STEEL_DARK, true)
-	for row in 5:
-		var ry := (0.62 + float(row) * 0.10) * s
-		var row_r := (0.64 + 0.065 * sin(float(row) / 4.0 * PI)) * s
-		for col in 9:
-			var ang := -1.22 + (float(col) / 8.0) * 2.44
-			var px := cos(ang) * row_r
-			var pz := sin(ang) * row_r
-			var pcol := Color(0.76, 0.82, 0.88) if (row + col) % 2 == 0 else STEEL
-			mb.add_box("figure", Vector3(px, ry, pz), Vector3(0.08 * s, 0.105 * s, 0.17 * s), pcol, -ang + PI * 0.5, 1.0, 1.0)
-			mb.add_box("gold", Vector3(px * 1.04, ry + 0.05 * s, pz * 1.04), Vector3(0.03 * s, 0.025 * s, 0.09 * s), GOLD_DEEP, -ang + PI * 0.5, 1.0, 1.0)
-	mb.add_cyl("gold", Vector3(0, 1.14 * s, 0), 0.66 * s, 0.60 * s, 0.075 * s, 18, GOLD, false)
-	mb.add_cyl("gold", Vector3(0, 0.50 * s, 0), 0.63 * s, 0.65 * s, 0.065 * s, 18, GOLD_DEEP, false)
-	# central sun medallion
-	mb.add_dome("gold", Vector3(0.585 * s, 1.24 * s, 0), 0.18 * s, 0.08 * s, GOLD, 10, false)
-	mb.add_dome("glaze", Vector3(0.64 * s, 1.24 * s, 0), 0.105 * s, 0.055 * s, TURQ_LIGHT, 8, false)
-	mb.add_cyl("gold", Vector3(0.67 * s, 1.24 * s, 0), 0.05 * s, 0.02 * s, 0.04 * s, 6, GOLD, false)
-	# --- Layered pauldrons + armoured sleeves with tassels ---
-	for sz in [-0.60, 0.60]:
-		mb.add_dome("figure", Vector3(0.0, 1.42 * s, sz * s), 0.35 * s, 0.32 * s, STEEL, 12, false)
-		mb.add_dome("gold", Vector3(0.0, 1.62 * s, sz * s), 0.155 * s, 0.13 * s, GOLD, 9, false)
-		mb.add_cyl("gold", Vector3(0.0, 1.41 * s, sz * s), 0.365 * s, 0.365 * s, 0.045 * s, 12, GOLD, false)
-		mb.add_dome("figure", Vector3(0.02 * s, 1.26 * s, sz * 1.12 * s), 0.27 * s, 0.23 * s, STEEL_DARK, 10, false)
-		mb.add_box("figure", Vector3(0.02 * s, 1.00 * s, sz * 1.08 * s), Vector3(0.32 * s, 0.44 * s, 0.27 * s), STEEL_DARK, 0.0, 1.0, 1.0)
-		mb.add_box("gold", Vector3(0.04 * s, 0.80 * s, sz * 1.08 * s), Vector3(0.34 * s, 0.05 * s, 0.29 * s), GOLD)
-		mb.add_box("figure", Vector3(0.04 * s, 0.68 * s, sz * 1.08 * s), Vector3(0.29 * s, 0.20 * s, 0.25 * s), LEATHER)
-		mb.add_cyl("gold", Vector3(0.19 * s, 0.64 * s, sz * 1.08 * s), 0.025 * s, 0.045 * s, 0.18 * s, 6, GOLD, true)
-	# --- Embroidered high collar / gorget with jewel ---
-	mb.add_cyl("fabric", Vector3(0, 1.48 * s, 0), 0.36 * s, 0.30 * s, 0.18 * s, 16, cream, true)
-	mb.add_cyl("glaze", Vector3(0, 1.54 * s, 0), 0.34 * s, 0.33 * s, 0.065 * s, 16, TURQ_LIGHT, false)
-	mb.add_cyl("gold", Vector3(0, 1.63 * s, 0), 0.31 * s, 0.275 * s, 0.065 * s, 16, GOLD, false)
-	mb.add_cyl("gold", Vector3(0.33 * s, 1.58 * s, 0), 0.085 * s, 0.085 * s, 0.035 * s, 8, GOLD, false)
-	mb.add_dome("emissive", Vector3(0.325 * s, 1.58 * s, 0), 0.075 * s, 0.05 * s, teal_jewel, 8, false)
-	# --- Neck + LARGE sculpted head (y 1.82 .. 2.82, width 0.68) ---
-	mb.add_cyl("figure", Vector3(0, 1.58 * s, 0), 0.185 * s, 0.17 * s, 0.30 * s, 16, skin_sh, false)
-	mb.add_lathe("figure", Vector3(0, 1.82 * s, 0), [Vector2(0.16 * s, 0.0), Vector2(0.28 * s, 0.08 * s), Vector2(0.35 * s, 0.24 * s), Vector2(0.37 * s, 0.45 * s), Vector2(0.36 * s, 0.65 * s), Vector2(0.29 * s, 0.85 * s), Vector2(0.16 * s, 0.97 * s), Vector2(0.03 * s, 1.01 * s)], 22, skin, true)
-	# ears
-	for sz in [-0.335, 0.335]:
-		mb.add_dome("figure", Vector3(0.0, 2.28 * s, sz * s), 0.085 * s, 0.15 * s, skin_sh, 8, false)
-	# cheekbones & temples
-	for sz in [-0.185, 0.185]:
-		mb.add_dome("figure", Vector3(0.255 * s, 2.26 * s, sz * s), 0.125 * s, 0.10 * s, skin, 10, false)
-		mb.add_box("figure", Vector3(0.245 * s, 2.47 * s, sz * 1.02 * s), Vector3(0.08 * s, 0.075 * s, 0.17 * s), skin_sh, (-0.16 if sz > 0.0 else 0.16))
-	# eyes: socket, eyeball, iris, pupil, upper lid, heavy angled eyebrow
-	for ez in [0.145, -0.145]:
-		mb.add_box("figure", Vector3(0.305 * s, 2.375 * s, ez * s), Vector3(0.05 * s, 0.085 * s, 0.165 * s), Color(0.42, 0.29, 0.21))
-		# almond eye: off-white sclera, dark brown iris, black pupil, heavy lid
-		mb.add_box("figure", Vector3(0.322 * s, 2.372 * s, ez * s), Vector3(0.022 * s, 0.042 * s, 0.115 * s), Color(0.82, 0.79, 0.72))
-		mb.add_box("figure", Vector3(0.336 * s, 2.372 * s, (ez - 0.006) * s), Vector3(0.018 * s, 0.038 * s, 0.042 * s), Color(0.20, 0.12, 0.07))
-		mb.add_box("figure", Vector3(0.346 * s, 2.372 * s, (ez - 0.006) * s), Vector3(0.012 * s, 0.026 * s, 0.020 * s), Color(0.02, 0.02, 0.02))
-		# upper eyelid covering the top of the eye + lash line
-		mb.add_box("figure", Vector3(0.332 * s, 2.398 * s, ez * s), Vector3(0.036 * s, 0.026 * s, 0.17 * s), skin_sh, (0.12 if ez > 0.0 else -0.12))
-		mb.add_box("figure", Vector3(0.342 * s, 2.386 * s, ez * s), Vector3(0.024 * s, 0.010 * s, 0.145 * s), Color(0.10, 0.06, 0.04))
-		# heavy stern eyebrow angled down toward the nose bridge
-		mb.add_box("figure", Vector3(0.332 * s, 2.468 * s, ez * 1.03 * s), Vector3(0.075 * s, 0.055 * s, 0.24 * s), beard_col, (-0.20 if ez > 0.0 else 0.20))
-		mb.add_box("figure", Vector3(0.330 * s, 2.505 * s, ez * 1.08 * s), Vector3(0.06 * s, 0.04 * s, 0.14 * s), Color(0.20, 0.14, 0.10), (-0.22 if ez > 0.0 else 0.22))
-	# nose bridge, tip, nostrils
-	mb.add_box("figure", Vector3(0.352 * s, 2.42 * s, 0), Vector3(0.08 * s, 0.20 * s, 0.07 * s), skin)
-	mb.add_dome("figure", Vector3(0.398 * s, 2.31 * s, 0), 0.07 * s, 0.07 * s, skin, 10, false)
-	for sz in [-0.072, 0.072]:
-		mb.add_dome("figure", Vector3(0.385 * s, 2.27 * s, sz * s), 0.042 * s, 0.052 * s, skin_sh, 8, false)
-	# mouth + lower lip
-	mb.add_box("figure", Vector3(0.335 * s, 2.135 * s, 0), Vector3(0.055 * s, 0.045 * s, 0.22 * s), Color(0.42, 0.20, 0.17))
-	mb.add_box("figure", Vector3(0.345 * s, 2.095 * s, 0), Vector3(0.06 * s, 0.042 * s, 0.18 * s), Color(0.60, 0.34, 0.28))
-	# sweeping moustache
-	for sz in [-0.115, 0.115]:
-		mb.add_box("figure", Vector3(0.35 * s, 2.21 * s, sz * s), Vector3(0.07 * s, 0.06 * s, 0.23 * s), beard_col, (0.30 if sz > 0.0 else -0.30))
-		mb.add_box("figure", Vector3(0.325 * s, 2.24 * s, sz * 1.28 * s), Vector3(0.055 * s, 0.045 * s, 0.13 * s), beard_col, (0.48 if sz > 0.0 else -0.48))
-	# --- Full royal beard: jaw mass + 9 hanging strands + sideburns ---
-	mb.add_lathe("figure", Vector3(0.05 * s, 1.26 * s, 0), [Vector2(0.04 * s, 0.0), Vector2(0.19 * s, 0.14 * s), Vector2(0.33 * s, 0.36 * s), Vector2(0.37 * s, 0.58 * s), Vector2(0.34 * s, 0.74 * s)], 18, beard_col, true)
-	mb.add_box("figure", Vector3(0.21 * s, 1.92 * s, 0), Vector3(0.22 * s, 0.30 * s, 0.42 * s), beard_col)
-	for bi in 9:
-		var t := float(bi) / 8.0
-		var bz := (-0.28 + t * 0.56) * s
-		var bh := (0.44 - absf(t - 0.5) * 0.34) * s
-		var bstrand: Color = Color(beard_col.r * 1.35, beard_col.g * 1.35, beard_col.b * 1.35) if bi % 2 == 0 else beard_col
-		mb.add_dome("figure", Vector3(0.23 * s, (1.42 - bh * 0.28) * s, bz), 0.085 * s, bh, bstrand, 7, false)
-		mb.add_box("figure", Vector3(0.26 * s, (1.72 - bh * 0.26) * s, bz * 0.95), Vector3(0.08 * s, bh * 0.88, 0.09 * s), bstrand, 0.0, 1.10, 0.90)
+	var crimson_dk := Color(0.30, 0.055, 0.065)
+	var accent_dark := Color(accent.r * 0.50, accent.g * 0.46, accent.b * 0.48)
+	var accent_hi := Color(minf(1.0, accent.r * 1.28 + 0.05), minf(1.0, accent.g * 1.22 + 0.04), minf(1.0, accent.b * 1.20 + 0.04))
+	var cream := Color(0.55, 0.49, 0.39)
+	var cream_hi := Color(0.66, 0.59, 0.46)
+	var brocade := Color(0.50, 0.41, 0.23)
+	var brocade_hi := Color(0.66, 0.54, 0.30)
+	var linen := Color(0.58, 0.53, 0.45)
+	var gold := Color(0.72, 0.55, 0.26)
+	var gold_d := Color(0.46, 0.33, 0.15)
+	var gold_l := Color(0.86, 0.73, 0.42)
+	var steel_d := Color(0.34, 0.36, 0.39)
+	var steel_m := Color(0.47, 0.50, 0.53)
+	var steel_l := Color(0.61, 0.63, 0.66)
+	var teal := Color(0.10, 0.50, 0.50)
+	var teal_hi := Color(0.24, 0.72, 0.68)
+	var fur_a := Color(0.34, 0.27, 0.20)
+	var fur_b := Color(0.45, 0.36, 0.27)
+	var skin_sh := Color(skin.r * 0.66, skin.g * 0.60, skin.b * 0.55)
+	var skin_mid := Color(skin.r * 0.84, skin.g * 0.79, skin.b * 0.74)
+	var skin_hi := Color(minf(1.0, skin.r * 1.10), minf(1.0, skin.g * 1.07), minf(1.0, skin.b * 1.03))
+	var beard_hi := Color(minf(1.0, beard_col.r * 1.65 + 0.06), minf(1.0, beard_col.g * 1.60 + 0.05), minf(1.0, beard_col.b * 1.55 + 0.04))
+	var beard_dk := Color(beard_col.r * 0.66, beard_col.g * 0.62, beard_col.b * 0.60)
+	var grey_hair := Color(0.62, 0.60, 0.57)
+	var lip_u := Color(0.34, 0.17, 0.14)
+	var lip_l := Color(0.47, 0.26, 0.21)
+	var eye_white := Color(0.60, 0.56, 0.48)
+	var iris := Color(0.15, 0.09, 0.055)
+	var dark_ink := Color(0.045, 0.035, 0.03)
+
+	# ================= TORSO / CLOAK =================
+	# Deep draped cloak wrapping around the bust (elliptical, wider at sides).
+	mb.add_lathe("fabric", Vector3(0, 0, 0) * s, [Vector2(1.02, 0.0), Vector2(1.01, 0.14), Vector2(0.95, 0.38), Vector2(0.84, 0.70), Vector2(0.72, 1.02), Vector2(0.63, 1.28), Vector2(0.54, 1.44), Vector2(0.42, 1.50)], 26, accent_dark, true, false, Vector2(0.60, 1.0))
+	# Cloak shoulder mantle + gold embroidery trim.
+	mb.add_lathe("fabric", Vector3(0, 0, 0) * s, [Vector2(0.60, 1.16), Vector2(0.69, 1.27), Vector2(0.66, 1.40), Vector2(0.52, 1.49), Vector2(0.40, 1.53)], 26, accent, true, false, Vector2(0.64, 1.02))
+	mb.add_lathe("gold", Vector3(0, 0, 0) * s, [Vector2(0.665, 1.235), Vector2(0.705, 1.265), Vector2(0.685, 1.295), Vector2(0.645, 1.275)], 26, gold_d, true, false, Vector2(0.645, 1.03))
+	# Cloak side folds behind the arms for volume.
+	for sz in [-0.66, 0.66]:
+		mb.add_ellipsoid("fabric", Vector3(-0.16, 0.82, sz) * s, Vector3(0.24, 0.62, 0.20) * s, accent_dark, accent, 12, 8)
+		mb.add_ellipsoid("fabric", Vector3(-0.26, 0.38, sz * 1.04) * s, Vector3(0.24, 0.34, 0.24) * s, accent_dark, accent_dark, 12, 7)
+	# Fur-trimmed mantle across the back shoulders.
+	for fi in 7:
+		var ft := float(fi) / 6.0
+		var fz := (-0.66 + ft * 1.32) * s
+		var fx := (-0.20 - 0.10 * sin(ft * PI)) * s
+		var fy := (1.50 + 0.04 * sin(ft * PI)) * s
+		mb.add_ellipsoid("fabric", Vector3(fx, fy, fz), Vector3(0.22, 0.17, 0.19) * s, fur_a if fi % 2 == 0 else fur_b, fur_b if fi % 2 == 0 else fur_a, 12, 7)
+
+	# Lamellar cuirass (elliptical, sits proud of the cloak at the front).
+	mb.add_lathe("steel", Vector3(0, 0, 0) * s, [Vector2(0.76, 0.28), Vector2(0.82, 0.48), Vector2(0.87, 0.76), Vector2(0.88, 1.04), Vector2(0.83, 1.24), Vector2(0.70, 1.40), Vector2(0.54, 1.48), Vector2(0.38, 1.52)], 26, steel_d, true, false, Vector2(0.68, 0.88))
+	# Gold belt/hem bands on cuirass.
+	mb.add_lathe("gold", Vector3(0, 0, 0) * s, [Vector2(0.845, 0.32), Vector2(0.875, 0.37), Vector2(0.885, 0.43), Vector2(0.855, 0.45)], 24, gold_d, true, false, Vector2(0.685, 0.888))
+	mb.add_lathe("gold", Vector3(0, 0, 0) * s, [Vector2(0.855, 1.10), Vector2(0.845, 1.16), Vector2(0.80, 1.22)], 24, gold_d, true, false, Vector2(0.67, 0.875))
+	# Overlapping lamellar plate rows across the front.
+	var row_rr := [0.86, 0.885, 0.895, 0.885, 0.855, 0.80]
+	for row in 6:
+		var ry := (0.45 + float(row) * 0.142) * s
+		var rr: float = float(row_rr[row])
+		for col in 10:
+			var ang := -1.10 + (float(col) / 9.0) * 2.20
+			var px := cos(ang) * rr * 0.68 * s
+			var pz := sin(ang) * rr * 0.88 * s
+			var tone: int = (row * 3 + col) % 5
+			var pcol: Color = steel_m if tone < 3 else (steel_d if tone == 3 else steel_l)
+			mb.add_box("steel", Vector3(px, ry, pz), Vector3(0.060, 0.145, 0.200) * s, pcol, -ang, 1.06, 0.94)
+			if (row * 2 + col) % 5 == 0:
+				mb.add_ellipsoid("gold", Vector3(px * 1.075, ry + 0.058 * s, pz * 1.075), Vector3(0.016, 0.016, 0.020) * s, gold_d, gold, 6, 4)
+		# thin gold lamellar row edge across the front
+		for col2 in 7:
+			var ea := -0.80 + (float(col2) / 6.0) * 1.60
+			var ex := cos(ea) * (rr * 0.68 + 0.036) * s
+			var ez := sin(ea) * (rr * 0.88 + 0.030) * s
+			mb.add_box("gold", Vector3(ex, (ry + 0.075 * s), ez), Vector3(0.018, 0.022, 0.185) * s, gold_d, -ea, 1.04, 0.9)
+	# Sun medallion at the chest with turquoise enamel heart.
+	mb.add_ellipsoid("steel", Vector3(0.565, 1.24, 0) * s, Vector3(0.075, 0.20, 0.20) * s, steel_d, steel_l, 16, 8)
+	mb.add_ellipsoid("gold", Vector3(0.600, 1.24, 0) * s, Vector3(0.055, 0.165, 0.165) * s, gold_d, gold_l, 16, 8)
+	for sp in 8:
+		var sa := TAU * float(sp) / 8.0 + PI / 8.0
+		mb.add_ellipsoid("gold", Vector3(0.615, (1.24 + sin(sa) * 0.170) * s, cos(sa) * 0.170 * s), Vector3(0.024, 0.036, 0.036) * s, gold, gold_l, 8, 5)
+	mb.add_ellipsoid("glaze", Vector3(0.650, 1.24, 0) * s, Vector3(0.045, 0.095, 0.095) * s, teal, teal_hi, 14, 7)
+	mb.add_ellipsoid("gold", Vector3(0.685, 1.24, 0) * s, Vector3(0.028, 0.038, 0.038) * s, gold_l, gold_l, 8, 5)
+	# Embroidered leather baldric from shoulder to waist with gold studs.
+	for bi in 8:
+		var bt := float(bi) / 7.0
+		var bz := (-0.48 + bt * 0.96) * s
+		var by := (1.36 - bt * 0.62) * s
+		var bx := (sqrt(maxf(0.0, 1.0 - pow(bz / 0.82, 2.0))) * 0.60 + 0.03) * s
+		mb.add_ellipsoid("fabric", Vector3(bx, by, bz), Vector3(0.055, 0.085, 0.090) * s, Color(0.26, 0.18, 0.11), Color(0.34, 0.24, 0.14), 10, 5)
+		mb.add_ellipsoid("gold", Vector3(bx + 0.045, by, bz), Vector3(0.030, 0.034, 0.034) * s, gold_d, gold_l, 7, 4)
+
+	# ================= PAULDRONS / ARMS =================
+	for sz: float in [-0.78, 0.78]:
+		var side_sign: float = signf(sz)
+		# Layered steel pauldron with gold rim and crest.
+		mb.add_ellipsoid("steel", Vector3(0.02, 1.43, sz) * s, Vector3(0.38, 0.19, 0.32) * s, steel_m, steel_l, 18, 9)
+		mb.add_ellipsoid("steel", Vector3(0.04, 1.31, sz * 1.04) * s, Vector3(0.33, 0.13, 0.29) * s, steel_d, steel_m, 16, 8)
+		mb.add_torus("gold", Vector3(0.02, 1.36, sz) * s, 0.27 * s, 0.036 * s, gold_d, 22, 7, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, gold_l)
+		mb.add_torus("steel", Vector3(0.02, 1.50, sz) * s, 0.19 * s, 0.032 * s, steel_m, 20, 6, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, steel_l)
+		mb.add_ellipsoid("gold", Vector3(0.02, 1.66, sz) * s, Vector3(0.10, 0.085, 0.10) * s, gold, gold_l, 12, 6)
+		mb.add_ellipsoid("glaze", Vector3(0.02, 1.735, sz) * s, Vector3(0.045, 0.04, 0.045) * s, teal, teal_hi, 10, 5)
+		# Mail / lamellar sleeve below the pauldron with gold bands and tassels.
+		mb.add_ellipsoid("steel", Vector3(0.03, 1.08, sz * 1.05) * s, Vector3(0.27, 0.36, 0.225) * s, steel_d, steel_m, 16, 9)
+		mb.add_torus("gold", Vector3(0.03, 0.98, sz * 1.05) * s, 0.195 * s, 0.030 * s, gold_d, 18, 6, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, gold_l)
+		mb.add_ellipsoid("fabric", Vector3(0.03, 0.72, sz * 1.05) * s, Vector3(0.22, 0.26, 0.19) * s, Color(0.24, 0.17, 0.11), Color(0.32, 0.23, 0.15), 14, 7)
+		for ti in 3:
+			var tz: float = (sz * 1.05 + (-0.10 + float(ti) * 0.10)) * s
+			mb.add_ellipsoid("gold", Vector3(0.19, 0.56, tz), Vector3(0.035, 0.13, 0.035) * s, gold_d, gold_l, 7, 4)
+
+	# ================= GORGET / COLLAR =================
+	mb.add_lathe("fabric", Vector3(0, 0, 0) * s, [Vector2(0.36, 1.42), Vector2(0.32, 1.56), Vector2(0.27, 1.64), Vector2(0.24, 1.68)], 22, linen, true, false, Vector2(0.94, 1.0))
+	mb.add_lathe("steel", Vector3(0, 0, 0) * s, [Vector2(0.325, 1.50), Vector2(0.305, 1.60), Vector2(0.275, 1.67)], 22, steel_d, true, false, Vector2(0.98, 1.0))
+	mb.add_torus("gold", Vector3(0, 0, 0) * s, 0.285 * s, 0.032 * s, gold_d, 24, 7, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, gold_l)
+	mb.add_ellipsoid("gold", Vector3(0.30, 1.60, 0) * s, Vector3(0.05, 0.095, 0.085) * s, gold, gold_l, 12, 6)
+	mb.add_ellipsoid("glaze", Vector3(0.335, 1.60, 0) * s, Vector3(0.045, 0.060, 0.055) * s, teal, teal_hi, 10, 5)
+
+	# ================= NECK + SCULPTED HEAD =================
+	mb.add_lathe("figure", Vector3(0, 0, 0) * s, [Vector2(0.225, 1.40), Vector2(0.215, 1.58), Vector2(0.205, 1.76), Vector2(0.215, 1.90)], 18, skin_sh, true, false, Vector2(0.92, 0.95))
+	# Skull / jaw mass (smooth high-segment lathe profile).
+	mb.add_lathe("figure", Vector3(0, 0, 0) * s, [Vector2(0.10, 1.78), Vector2(0.22, 1.82), Vector2(0.30, 1.90), Vector2(0.345, 2.00), Vector2(0.375, 2.12), Vector2(0.395, 2.26), Vector2(0.40, 2.42), Vector2(0.385, 2.56), Vector2(0.34, 2.68), Vector2(0.25, 2.78), Vector2(0.12, 2.84), Vector2(0.03, 2.86)], 28, skin, true, false, Vector2(0.93, 0.84))
+	# Forehead / brow ridge.
+	mb.add_ellipsoid("figure", Vector3(0.315, 2.46, 0) * s, Vector3(0.075, 0.135, 0.365) * s, skin, skin_hi, 16, 8)
+	# Ears (mostly tucked under headgear / beard).
+	for sz in [-0.355, 0.355]:
+		mb.add_ellipsoid("figure", Vector3(0.03, 2.26, sz) * s, Vector3(0.09, 0.15, 0.055) * s, skin_mid, skin, 10, 6)
+	# Eye sockets, eyes, hooded lids, stern angled brows.
+	for ez in [-0.150, 0.150]:
+		var esgn := signf(ez)
+		mb.add_ellipsoid("figure", Vector3(0.335, 2.358, ez) * s, Vector3(0.050, 0.072, 0.130) * s, skin_sh, skin_mid, 12, 7)
+		mb.add_ellipsoid("figure", Vector3(0.366, 2.356, ez) * s, Vector3(0.026, 0.036, 0.096) * s, eye_white.darkened(0.16), eye_white.darkened(0.06), 12, 6)
+		mb.add_ellipsoid("figure", Vector3(0.386, 2.353, ez - esgn * 0.006) * s, Vector3(0.018, 0.033, 0.046) * s, iris, iris.lightened(0.08), 10, 6)
+		mb.add_ellipsoid("figure", Vector3(0.399, 2.353, ez - esgn * 0.006) * s, Vector3(0.011, 0.022, 0.024) * s, dark_ink, dark_ink, 8, 5)
+		mb.add_ellipsoid("figure", Vector3(0.404, 2.366, ez + 0.006) * s, Vector3(0.006, 0.006, 0.007) * s, Color(0.74, 0.70, 0.60), Color(0.80, 0.76, 0.66), 6, 4)
+		# Heavy upper eyelid hood + lower lid (stern, slightly hooded).
+		mb.add_box_rot("figure", Vector3(0.376, 2.381, ez) * s, Vector3(0.050, 0.036, 0.160) * s, skin_sh, Vector3(-esgn * 0.16, 0.0, 0.0), 1.04, 0.96)
+		mb.add_box_rot("figure", Vector3(0.378, 2.330, ez) * s, Vector3(0.040, 0.022, 0.140) * s, skin_mid, Vector3(-esgn * 0.08, 0.0, 0.0), 1.02, 0.96)
+		# Thick low stern eyebrow, inner end lowered (frown), dark hair.
+		var brow_c: Color = beard_col if beard_col.r < 0.30 else grey_hair.darkened(0.30)
+		mb.add_box_rot("figure", Vector3(0.388, 2.418, ez * 1.04) * s, Vector3(0.070, 0.052, 0.270) * s, brow_c, Vector3(-esgn * 0.20, esgn * 0.10, 0.0), 1.06, 0.92)
+		mb.add_box_rot("figure", Vector3(0.384, 2.392, ez * 1.00) * s, Vector3(0.050, 0.020, 0.20) * s, brow_c.darkened(0.30), Vector3(-esgn * 0.18, esgn * 0.10, 0.0), 1.0, 0.94)
+	# Cheekbones + under-cheek planes (flatter, sculpted into the face).
+	for sz in [-0.20, 0.20]:
+		mb.add_ellipsoid("figure", Vector3(0.268, 2.205, sz) * s, Vector3(0.060, 0.115, 0.160) * s, skin, skin, 14, 8)
+		mb.add_ellipsoid("figure", Vector3(0.262, 2.075, sz * 1.02) * s, Vector3(0.050, 0.110, 0.110) * s, skin_mid, skin_mid, 12, 7)
+	# Strong aquiline nose: bridge, ridge highlight, tip, alar wings, nostrils.
+	mb.add_ellipsoid("figure", Vector3(0.378, 2.320, 0) * s, Vector3(0.052, 0.160, 0.056) * s, skin, skin_hi, 14, 8)
+	mb.add_ellipsoid("figure", Vector3(0.412, 2.335, 0) * s, Vector3(0.024, 0.130, 0.028) * s, skin_hi, skin_hi.lightened(0.04), 10, 6)
+	mb.add_ellipsoid("figure", Vector3(0.420, 2.205, 0) * s, Vector3(0.062, 0.060, 0.068) * s, skin, skin_hi, 14, 8)
+	for sz in [-0.066, 0.066]:
+		mb.add_ellipsoid("figure", Vector3(0.392, 2.172, sz) * s, Vector3(0.040, 0.042, 0.044) * s, skin_mid, skin, 10, 6)
+		mb.add_ellipsoid("figure", Vector3(0.424, 2.152, sz * 0.56) * s, Vector3(0.022, 0.017, 0.028) * s, Color(0.15, 0.09, 0.07), Color(0.18, 0.11, 0.08), 8, 5)
+	# Nasolabial creases (age / sternness).
+	for sz in [-0.105, 0.105]:
+		mb.add_box_rot("figure", Vector3(0.362, 2.090, sz) * s, Vector3(0.030, 0.185, 0.024) * s, skin_sh, Vector3(signf(sz) * -0.34, 0.0, 0.0), 1.0, 0.94)
+	# Stern mouth, lips, corners, dark mouth line.
+	mb.add_box_rot("figure", Vector3(0.356, 2.030, 0) * s, Vector3(0.050, 0.032, 0.215) * s, lip_u, Vector3(0.0, 0.0, 0.0), 1.06, 0.95)
+	mb.add_box_rot("figure", Vector3(0.368, 1.996, 0) * s, Vector3(0.055, 0.038, 0.180) * s, lip_l, Vector3(0.0, 0.0, 0.0), 1.08, 0.96)
+	mb.add_box_rot("figure", Vector3(0.381, 2.014, 0) * s, Vector3(0.024, 0.014, 0.225) * s, Color(0.13, 0.065, 0.055), Vector3(0.0, 0.0, 0.0), 1.0, 0.95)
+	for sz in [-0.100, 0.100]:
+		mb.add_ellipsoid("figure", Vector3(0.362, 2.006, sz) * s, Vector3(0.030, 0.026, 0.032) * s, skin_sh, skin_sh, 8, 5)
+	# Thick moustache sweeping down around the mouth.
+	for sz in [-0.112, 0.112]:
+		var ms := signf(sz)
+		var mcol := beard_col if beard_col.r < 0.30 else grey_hair.darkened(0.22)
+		mb.add_box_rot("figure", Vector3(0.380, 2.078, sz) * s, Vector3(0.062, 0.064, 0.245) * s, mcol, Vector3(ms * 0.20, ms * 0.08, 0.0), 1.08, 0.94)
+		mb.add_box_rot("figure", Vector3(0.362, 2.052, sz * 2.02) * s, Vector3(0.050, 0.046, 0.090) * s, mcol.darkened(0.12), Vector3(ms * 0.42, ms * 0.12, 0.0), 1.04, 0.92)
+	# Full sculpted beard: jaw mass, chin, layered strands, sideburns.
+	mb.add_lathe("figure", Vector3(0, 0, 0) * s, [Vector2(0.16, 1.48), Vector2(0.27, 1.58), Vector2(0.35, 1.70), Vector2(0.39, 1.83), Vector2(0.41, 1.93), Vector2(0.415, 2.00)], 24, beard_col, true, false, Vector2(0.96, 0.88))
+	mb.add_ellipsoid("figure", Vector3(0.315, 1.81, 0) * s, Vector3(0.125, 0.235, 0.285) * s, beard_col, beard_hi, 16, 9)
+	for sz in [-0.31, 0.31]:
+		mb.add_ellipsoid("figure", Vector3(0.13, 1.92, sz) * s, Vector3(0.215, 0.275, 0.165) * s, beard_col, beard_col.lightened(0.12), 14, 8)
+		mb.add_box_rot("figure", Vector3(0.08, 2.16, sz * 1.08) * s, Vector3(0.170, 0.37, 0.080) * s, beard_col, Vector3(0.0, 0.0, 0.0), 1.08, 0.94)
+	for bi in 8:
+		var bt := float(bi) / 7.0
+		var bz := (-0.255 + bt * 0.510) * s
+		var blen := (0.42 - absf(bt - 0.5) * 0.16) * s
+		var bcol: Color = beard_col if bi % 2 == 0 else beard_hi.darkened(0.22)
+		mb.add_ellipsoid("figure", Vector3((0.315 - absf(bt - 0.5) * 0.05) * s, (1.79 - blen * 0.34) * s, bz), Vector3(0.095, blen * 0.58, 0.072) * s, bcol, bcol.lightened(0.08), 10, 7)
+		mb.add_ellipsoid("figure", Vector3(0.355 * s, (1.86 - blen * 0.18) * s, bz * 0.90), Vector3(0.048, blen * 0.34, 0.040) * s, bcol.lightened(0.06), bcol.lightened(0.14), 8, 5)
 	if beard_col.r > 0.30:
 		for gi in 3:
-			mb.add_box("figure", Vector3(0.29 * s, (1.56 + float(gi) * 0.12) * s, (-0.10 + float(gi) * 0.10) * s), Vector3(0.035 * s, 0.24 * s, 0.04 * s), GOLD_DEEP)
-	for sz in [-0.285, 0.285]:
-		mb.add_box("figure", Vector3(-0.02 * s, 2.20 * s, sz * s), Vector3(0.17 * s, 0.44 * s, 0.09 * s), beard_col)
-	# --- Headgear ---
+			mb.add_ellipsoid("figure", Vector3((0.36 + float(gi) * 0.006) * s, (1.62 - float(gi % 2) * 0.08) * s, (-0.11 + float(gi) * 0.11) * s), Vector3(0.040, 0.24, 0.034) * s, grey_hair, grey_hair.lightened(0.10), 8, 5)
+
+	# ================= HEADGEAR =================
 	if hat == "helmet":
-		# Pointed royal Mamluk/Persian helmet: steel dome, gold band, turban
-		# wrap, nasal bar, chainmail aventail, teal jewel + tall crimson plume.
-		mb.add_cyl("figure", Vector3(0, 2.80 * s, 0), 0.36 * s, 0.38 * s, 0.15 * s, 18, STEEL, false)
-		mb.add_cyl("gold", Vector3(0, 2.87 * s, 0), 0.40 * s, 0.40 * s, 0.075 * s, 18, GOLD, false)
-		mb.add_lathe("figure", Vector3(0, 2.94 * s, 0), [Vector2(0.385 * s, 0.0), Vector2(0.36 * s, 0.17 * s), Vector2(0.27 * s, 0.40 * s), Vector2(0.13 * s, 0.64 * s), Vector2(0.03 * s, 0.84 * s)], 18, STEEL, true)
-		mb.add_cyl("glaze", Vector3(0, 2.94 * s, 0), 0.392 * s, 0.388 * s, 0.07 * s, 18, TURQ_LIGHT, false)
-		mb.add_box("gold", Vector3(0.36 * s, 3.10 * s, 0), Vector3(0.055 * s, 0.44 * s, 0.075 * s), GOLD)
-		mb.add_box("figure", Vector3(0.325 * s, 2.55 * s, 0), Vector3(0.07 * s, 0.28 * s, 0.065 * s), STEEL)
-		mb.add_box("gold", Vector3(0.355 * s, 2.42 * s, 0), Vector3(0.04 * s, 0.06 * s, 0.09 * s), GOLD)
-		mb.add_dome("emissive", Vector3(0.39 * s, 2.93 * s, 0), 0.075 * s, 0.055 * s, teal_jewel, 8, false)
-		for sz in [-0.34, 0.34]:
-			mb.add_lathe("figure", Vector3(-0.04 * s, 2.30 * s, sz * s), [Vector2(0.09 * s, 0.0), Vector2(0.12 * s, 0.26 * s), Vector2(0.07 * s, 0.50 * s)], 8, STEEL_DARK, true)
-			mb.add_cyl("gold", Vector3(-0.04 * s, 2.32 * s, sz * s), 0.105 * s, 0.11 * s, 0.04 * s, 8, GOLD_DEEP, false)
-		mb.add_cyl("gold", Vector3(0, 3.78 * s, 0), 0.07 * s, 0.04 * s, 0.16 * s, 8, GOLD, true)
-		mb.add_dome("emissive", Vector3(0, 3.94 * s, 0), 0.075 * s, 0.09 * s, teal_jewel, 8, false)
-		mb.add_lathe("figure", Vector3(-0.03 * s, 3.98 * s, 0), [Vector2(0.05 * s, 0.0), Vector2(0.17 * s, 0.24 * s), Vector2(0.12 * s, 0.58 * s), Vector2(0.02 * s, 0.90 * s)], 8, accent, false)
+		# Pointed Mamluk steel helmet with gold inlay, turban wrap, nasal bar,
+		# mail aventail, teal jewel, gold finial and tall crimson plume.
+		mb.add_lathe("figure", Vector3(0, 0, 0) * s, [Vector2(0.36, 1.94), Vector2(0.38, 2.20), Vector2(0.37, 2.46), Vector2(0.34, 2.58)], 20, steel_d, true, false, Vector2(0.86, 0.92))
+		mb.add_lathe("steel", Vector3(0, 0, 0) * s, [Vector2(0.415, 2.54), Vector2(0.445, 2.62), Vector2(0.430, 2.74), Vector2(0.380, 2.90), Vector2(0.290, 3.06), Vector2(0.170, 3.20), Vector2(0.060, 3.28), Vector2(0.022, 3.31)], 26, steel_m, true, false, Vector2(0.96, 0.92))
+		# Gold ridge / brow band / jewel.
+		mb.add_torus("gold", Vector3(0, 2.60, 0) * s, 0.405 * s, 0.040 * s, gold_d, 26, 7, Vector3(0.02, 0.0, 0.03), 0.0, TAU, 1.0, gold_l)
+		mb.add_ellipsoid("gold", Vector3(0.400, 2.605, 0) * s, Vector3(0.065, 0.115, 0.200) * s, gold, gold_l, 14, 7)
+		mb.add_ellipsoid("glaze", Vector3(0.455, 2.605, 0) * s, Vector3(0.045, 0.072, 0.085) * s, teal, teal_hi, 12, 6)
+		mb.add_ellipsoid("gold", Vector3(0.490, 2.605, 0) * s, Vector3(0.022, 0.030, 0.030) * s, gold_l, gold_l, 8, 5)
+		# Gold crown seam ridge over the dome.
+		mb.add_box_rot("steel", Vector3(0.02, 2.92, 0) * s, Vector3(0.040, 0.50, 0.060) * s, steel_l, Vector3(0.0, 0.0, -0.18), 1.08, 0.94)
+		# Nasal bar in front of the nose bridge.
+		mb.add_box_rot("steel", Vector3(0.452, 2.40, 0) * s, Vector3(0.042, 0.30, 0.070) * s, steel_l, Vector3(0.0, 0.0, -0.05), 1.10, 0.96)
+		mb.add_ellipsoid("gold", Vector3(0.468, 2.245, 0) * s, Vector3(0.036, 0.052, 0.056) * s, gold, gold_l, 10, 5)
+		# Side mail aventail flaps.
+		for sz in [-0.355, 0.355]:
+			mb.add_ellipsoid("figure", Vector3(0.0, 2.08, sz) * s, Vector3(0.245, 0.42, 0.095) * s, steel_d, steel_m, 14, 8)
+			for mr in 4:
+				mb.add_torus("steel", Vector3(0.0, (1.82 + float(mr) * 0.15) * s, sz) * s, 0.19 * s, 0.030 * s, steel_m, 14, 5, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, steel_l)
+		# Turban cloth wrapped round the helmet base.
+		mb.add_torus("fabric", Vector3(0.0, 2.68, 0.0) * s, 0.445 * s, 0.110 * s, accent, 30, 10, Vector3(0.08, 0.0, 0.10), 0.0, TAU, 1.0, accent_hi)
+		mb.add_torus("fabric", Vector3(0.01, 2.80, 0.0) * s, 0.385 * s, 0.090 * s, cream, 28, 9, Vector3(-0.10, 0.04, -0.06), 0.0, TAU, 1.0, cream_hi)
+		mb.add_torus("fabric", Vector3(-0.01, 2.90, 0.0) * s, 0.300 * s, 0.085 * s, accent_dark, 26, 8, Vector3(0.12, -0.04, 0.10), 0.0, TAU, 1.0, accent)
+		# Finial + crimson plume.
+		mb.add_cyl("gold", Vector3(0, 3.24, 0) * s, 0.060 * s, 0.022 * s, 0.16 * s, 12, gold, true)
+		mb.add_ellipsoid("gold", Vector3(0, 3.42, 0) * s, Vector3(0.072, 0.080, 0.072) * s, gold, gold_l, 12, 6)
+		mb.add_ellipsoid("glaze", Vector3(0, 3.50, 0) * s, Vector3(0.042, 0.046, 0.042) * s, teal, teal_hi, 10, 5)
+		mb.add_ellipsoid("fabric", Vector3(-0.04, 3.60, 0.0) * s, Vector3(0.062, 0.21, 0.15) * s, accent, accent_hi, 12, 8)
+		mb.add_ellipsoid("fabric", Vector3(-0.10, 3.54, 0.10) * s, Vector3(0.042, 0.16, 0.070) * s, accent_dark, accent, 10, 6)
+		mb.add_ellipsoid("fabric", Vector3(-0.10, 3.54, -0.10) * s, Vector3(0.042, 0.16, 0.070) * s, accent_dark, accent, 10, 6)
 	else:
-		# Tall layered royal turban: bulging wrapped rolls in crimson, cream,
-		# gold-thread and teal stripes, gold band, teal jewel, feather aigrette.
-		mb.add_lathe("figure", Vector3(0, 2.76 * s, 0), [Vector2(0.36 * s, 0.0), Vector2(0.46 * s, 0.05 * s), Vector2(0.50 * s, 0.13 * s), Vector2(0.47 * s, 0.21 * s)], 20, accent, true)
-		mb.add_cyl("gold", Vector3(0, 2.80 * s, 0), 0.385 * s, 0.46 * s, 0.055 * s, 20, GOLD, false)
-		mb.add_cyl("glaze", Vector3(0, 2.845 * s, 0), 0.455 * s, 0.46 * s, 0.04 * s, 20, TURQ_LIGHT, false)
-		mb.add_lathe("figure", Vector3(0, 2.94 * s, 0), [Vector2(0.46 * s, 0.0), Vector2(0.48 * s, 0.06 * s), Vector2(0.44 * s, 0.15 * s), Vector2(0.40 * s, 0.21 * s)], 20, cream, true)
-		mb.add_cyl("gold", Vector3(0, 3.03 * s, 0), 0.455 * s, 0.445 * s, 0.035 * s, 20, GOLD_DEEP, false)
-		mb.add_lathe("figure", Vector3(0, 3.14 * s, 0), [Vector2(0.42 * s, 0.0), Vector2(0.43 * s, 0.07 * s), Vector2(0.37 * s, 0.15 * s), Vector2(0.30 * s, 0.19 * s)], 20, wrap2, true)
-		mb.add_lathe("figure", Vector3(0, 3.32 * s, 0), [Vector2(0.32 * s, 0.0), Vector2(0.31 * s, 0.06 * s), Vector2(0.22 * s, 0.12 * s), Vector2(0.08 * s, 0.14 * s)], 18, accent, true)
-		# forward-tilted front roll (badge base) + gold brooch + teal jewel
-		mb.add_box("figure", Vector3(0.36 * s, 2.99 * s, 0), Vector3(0.16 * s, 0.30 * s, 0.42 * s), cream, 0.0, 1.04, 1.0)
-		mb.add_box("gold", Vector3(0.445 * s, 2.98 * s, 0), Vector3(0.10 * s, 0.24 * s, 0.24 * s), GOLD)
-		mb.add_box("emissive", Vector3(0.50 * s, 2.98 * s, 0), Vector3(0.055 * s, 0.13 * s, 0.13 * s), teal_jewel)
-		mb.add_cyl("gold", Vector3(0.52 * s, 2.98 * s, 0), 0.05 * s, 0.025 * s, 0.035 * s, 6, GOLD, false)
-		mb.add_cyl("gold", Vector3(0.02 * s, 3.42 * s, 0), 0.07 * s, 0.045 * s, 0.15 * s, 8, GOLD, true)
-		mb.add_dome("gold", Vector3(0.02 * s, 3.57 * s, 0), 0.10 * s, 0.12 * s, GOLD, 8, false)
-		mb.add_dome("emissive", Vector3(0.02 * s, 3.67 * s, 0), 0.045 * s, 0.055 * s, teal_jewel, 6, false)
-		mb.add_lathe("figure", Vector3(0.03 * s, 3.71 * s, 0), [Vector2(0.03 * s, 0.0), Vector2(0.12 * s, 0.24 * s), Vector2(0.09 * s, 0.54 * s), Vector2(0.014 * s, 0.86 * s)], 8, Color(0.24, 0.66, 0.64), false)
-	# --- Curved shamshir hilt at lower right + chain of office ---
-	mb.add_box("gold", Vector3(0.22 * s, 0.62 * s, 0.56 * s), Vector3(0.20 * s, 0.08 * s, 0.48 * s), GOLD, 0.18)
-	mb.add_box("gold", Vector3(0.24 * s, 0.70 * s, 0.44 * s), Vector3(0.16 * s, 0.22 * s, 0.11 * s), GOLD, 0.35)
-	mb.add_cyl("leather", Vector3(0.22 * s, 0.66 * s, 0.62 * s), 0.06 * s, 0.05 * s, 0.32 * s, 10, WOOD_DARK, true)
-	mb.add_dome("gold", Vector3(0.22 * s, 0.98 * s, 0.62 * s), 0.095 * s, 0.11 * s, GOLD, 10, false)
-	mb.add_dome("emissive", Vector3(0.22 * s, 1.07 * s, 0.62 * s), 0.05 * s, 0.055 * s, teal_jewel, 8, false)
+		# Layered wrapped royal turban: tilted cloth rolls (not stacked discs),
+		# gold band, jewelled front cartouche, pearl studs and tall aigrette.
+		mb.add_lathe("fabric", Vector3(0, 0, 0) * s, [Vector2(0.40, 2.56), Vector2(0.40, 2.66), Vector2(0.34, 2.74), Vector2(0.24, 2.80)], 24, brocade, true, false, Vector2(0.95, 0.90))
+		mb.add_torus("fabric", Vector3(0.01, 2.655, 0.0) * s, 0.405 * s, 0.108 * s, accent_dark, 32, 10, Vector3(0.30, 0.08, 0.20), 0.0, TAU, 1.0, accent)
+		mb.add_torus("fabric", Vector3(0.02, 2.785, 0.0) * s, 0.345 * s, 0.098 * s, brocade, 30, 9, Vector3(-0.28, -0.10, -0.18), 0.0, TAU, 1.0, brocade_hi)
+		mb.add_torus("fabric", Vector3(-0.02, 2.895, 0.0) * s, 0.265 * s, 0.086 * s, accent, 28, 8, Vector3(0.28, 0.12, 0.24), 0.0, TAU, 1.0, accent_hi)
+		mb.add_torus("gold", Vector3(0.02, 2.79, 0.0) * s, 0.352 * s, 0.020 * s, gold_d, 30, 6, Vector3(-0.28, -0.10, -0.18), 0.0, TAU, 1.0, gold)
+		mb.add_ellipsoid("fabric", Vector3(-0.01, 2.975, 0.0) * s, Vector3(0.140, 0.072, 0.125) * s, accent_dark, accent, 16, 8)
+		mb.add_torus("gold", Vector3(0.0, 2.60, 0.0) * s, 0.405 * s, 0.034 * s, gold, 32, 8, Vector3(0.03, 0.0, 0.04), 0.0, TAU, 1.0, gold_l)
+		# Front jewelled cartouche.
+		mb.add_ellipsoid("gold", Vector3(0.415, 2.655, 0.0) * s, Vector3(0.060, 0.125, 0.155) * s, gold, gold_l, 16, 8)
+		mb.add_ellipsoid("glaze", Vector3(0.462, 2.655, 0.0) * s, Vector3(0.045, 0.082, 0.098) * s, teal, teal_hi, 14, 7)
+		mb.add_ellipsoid("gold", Vector3(0.500, 2.655, 0.0) * s, Vector3(0.028, 0.038, 0.038) * s, gold_l, gold_l, 10, 5)
+		for pz in [-0.155, 0.155]:
+			mb.add_ellipsoid("fabric", Vector3(0.365, 2.64, pz) * s, Vector3(0.036, 0.040, 0.040) * s, cream_hi, cream_hi, 8, 5)
+		# Aigrette: gold holder + swept dark teal feathers with pale tips.
+		mb.add_cyl("gold", Vector3(0.14, 2.96, 0.17) * s, 0.052 * s, 0.036 * s, 0.16 * s, 10, gold, true)
+		mb.add_ellipsoid("gold", Vector3(0.14, 3.11, 0.17) * s, Vector3(0.058, 0.048, 0.058) * s, gold_l, gold_l, 10, 5)
+		mb.add_ellipsoid("fabric", Vector3(0.03, 3.31, 0.17) * s, Vector3(0.052, 0.32, 0.110) * s, Color(0.08, 0.14, 0.15), Color(0.22, 0.44, 0.42), 12, 9)
+		mb.add_ellipsoid("fabric", Vector3(-0.06, 3.38, 0.07) * s, Vector3(0.038, 0.25, 0.068) * s, Color(0.12, 0.21, 0.21), Color(0.34, 0.58, 0.54), 10, 7)
+		mb.add_ellipsoid("fabric", Vector3(-0.06, 3.36, 0.27) * s, Vector3(0.038, 0.23, 0.062) * s, Color(0.12, 0.21, 0.21), Color(0.34, 0.58, 0.54), 10, 7)
+		for fb in 5:
+			var fy2: float = (3.10 + float(fb) * 0.085) * s
+			for fside in [-1.0, 1.0]:
+				var fz2: float = (0.17 + fside * (0.055 + float(fb) * 0.011)) * s
+				mb.add_ellipsoid("fabric", Vector3((0.04 - float(fb) * 0.016) * s, fy2, fz2), Vector3(0.021, 0.075, 0.028) * s, Color(0.18, 0.30, 0.30), Color(0.36, 0.58, 0.55), 8, 5)
+		mb.add_ellipsoid("glaze", Vector3(0.14, 3.15, 0.17) * s, Vector3(0.040, 0.044, 0.040) * s, teal, teal_hi, 10, 5)
+
+	# ================= SWORD HILT + CHAIN OF OFFICE =================
+	mb.add_ellipsoid("gold", Vector3(0.28, 0.74, 0.60) * s, Vector3(0.15, 0.085, 0.28) * s, gold, gold_l, 14, 7)
+	mb.add_box_rot("leather", Vector3(0.31, 0.90, 0.66) * s, Vector3(0.10, 0.32, 0.10) * s, Color(0.24, 0.15, 0.09), Vector3(0.30, 0.0, 0.24), 1.10, 0.95)
+	mb.add_ellipsoid("gold", Vector3(0.24, 1.06, 0.74) * s, Vector3(0.095, 0.105, 0.095) * s, gold, gold_l, 12, 7)
+	mb.add_ellipsoid("glaze", Vector3(0.275, 1.06, 0.76) * s, Vector3(0.045, 0.055, 0.045) * s, teal, teal_hi, 10, 5)
 	for ci in 9:
-		var ca := -0.36 + float(ci) * 0.09
-		mb.add_dome("gold", Vector3(0.54 * s, (1.32 - cos(ca * 2.2) * 0.09) * s, sin(ca) * 0.52 * s), 0.04 * s, 0.045 * s, GOLD, 6, false)
+		var ca := -0.40 + float(ci) * 0.10
+		mb.add_ellipsoid("gold", Vector3((0.555 - absf(ca) * 0.05) * s, (1.10 - cos(ca * 2.0) * 0.08) * s, sin(ca) * 0.44 * s), Vector3(0.034, 0.038, 0.034) * s, gold_d, gold_l, 8, 5)
 
 
