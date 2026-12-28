@@ -330,6 +330,6 @@ Scope (Amin's pass-03 list; art/animation iteration only, stage 10+ still frozen
 | weak perf (numeric) | `docs/perf/khiyar-pass-03-weak.md`, `docs/perf/khiyar-03-*.json` |
 | tests | `SHELL_TEST_PASS`, locale parity 464 keys, playtests 02/05/06/07/08/09 + parity PASS (local); CI Rust + Godot jobs |
 | docs | `docs/16-art-pipeline.md` pass-03 section; this checkpoint; KHIYAR ASSET REQUESTS updated (items 11, 12, 13 added; 1, 2 partial; 4, 5, 6, 8, 9, 10 open) |
-| commit / CI | commit `PASS03_COMMIT`; CI run `PASS03_RUN` |
+| commit / CI | commit `094b35d`; CI run 52381501145 **green** (Rust + Godot jobs: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52381501145) |
 
 Weak perf summary (1280x720, quality=weak, fa, llvmpipe software floor — not a GPU number): draw calls shell 80, chronicle 72, gate 80, map 121, city 129, city live 129, commanders 114, map march 123, battle 100, alliance 74 (all <= 150); static RAM ~77-78 MB (<= 600); texture memory ~147-151 MB (<= 256); raw client assets 109.70 MB (target <= 150, cap 250). 2 GB Android 60 fps / cold-start gates still pending device hardware (honest).
