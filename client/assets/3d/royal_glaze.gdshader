@@ -22,13 +22,14 @@ void fragment() {
     float d = cell.x + cell.y;
     float line = smoothstep(0.43, 0.49, d);
     float inner = smoothstep(0.20, 0.10, d);
-    float shade = 0.78 + 0.34 * (1.0 - d);
+    float shade = 0.86 + 0.30 * (1.0 - d);
     vec3 turq = base * shade;
-    turq = mix(turq, base * 0.42, inner * 0.55);
-    vec3 gold = vec3(0.86, 0.67, 0.28);
-    ALBEDO = mix(turq, gold, line * gold_amount);
-    ROUGHNESS = mix(0.20, 0.36, line);
-    METALLIC = line * 0.55;
-    SPECULAR = 0.68;
-    EMISSION = turq * 0.045;
+    turq = mix(turq, base * 0.55, inner * 0.42);
+    vec3 gold = vec3(0.96, 0.72, 0.24);
+    float trim = clamp(line * gold_amount + smoothstep(0.455, 0.495, d) * 0.35, 0.0, 1.0);
+    ALBEDO = mix(turq, gold, trim);
+    ROUGHNESS = mix(0.16, 0.30, trim);
+    METALLIC = trim * 0.45;
+    SPECULAR = 0.82;
+    EMISSION = mix(turq * 0.07, gold * 0.10, trim);
 }

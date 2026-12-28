@@ -104,11 +104,15 @@ var battle_anchors: Dictionary = {}
 var ui_font: Font = null
 var bold_font: Font = null
 var commander_templates: Dictionary = {}
+var commander_3d_portraits: Dictionary = {}
+var server_nodes: Array = []
+var server_flags: Array = []
+var player_city_info: Dictionary = {}
 
 var city_x: int = 0
 var city_y: int = 0
 var cam_iso: Vector2 = Vector2.ZERO
-var zoom: float = 1.0
+var zoom: float = 1.12
 var mouse_world_iso: Vector2 = Vector2.ZERO
 var hover_tile: Vector2i = Vector2i(-1, -1)
 var selected_tile: Vector2i = Vector2i(-1, -1)
@@ -264,7 +268,7 @@ func _screen_off_to_tile(off: Vector2) -> Vector2:
 func _update_3d_life(_delta: float) -> void:
     if not _3d_ready or stage3d == null or stage3d.units == null:
         return
-    var lists := {"soldier": [], "archer": [], "cavalry": [], "barbarian": [], "camel": []}
+    var lists := {"soldier": [], "archer": [], "cavalry": [], "barbarian": [], "camel": [], "commander": []}
     # 1. Ambient caravans / patrols.
     for ri in _amb_routes.size():
         var r: Dictionary = _amb_routes[ri]
@@ -323,7 +327,9 @@ func _update_3d_life(_delta: float) -> void:
                 kind3 = "cavalry"
             elif k2 == 3:
                 kind3 = "archer"
-            lists[kind3].append({"pos": Vector3(p.x + off3.x, 0.0, p.y + off3.y), "heading": heading2, "phase": float(k2) * 1.1, "scale": 0.50 if k2 == 0 else 0.44, "moving": 1.0, "strike": 0.16 * sin(elapsed * 6.0 + float(k2))})
+            lists[kind3].append({"pos": Vector3(p.x + off3.x, 0.0, p.y + off3.y), "heading": heading2, "phase": float(k2) * 1.1, "scale": 0.52 if k2 == 0 else 0.46, "moving": 1.0, "strike": 0.16 * sin(elapsed * 6.0 + float(k2))})
+        if m.get("commander", null) != null:
+            lists["commander"].append({"pos": Vector3(p.x - dirv2.x * 0.95, 0.0, p.y - dirv2.y * 0.95), "heading": heading2, "phase": 0.3, "scale": 0.34, "moving": 1.0})
     # 3. Real-time battles: two 3D formations clashing with lunge motion.
     for b in live_battles:
         if not b is Dictionary:
@@ -356,7 +362,13 @@ func _update_3d_life(_delta: float) -> void:
                 var kindf: String = (atk_front if is_royal2 else def_rank)[col2]
                 var phase2 := elapsed * 4.6 + float(col2) * 0.85 + (0.0 if is_royal2 else 1.7)
                 var lunge2 := maxf(0.0, sin(phase2))
-                lists[kindf].append({"pos": Vector3(cx + offf.x, 0.0, cy + offf.y), "heading": heading4, "phase": float(col2) * 0.8 + float(side_j) * 1.5, "scale": 0.48, "moving": 0.8, "strike": 0.72 * lunge2})
+                lists[kindf].append({"pos": Vector3(cx + offf.x, 0.0, cy + offf.y), "heading": heading4, "phase": float(col2) * 0.8 + float(side_j) * 1.5, "scale": 0.52, "moving": 0.8, "strike": 0.72 * lunge2})
+        # 3D mounted royal commander leading the charge + barbarian chieftain
+        if not bool(b.get("defeated", false)):
+            var cmdr_off := _screen_off_to_tile(Vector2(-150.0 * s, 36.0 * s))
+            lists["commander"].append({"pos": Vector3(cx + cmdr_off.x, 0.0, cy + cmdr_off.y), "heading": 0.0, "phase": 0.2, "scale": 0.44, "moving": 0.8, "strike": 0.35 * maxf(0.0, sin(elapsed * 4.4))})
+            var chief_off := _screen_off_to_tile(Vector2(140.0 * s, 18.0 * s))
+            lists["barbarian"].append({"pos": Vector3(cx + chief_off.x, 0.0, cy + chief_off.y), "heading": PI, "phase": 1.4, "scale": 0.72, "moving": 0.8, "strike": 0.5 * maxf(0.0, sin(elapsed * 4.0 + 1.2))})
     for k in lists.keys():
         stage3d.units.set_instances(k, lists[k])
 
@@ -365,6 +377,9 @@ func update_world_state(snap: Dictionary) -> void:
     if snap.is_empty():
         return
     server_camps = snap.get("camps", [])
+    server_nodes = snap.get("resource_nodes", [])
+    server_flags = snap.get("alliance_flags", [])
+    player_city_info = snap.get("player_city", {}) if snap.get("player_city") is Dictionary else {}
     commander_templates.clear()
     for c in snap.get("commanders", []):
         if c is Dictionary:
@@ -725,13 +740,26 @@ func _draw_3d_frame() -> void:
         var fk := str(f.get("kind", ""))
         if fk != "royal_city" and fk != "player_city":
             continue
+        var f_use: Dictionary = f
+        if fk == "royal_city" and not player_city_info.is_empty():
+            var pname := str(player_city_info.get("name", ""))
+            if pname == "" or pname == "chat.governor":
+                pname = str(strings.get("map.your_city", strings.get("map.player_city_dynamic", "")))
+            else:
+                pname = _dictionary_localize_name(pname)
+            var ptag := str(player_city_info.get("alliance_tag", "—"))
+            strings["__player_city__"] = "%s — [%s]" % [pname, ptag]
+            f_use = f.duplicate()
+            f_use["name_key"] = "__player_city__"
+            f_use["level"] = int(player_city_info.get("level", f.get("level", 10)))
         var tx := float(f.get("x", 0)) + 0.5
         var ty := float(f.get("y", 0)) + 0.5
         var cen := _tile_center_screen(tx, ty)
         if cen.x < -160.0 or cen.y < -160.0 or cen.x > vp_size.x + 160.0 or cen.y > vp_size.y + 160.0:
             continue
-        _plates.append({"anchor": cen + Vector2(0, 4.0 * zoom), "feat": f, "royal": fk == "royal_city"})
+        _plates.append({"anchor": cen + Vector2(0, 4.0 * zoom), "feat": f_use, "royal": fk == "royal_city"})
     _draw_city_plates(vp_size)
+    _draw_world_markers(vp_size)
     _draw_camp_status(vp_size, 0)
     _draw_battles(vp_size)
     _draw_marches(vp_size)
@@ -1139,18 +1167,18 @@ func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
         tag_part = text.substr(dash_i + 1).strip_edges()
     var acl := Color(1.0, 0.80, 0.36) if royal else _alliance_color(feat)
     var zoom_f := clampf(zoom, 0.72, 1.25)
-    var fs_name := clampi(int(round(12.5 * zoom_f)), 10, 15)
-    var fs_tag := clampi(int(round(9.5 * zoom_f)), 8, 12)
+    var fs_name := clampi(int(round(15.5 * zoom_f)), 12, 19)
+    var fs_tag := clampi(int(round(11.0 * zoom_f)), 9, 14)
     var nsize := font.get_string_size(name_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name)
     var tsize := font.get_string_size(tag_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag) if tag_part != "" else Vector2.ZERO
-    var crest_w := 15.0 * zoom_f
+    var crest_w := 20.0 * zoom_f
     var level_txt := ""
     if not royal:
         var lvl := int(feat.get("level", 1))
         level_txt = _s("map.level_short", "Lv %s") % str(lvl)
     var lsize := font.get_string_size(level_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag) if level_txt != "" else Vector2.ZERO
-    var pw := crest_w + maxf(nsize.x, tsize.x) + (lsize.x + 12.0 * zoom_f if level_txt != "" else 0.0) + 16.0 * zoom_f
-    var ph := (float(fs_name) + float(fs_tag) + 13.0 * zoom_f) if tag_part != "" else (float(fs_name) + 9.0 * zoom_f)
+    var pw := crest_w + maxf(nsize.x, tsize.x) + (lsize.x + 14.0 * zoom_f if level_txt != "" else 0.0) + 20.0 * zoom_f
+    var ph := (float(fs_name) + float(fs_tag) + 16.0 * zoom_f) if tag_part != "" else (float(fs_name) + 12.0 * zoom_f)
     return {
         "font": font, "name_part": name_part, "tag_part": tag_part, "acl": acl,
         "zoom_f": zoom_f, "fs_name": fs_name, "fs_tag": fs_tag, "crest_w": crest_w,
@@ -1174,8 +1202,9 @@ func _paint_plate_rects(m: Dictionary) -> void:
     draw_rect(Rect2(px - 3.0 * zoom_f, py - 1.0 * zoom_f, pw + 6.0 * zoom_f, ph + 6.0 * zoom_f), Color(0.0, 0.0, 0.0, 0.35), true)
     draw_rect(Rect2(px - 2.0 * zoom_f, py - 2.0 * zoom_f, pw + 4.0 * zoom_f, ph + 4.0 * zoom_f), Color(0.95, 0.78, 0.36, 0.98) if royal else Color(acl.r, acl.g, acl.b, 0.95), true)
     draw_rect(Rect2(px - 0.8 * zoom_f, py - 0.8 * zoom_f, pw + 1.6 * zoom_f, ph + 1.6 * zoom_f), Color(0.30, 0.22, 0.10, 0.95), true)
-    draw_rect(Rect2(px, py, pw, ph), Color(0.055, 0.080, 0.115, 0.93), true)
-    draw_rect(Rect2(px, py, pw, ph * 0.42), Color(0.14, 0.18, 0.24, 0.35), true)
+    draw_rect(Rect2(px, py, pw, ph), Color(0.045, 0.075, 0.145, 0.95), true)
+    draw_rect(Rect2(px, py, pw, ph * 0.44), Color(0.16, 0.24, 0.40, 0.45), true)
+    draw_rect(Rect2(px + 1.0, py + 1.0, pw - 2.0, 1.2), Color(1.0, 0.88, 0.52, 0.55), true)
     var cx := px + 3.0 * zoom_f
     var cy := py + 3.0 * zoom_f
     var cw := crest_w - 4.0 * zoom_f
@@ -1216,6 +1245,74 @@ func _paint_plate_texts(m: Dictionary) -> void:
         var chip_x := px + pw - chip_w - 3.0 * zoom_f
         var chip_y := py + 3.0 * zoom_f
         draw_string(font, Vector2(chip_x + 4.0 * zoom_f, chip_y + float(fs_tag) + 1.5 * zoom_f), level_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag, Color(1.0, 0.88, 0.52))
+
+
+func _dictionary_localize_name(name: String) -> String:
+    if name.begins_with("npc.") or name.begins_with("chat.") or name.begins_with("map."):
+        return str(strings.get(name, name))
+    return name
+
+
+func _alliance_tag_color(tag: String) -> Color:
+    var pal := ALLIANCE_PALETTE
+    if pal.is_empty():
+        return Color(0.85, 0.65, 0.25)
+    var h := 0
+    for i in tag.length():
+        h = (h * 31 + tag.unicode_at(i)) % 9973
+    return pal[h % pal.size()]
+
+
+func _draw_world_markers(vp_size: Vector2) -> void:
+    # Resource nodes (gatherable) and alliance territory flags from snapshot.
+    for n in server_nodes:
+        if not n is Dictionary:
+            continue
+        var nx := float(n.get("x", 0)) + 0.5
+        var ny := float(n.get("y", 0)) + 0.5
+        var cen := _tile_center_screen(nx, ny)
+        if cen.x < -40.0 or cen.y < -40.0 or cen.x > vp_size.x + 40.0 or cen.y > vp_size.y + 40.0:
+            continue
+        var kind := str(n.get("kind", "food"))
+        var kcol := Color(0.45, 0.86, 0.36)
+        if kind == "wood":
+            kcol = Color(0.55, 0.72, 0.28)
+        elif kind == "stone":
+            kcol = Color(0.78, 0.80, 0.84)
+        elif kind == "gold":
+            kcol = Color(1.0, 0.80, 0.28)
+        var rem := float(n.get("remaining", 0))
+        var mx := maxf(1.0, float(n.get("max", 1)))
+        var frac := clampf(rem / mx, 0.0, 1.0)
+        var pulse := 0.5 + 0.5 * sin(elapsed * 2.6 + nx * 1.3 + ny * 0.7)
+        var r := (18.0 + pulse * 2.5) * zoom
+        draw_arc(cen, r, 0.0, TAU, 20, Color(kcol.r, kcol.g, kcol.b, 0.35 + 0.25 * pulse), 2.0 * zoom)
+        draw_circle(cen, 5.0 * zoom, Color(kcol.r, kcol.g, kcol.b, 0.95 if rem > 0 else 0.35))
+        # depletion arc + bar
+        draw_arc(cen, r + 3.0 * zoom, -PI * 0.5, -PI * 0.5 + TAU * frac, 22, Color(1.0, 0.88, 0.45, 0.95), 2.4 * zoom)
+        var bw := 34.0 * zoom
+        draw_rect(Rect2(cen + Vector2(-bw * 0.5, r + 8.0 * zoom), Vector2(bw, 4.0 * zoom)), Color(0.04, 0.06, 0.10, 0.85), true)
+        draw_rect(Rect2(cen + Vector2(-bw * 0.5, r + 8.0 * zoom), Vector2(bw * frac, 4.0 * zoom)), kcol, true)
+    for f in server_flags:
+        if not f is Dictionary:
+            continue
+        var fx := float(f.get("x", 0)) + 0.5
+        var fy := float(f.get("y", 0)) + 0.5
+        var cen2 := _tile_center_screen(fx, fy)
+        if cen2.x < -60.0 or cen2.y < -60.0 or cen2.x > vp_size.x + 60.0 or cen2.y > vp_size.y + 60.0:
+            continue
+        var tag := str(f.get("alliance_tag", ""))
+        var fcol := _alliance_tag_color(tag)
+        var wave := sin(elapsed * 4.2 + fx * 0.9) * 2.4 * zoom
+        var pole_h := 42.0 * zoom
+        draw_line(cen2, cen2 + Vector2(0, -pole_h), Color(0.30, 0.20, 0.12, 0.95), 2.4 * zoom)
+        var p0 := cen2 + Vector2(0, -pole_h)
+        var p1 := cen2 + Vector2(25.0 * zoom, -pole_h + 9.0 * zoom + wave)
+        var p2 := cen2 + Vector2(0, -pole_h + 19.0 * zoom)
+        draw_colored_polygon(PackedVector2Array([p0, p1, p2]), fcol)
+        draw_polyline(PackedVector2Array([p0, p1, p2, p0]), Color(0.98, 0.82, 0.40, 0.9), 1.4 * zoom)
+        var pr := (16.0 + 3.0 * sin(elapsed * 2.2)) * zoom
+        draw_arc(cen2, pr, 0.0, TAU, 18, Color(fcol.r, fcol.g, fcol.b, 0.62), 1.8 * zoom)
 
 
 func _draw_city_plates(vp_size: Vector2) -> void:
@@ -1354,6 +1451,12 @@ func _ellipse(center: Vector2, rx: float, ry: float, color: Color) -> void:
 
 
 func _commander_portrait(cid) -> Texture2D:
+    if cid != null:
+        var tmpl0 := str(commander_templates.get(int(cid), ""))
+        if tmpl0 == "":
+            tmpl0 = ["ardeshir", "shapur", "farrokh", "kianoush"][abs(int(cid)) % 4]
+        if commander_3d_portraits.has(tmpl0):
+            return commander_3d_portraits[tmpl0]
     if cid == null:
         return null
     var key := int(cid)

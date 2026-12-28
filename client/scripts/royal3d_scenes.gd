@@ -10,7 +10,12 @@ const Units = preload("res://scripts/royal3d_units.gd")
 
 const CRIMSON := Color(0.55, 0.09, 0.11)
 const NAVY := Color(0.08, 0.13, 0.22)
-const TURQ := Color(0.14, 0.50, 0.52)
+const TURQ := Color(0.04, 0.62, 0.64)
+const TURQ_LIGHT := Color(0.22, 0.84, 0.80)
+const COBALT := Color(0.10, 0.34, 0.82)
+const COBALT_LIGHT := Color(0.24, 0.52, 0.94)
+const GOLD := Color(1.0, 0.80, 0.28)
+const GOLD_DEEP := Color(0.88, 0.58, 0.14)
 
 
 static func _json_dict(path: String) -> Dictionary:
@@ -65,129 +70,203 @@ static func _define_unit_types(stage, kinds: Array) -> void:
 				u.define_type("cavalry", mb4.to_mesh("figure"), null, 0.0, [], "figure")
 			"citizen":
 				var mb5 := MeshBatch.new()
-				Figures.add_citizen_body(mb5, Color(0.70, 0.59, 0.41))
+				Figures.add_citizen_body(mb5, Color(0.80, 0.64, 0.34))
 				var leg5 := MeshBatch.new()
 				Figures.add_soldier_leg(leg5)
 				u.define_type("citizen", mb5.to_mesh("figure"), leg5.to_mesh("figure"), 0.58, [Vector2(0, 0.11), Vector2(0, -0.11)], "figure")
+			"citizen_teal":
+				var mb5t := MeshBatch.new()
+				Figures.add_citizen_body(mb5t, Color(0.08, 0.56, 0.58))
+				var leg5t := MeshBatch.new()
+				Figures.add_soldier_leg(leg5t)
+				u.define_type("citizen_teal", mb5t.to_mesh("figure"), leg5t.to_mesh("figure"), 0.58, [Vector2(0, 0.11), Vector2(0, -0.11)], "figure")
+			"citizen_red":
+				var mb5r := MeshBatch.new()
+				Figures.add_citizen_body(mb5r, Color(0.68, 0.10, 0.14))
+				var leg5r := MeshBatch.new()
+				Figures.add_soldier_leg(leg5r)
+				u.define_type("citizen_red", mb5r.to_mesh("figure"), leg5r.to_mesh("figure"), 0.58, [Vector2(0, 0.11), Vector2(0, -0.11)], "figure")
+			"citizen_blue":
+				var mb5b := MeshBatch.new()
+				Figures.add_citizen_body(mb5b, Color(0.10, 0.26, 0.66))
+				var leg5b := MeshBatch.new()
+				Figures.add_soldier_leg(leg5b)
+				u.define_type("citizen_blue", mb5b.to_mesh("figure"), leg5b.to_mesh("figure"), 0.58, [Vector2(0, 0.11), Vector2(0, -0.11)], "figure")
 			"camel":
 				var mb6 := MeshBatch.new()
 				Figures.add_camel_body(mb6, CRIMSON)
 				u.define_type("camel", mb6.to_mesh("figure"), null, 0.0, [], "figure")
+			"commander":
+				var mb7 := MeshBatch.new()
+				Figures.add_commander_figure(mb7, CRIMSON, "turban", true)
+				u.define_type("commander", mb7.to_mesh("figure"), null, 0.0, [], "figure")
 
 
 static func build_city(stage, sim_data: Dictionary) -> Dictionary:
 	stage.begin_scene()
 	var mb := MeshBatch.new()
 	var meta := _json_dict("res://assets/city/city_ground_world.json")
-	var iso_min := Vector2(-768, 0)
-	var iso_size := Vector2(1536, 768)
+	var iso_min := Vector2(-1536, -352)
+	var iso_size := Vector2(3072, 1536)
 	if meta.has("iso_min"):
 		iso_min = Vector2(float(meta["iso_min"][0]), float(meta["iso_min"][1]))
 	if meta.has("iso_size"):
 		iso_size = Vector2(float(meta["iso_size"][0]), float(meta["iso_size"][1]))
-	mb.add_ground_plane("ground", iso_min, iso_size, 0.02, 2, Vector2(0, 12), Vector2(0, 12))
-	# Surrounding living terrain apron (so the frame has no empty dark void).
-	mb.add_box("apron", Vector3(5.5, -0.08, 5.5), Vector3(50.0, 0.12, 50.0), Color(0.60, 0.53, 0.40), 0.0, 1.0, 1.0)
+	# Full lush painted ground covering outer gardens + canal ring.
+	mb.add_ground_plane("ground", iso_min, iso_size, 0.02, 3, Vector2(-6, 18), Vector2(-6, 18))
+	# Deep emerald base far beyond the painted ground so no void ever shows.
+	mb.add_box("foliage", Vector3(6.0, -0.14, 6.0), Vector3(90.0, 0.12, 90.0), Color(0.05, 0.27, 0.11), 0.0, 1.0, 1.0)
 	# Authoritative building levels (visual height/detail only).
 	var levels: Dictionary = {}
 	for b in sim_data.get("buildings", []):
 		levels[str(b.get("kind", ""))] = int(b.get("level", 1))
-	# Main royal buildings at the locked city quarters.
-	Models.add_keep(mb, Vector3(5.55, 0.0, 4.65), 1.02)
-	Models.add_farm(mb, Vector3(2.65, 0.0, 3.05), 1.15)
-	Models.add_lumber_mill(mb, Vector3(8.30, 0.0, 2.95), 1.12)
-	Models.add_quarry(mb, Vector3(8.15, 0.0, 7.65), 1.08)
-	Models.add_gold_mine(mb, Vector3(2.85, 0.0, 7.35), 1.12)
-	Models.add_barracks(mb, Vector3(5.45, 0.0, 8.15), 1.15)
-	# Dense quarters: domed houses, markets, villas, towers inside the walls.
+	# --- Hero royal buildings at authoritative city-grid positions ---
+	var bpos := {
+		"keep": Vector2(6.0, 5.0), "farm": Vector2(3.0, 3.0), "lumber_mill": Vector2(8.0, 3.0),
+		"quarry": Vector2(8.0, 8.0), "gold_mine": Vector2(3.0, 7.0), "barracks": Vector2(5.0, 8.0),
+	}
+	for b in sim_data.get("buildings", []):
+		if b is Dictionary:
+			var bk := str(b.get("kind", ""))
+			if bpos.has(bk):
+				bpos[bk] = Vector2(float(b.get("pos_x", bpos[bk].x)), float(b.get("pos_y", bpos[bk].y)))
+	Models.add_keep(mb, Vector3(bpos["keep"].x, 0.0, bpos["keep"].y), 1.24)
+	Models.add_farm(mb, Vector3(bpos["farm"].x, 0.0, bpos["farm"].y), 1.12)
+	Models.add_lumber_mill(mb, Vector3(bpos["lumber_mill"].x, 0.0, bpos["lumber_mill"].y), 1.10)
+	Models.add_quarry(mb, Vector3(bpos["quarry"].x, 0.0, bpos["quarry"].y), 1.02)
+	Models.add_gold_mine(mb, Vector3(bpos["gold_mine"].x, 0.0, bpos["gold_mine"].y), 1.12)
+	Models.add_barracks(mb, Vector3(bpos["barracks"].x, 0.0, bpos["barracks"].y), 1.12)
+	# --- Dense royal quarters: domed houses, villas, bazaars inside the walls ---
 	var houses := [
 		[7.35, 4.30, 1.75, "dome"], [3.85, 2.70, 1.70, "gable"], [6.75, 2.35, 1.55, "dome"],
 		[9.00, 5.10, 1.45, "gable"], [2.15, 5.15, 1.50, "dome"], [7.45, 7.25, 1.50, "dome"],
 		[2.30, 8.55, 1.50, "gable"], [9.35, 8.65, 1.45, "dome"], [4.80, 1.75, 1.40, "dome"],
 		[7.60, 1.70, 1.35, "gable"], [1.85, 6.85, 1.35, "dome"], [9.55, 3.55, 1.30, "dome"],
-		[6.15, 6.05, 1.25, "gable"], [4.35, 8.65, 1.30, "dome"],
+		[6.15, 6.05, 1.24, "gable"], [4.35, 8.65, 1.30, "dome"],
+		[3.35, 9.35, 1.20, "dome"], [6.65, 9.25, 1.20, "gable"], [1.75, 2.20, 1.25, "dome"],
 	]
 	for h in houses:
-		Models.add_house(mb, Vector3(float(h[0]), 0.0, float(h[1])), float(h[2]) * 0.74, str(h[3]))
-	Models.add_market(mb, Vector3(4.10, 0.0, 6.55), 0.95)
-	Models.add_market(mb, Vector3(2.35, 0.0, 2.20), 0.85)
-	Models.add_market(mb, Vector3(8.60, 0.0, 5.95), 0.80)
-	# Fountain court (stone basin + animated water)
-	mb.add_lathe("surface", Vector3(6.95, 0.0, 5.85), [Vector2(0.62, 0.0), Vector2(0.58, 0.14), Vector2(0.50, 0.20), Vector2(0.42, 0.20), Vector2(0.38, 0.10)], 12, Color(0.86, 0.80, 0.68), true, true)
-	mb.add_cyl("gold", Vector3(6.95, 0.20, 5.85), 0.14, 0.10, 0.34, 8, Color(0.91, 0.71, 0.30), true)
-	mb.add_water_quad("water", 6.95 - 0.40, 5.85 - 0.40, 6.95 + 0.40, 5.85 + 0.40, 0.16)
-	# Statue at the plaza
-	mb.add_box("surface", Vector3(5.35, 0.18, 6.45), Vector3(0.42, 0.36, 0.42), Color(0.74, 0.68, 0.56))
-	mb.add_lathe("gold", Vector3(5.35, 0.36, 6.45), [Vector2(0.18, 0.0), Vector2(0.14, 0.40), Vector2(0.10, 0.78), Vector2(0.03, 0.92)], 8, Color(0.88, 0.68, 0.28), true)
-	mb.add_dome("gold", Vector3(5.35, 1.26, 6.45), 0.11, 0.14, Color(0.92, 0.74, 0.34), 7, false)
-	# City walls (perimeter x/y = 1..10) with twin gates + corner towers.
-	var wall_h := 0.52
-	Models.add_wall_segment(mb, Vector3(1.0, 0, 10.0), Vector3(5.10, 0, 10.0), wall_h, 0.18)
-	Models.add_wall_segment(mb, Vector3(5.90, 0, 10.0), Vector3(10.0, 0, 10.0), wall_h, 0.18)
-	Models.add_wall_segment(mb, Vector3(1.0, 0, 1.0), Vector3(10.0, 0, 1.0), wall_h, 0.18)
-	Models.add_wall_segment(mb, Vector3(1.0, 0, 1.0), Vector3(1.0, 0, 10.0), wall_h, 0.18)
-	Models.add_wall_segment(mb, Vector3(10.0, 0, 1.0), Vector3(10.0, 0, 5.10), wall_h, 0.18)
-	Models.add_wall_segment(mb, Vector3(10.0, 0, 5.90), Vector3(10.0, 0, 10.0), wall_h, 0.18)
-	Models.add_gatehouse(mb, Vector3(5.5, 0, 10.0), 0.86, 0.0)
-	Models.add_gatehouse(mb, Vector3(10.0, 0, 5.5), 0.78, PI * 0.5)
+		Models.add_house(mb, Vector3(float(h[0]), 0.0, float(h[1])), float(h[2]) * 0.78, str(h[3]))
+	# --- Grand fountains & plaza gardens ---
+	Models.add_fountain(mb, Vector3(6.95, 0.0, 5.85), 0.86)
+	Models.add_fountain(mb, Vector3(3.85, 0.0, 5.75), 0.52)
+	Models.add_fountain(mb, Vector3(8.05, 0.0, 4.65), 0.48)
+	# Bazaars / markets with vivid striped awnings
+	Models.add_market(mb, Vector3(4.10, 0.0, 6.55), 0.98)
+	Models.add_market(mb, Vector3(2.35, 0.0, 2.20), 0.88)
+	Models.add_market(mb, Vector3(8.60, 0.0, 5.95), 0.86)
+	Models.add_market(mb, Vector3(7.05, 0.0, 8.55), 0.80)
+	# Ceremonial carpets in royal plaza
+	for cpt in [[5.25, 6.35, 0.80, 0.44, 0.52, 0.44], [4.55, 5.20, 0.50, 0.30, 0.50, 0.12], [6.25, 6.95, 0.62, 0.34, 0.12, 0.42]]:
+		var rp := Vector3(float(cpt[0]), 0.05, float(cpt[1]))
+		mb.add_box("fabric", rp, Vector3(float(cpt[2]), 0.025, float(cpt[3])), Color(0.62, 0.06, 0.10), 0.12)
+		mb.add_box("gold", rp + Vector3(0, 0.014, 0), Vector3(float(cpt[2]) * 0.72, 0.015, float(cpt[3]) * 0.56), Color(0.95, 0.74, 0.26), 0.12)
+		mb.add_box("glaze", rp + Vector3(0, 0.022, 0), Vector3(float(cpt[2]) * 0.38, 0.012, float(cpt[3]) * 0.30), Color(0.08, 0.55, 0.58), 0.12)
+	# --- City walls (perimeter x/y = 1..10) with twin gates, corner + mid towers ---
+	var wall_h := 0.56
+	Models.add_wall_segment(mb, Vector3(1.0, 0, 10.0), Vector3(5.10, 0, 10.0), wall_h, 0.20)
+	Models.add_wall_segment(mb, Vector3(5.90, 0, 10.0), Vector3(10.0, 0, 10.0), wall_h, 0.20)
+	Models.add_wall_segment(mb, Vector3(1.0, 0, 1.0), Vector3(10.0, 0, 1.0), wall_h, 0.20)
+	Models.add_wall_segment(mb, Vector3(1.0, 0, 1.0), Vector3(1.0, 0, 10.0), wall_h, 0.20)
+	Models.add_wall_segment(mb, Vector3(10.0, 0, 1.0), Vector3(10.0, 0, 5.10), wall_h, 0.20)
+	Models.add_wall_segment(mb, Vector3(10.0, 0, 5.90), Vector3(10.0, 0, 10.0), wall_h, 0.20)
+	Models.add_gatehouse(mb, Vector3(5.5, 0, 10.0), 0.92, 0.0)
+	Models.add_gatehouse(mb, Vector3(10.0, 0, 5.5), 0.84, PI * 0.5)
 	for corner in [Vector3(1.0, 0, 1.0), Vector3(10.0, 0, 1.0), Vector3(1.0, 0, 10.0), Vector3(10.0, 0, 10.0)]:
-		Models.add_tower(mb, corner, 0.44, 1.06, "dome", TURQ)
-	# Dense gardens, trees, bushes, lanterns, banners, carts, wells.
-	for cp in [[2.35, 2.05], [8.85, 2.10], [2.20, 8.75], [9.05, 8.85], [3.55, 7.55], [7.65, 8.80], [6.35, 1.85], [9.20, 4.90], [1.65, 4.0], [3.2, 9.3], [6.6, 9.25], [9.5, 7.6]]:
-		Models.add_tree(mb, Vector3(float(cp[0]), 0, float(cp[1])), 0.95, "cypress")
-	for tp in [[3.25, 2.05], [7.95, 3.45], [6.45, 6.15], [2.55, 5.15], [8.55, 5.75], [4.55, 8.85], [7.4, 2.2], [5.8, 3.1]]:
-		Models.add_tree(mb, Vector3(float(tp[0]), 0, float(tp[1])), 0.85, "oak")
-	for pp in [[9.65, 2.15], [1.75, 8.35], [9.15, 3.25], [2.15, 4.10], [3.45, 1.55], [8.4, 9.35]]:
-		Models.add_tree(mb, Vector3(float(pp[0]), 0, float(pp[1])), 0.92, "palm")
-	for bp in [[2.95, 4.45], [6.85, 2.45], [4.30, 5.85], [8.35, 6.15], [3.05, 8.05], [7.25, 7.35], [6.05, 3.20], [4.75, 4.25], [3.55, 2.65], [7.20, 2.75], [8.65, 3.90], [5.05, 9.10], [6.75, 8.55], [4.6, 4.0], [5.9, 6.6]]:
-		Models.add_bush(mb, Vector3(float(bp[0]), 0, float(bp[1])), 1.0, true)
-	for rp in [[4.85, 5.35], [6.35, 5.35], [5.15, 6.35], [6.15, 6.25], [8.05, 4.95], [3.30, 5.55]]:
-		Models.add_bush(mb, Vector3(float(rp[0]), 0, float(rp[1])), 0.72, false)
-	# Living outer environs: approach roads, palm groves, dunes and caravanserai.
-	for op in [[-0.6, 12.2], [0.9, 13.0], [11.4, 12.6], [12.3, 11.0], [12.6, -0.4], [-1.2, -0.8], [-2.3, 4.5], [12.8, 4.0], [4.0, 12.4], [7.2, 12.6], [11.6, 8.2], [-1.0, 8.6]]:
-		Models.add_tree(mb, Vector3(float(op[0]), -0.03, float(op[1])), 1.05, "palm")
-	for op2 in [[1.8, 12.0], [8.8, 12.2], [12.0, 2.0], [-1.8, 2.2], [-2.0, 6.5], [12.4, 6.4]]:
-		Models.add_bush(mb, Vector3(float(op2[0]), -0.03, float(op2[1])), 1.1, true)
-		Models.add_rock(mb, Vector3(float(op2[0]) + 0.9, -0.03, float(op2[1]) + 0.6), 1.2)
-	Models.add_house(mb, Vector3(3.6, -0.03, 13.0), 0.95, "dome")
-	Models.add_house(mb, Vector3(7.7, -0.03, 13.2), 0.90, "gable")
-	Models.add_house(mb, Vector3(13.0, -0.03, 3.6), 0.90, "dome")
-	Models.add_flag_pole(mb, Vector3(4.4, -0.03, 12.2), 1.4, "flag_crimson", 0.4)
-	Models.add_flag_pole(mb, Vector3(12.2, -0.03, 5.9), 1.4, "flag_navy", -0.3)
-	# road banners flanking the gates
-	for gb in [[4.6, 11.4], [6.4, 11.4], [11.4, 4.7], [11.4, 6.2]]:
-		Models.add_flag_pole(mb, Vector3(float(gb[0]), 0.0, float(gb[1])), 1.5, "flag_crimson", 0.35)
-	# Lantern posts (emissive lantern + warm spark particles near gates).
-	for lp in [[4.65, 6.65], [6.45, 6.90], [4.35, 9.35], [6.65, 9.35], [9.35, 4.20], [9.35, 6.75], [5.0, 1.35], [7.2, 1.35]]:
+		Models.add_tower(mb, corner, 0.48, 1.12, "dome", Models.COBALT if corner.x + corner.z > 15.0 else Models.TURQ)
+	# Mid-wall towers with royal-blue domes & minarets
+	for mt in [Vector3(3.2, 0, 10.0), Vector3(7.8, 0, 10.0), Vector3(10.0, 0, 3.2), Vector3(10.0, 0, 7.8)]:
+		Models.add_tower(mb, mt, 0.27, 0.78, "dome", Models.COBALT_LIGHT)
+	for mn in [Vector3(1.35, 0, 1.35), Vector3(9.65, 0, 9.65), Vector3(1.35, 0, 9.65), Vector3(9.65, 0, 1.35)]:
+		Models.add_minaret(mb, mn, 0.085, 1.55)
+	# --- Lush gardens inside walls: flowers, cypress, palms, fruit trees ---
+	for fb in [[3.05, 4.45], [6.95, 2.55], [4.10, 4.60], [8.45, 3.20], [3.45, 8.15], [7.70, 8.95], [6.30, 2.05], [8.75, 7.05], [3.35, 6.85], [7.05, 7.55]]:
+		Models.add_flower_bed(mb, Vector3(float(fb[0]), 0, float(fb[1])), 0.92)
+	for cp in [[2.35, 2.05], [8.85, 2.10], [2.20, 8.75], [9.05, 8.85], [1.65, 4.0], [9.5, 7.6], [1.55, 9.3], [9.35, 1.55]]:
+		Models.add_tree(mb, Vector3(float(cp[0]), 0, float(cp[1])), 1.02, "cypress")
+	for tp in [[3.25, 2.05], [2.55, 5.15], [4.55, 8.85], [7.4, 2.2], [8.65, 8.55], [2.65, 6.95]]:
+		Models.add_tree(mb, Vector3(float(tp[0]), 0, float(tp[1])), 0.92, "flower" if int(abs(float(tp[0]) * 7.0)) % 2 == 0 else "oak")
+	for pp in [[9.65, 2.15], [1.75, 8.35], [9.35, 3.85], [2.05, 4.25], [3.45, 1.55], [8.4, 9.35]]:
+		Models.add_tree(mb, Vector3(float(pp[0]), 0, float(pp[1])), 1.06, "palm")
+	for bp in [[2.95, 4.45], [6.85, 2.45], [4.30, 5.85], [8.35, 6.15], [3.05, 8.05], [7.25, 7.35], [6.05, 3.20], [4.75, 4.25], [3.55, 2.65], [7.20, 2.75], [8.65, 3.90], [5.05, 9.10], [6.75, 8.55], [4.6, 4.0], [5.9, 6.6], [2.1, 7.6], [9.4, 6.4]]:
+		Models.add_bush(mb, Vector3(float(bp[0]), 0, float(bp[1])), 1.08, true)
+	# --- Royal canal ring (real animated 3D water) + marble bridges ---
+	mb.add_water_quad("water", 10.86, 0.0, 12.18, 12.18, 0.075)
+	mb.add_water_quad("water", 0.0, 10.86, 10.86, 12.18, 0.075)
+	# Canal stone embankment kerbs
+	for kb in [[11.0, 0.0, 12.04, 0.16], [11.0, 10.5, 12.04, 10.66], [0.0, 11.0, 0.16, 12.04], [10.5, 11.0, 10.66, 12.04]]:
+		var kcx := (float(kb[0]) + float(kb[2])) * 0.5
+		var kcz := (float(kb[1]) + float(kb[3])) * 0.5
+		mb.add_box("surface", Vector3(kcx, 0.16, kcz), Vector3(maxf(0.16, float(kb[2]) - float(kb[0])), 0.24, maxf(0.16, float(kb[3]) - float(kb[1]))), Models.MARBLE)
+	Models.add_bridge(mb, Vector3(11.52, 0.0, 5.5), 0.92, true)
+	Models.add_bridge(mb, Vector3(5.5, 0.0, 11.52), 0.92, false)
+	# --- Living outer environs: lush palms, gardens, pavilion, caravanserai, fields ---
+	var palm_outer := [
+		[-0.9, 12.9], [0.9, 13.6], [1.8, 14.3], [6.8, 13.6], [8.4, 13.2], [11.4, 12.9],
+		[12.7, 11.4], [13.5, 9.8], [13.7, 7.6], [13.4, 3.4], [13.2, 1.4], [12.9, -0.6],
+		[-1.1, 10.6], [-1.3, 7.8], [-1.2, 5.0], [-1.4, 2.0], [-0.6, -0.8], [2.2, -1.1],
+		[9.6, -1.2], [12.2, -1.0], [4.2, 13.9], [5.2, 14.1], [10.2, 13.9], [14.0, 5.6],
+		[14.1, 2.6], [-1.7, 12.4], [2.9, 12.6], [7.9, 12.4], [-1.6, 0.2], [0.4, 14.4],
+		[-3.4, 14.6], [15.4, 14.4], [15.8, 11.2], [15.8, 6.6], [15.6, 2.2], [15.2, -1.6],
+		[-3.8, 10.4], [-4.2, 6.8], [-4.0, 3.4], [-3.6, -0.6], [-1.8, -3.4], [2.4, -3.8],
+		[6.8, -3.6], [11.2, -3.8], [15.0, -3.0], [-4.6, 15.6], [4.0, 16.4], [10.4, 16.2],
+		[16.6, 8.6], [16.4, 4.4], [-4.8, 12.4], [0.2, -4.2], [13.4, 15.8], [16.8, 12.8],
+	]
+	for op in palm_outer:
+		Models.add_tree(mb, Vector3(float(op[0]), -0.02, float(op[1])), 1.12, "palm")
+	for op2 in [[1.8, 13.8], [8.8, 14.0], [13.8, 4.6], [-1.5, 3.2], [-1.6, 8.6], [12.6, 12.0], [14.0, 8.4], [3.4, 14.6], [11.6, 14.4]]:
+		Models.add_tree(mb, Vector3(float(op2[0]), -0.02, float(op2[1])), 1.0, "flower" if int(abs(float(op2[0]) * 5.0)) % 2 == 0 else "cypress")
+		Models.add_bush(mb, Vector3(float(op2[0]) + 0.7, -0.02, float(op2[1]) + 0.4), 1.15, true)
+		Models.add_bush(mb, Vector3(float(op2[0]) - 0.6, -0.02, float(op2[1]) - 0.3), 1.0, true)
+	# Small garden pavilions outside gates (domed chhatri)
+	for pav in [Vector3(14.2, -0.02, 10.4), Vector3(14.6, -0.02, 0.8), Vector3(-1.8, -0.02, 6.4)]:
+		mb.add_box("surface", pav + Vector3(0, 0.10, 0), Vector3(1.25, 0.20, 1.25), Models.MARBLE)
+		for cx in [-0.42, 0.42]:
+			for cz in [-0.42, 0.42]:
+				mb.add_cyl("glaze", pav + Vector3(cx, 0.20, cz), 0.075, 0.065, 0.62, 8, Models.TURQ_LIGHT, true)
+				mb.add_dome("gold", pav + Vector3(cx, 0.84, cz), 0.075, 0.09, Models.GOLD, 6, false)
+		mb.add_dome("glaze", pav + Vector3(0, 0.82, 0), 0.52, 0.62, Models.COBALT, 12, true)
+		mb.add_cyl("gold", pav + Vector3(0, 1.42, 0), 0.045, 0.02, 0.26, 6, Models.GOLD, true)
+	# Caravanserai / outer houses moved beyond the canal
+	Models.add_house(mb, Vector3(3.6, -0.02, 14.1), 1.02, "dome")
+	Models.add_house(mb, Vector3(8.2, -0.02, 14.2), 0.96, "gable")
+	Models.add_house(mb, Vector3(14.35, -0.02, 3.9), 0.96, "dome")
+	Models.add_house(mb, Vector3(14.4, -0.02, 7.4), 0.92, "gable")
+	Models.add_market(mb, Vector3(7.2, -0.02, 13.5), 0.72)
+	# Colorful flags over the walls, gates, towers, bridges and pavilions
+	for fp in [[2.75, 9.35, "flag_crimson"], [7.75, 9.35, "flag_turq"], [2.55, 3.25, "flag_navy"], [8.55, 1.45, "flag_crimson"], [3.45, 1.45, "flag_turq"], [1.45, 6.55, "flag_navy"]]:
+		Models.add_flag_pole(mb, Vector3(float(fp[0]), 0.0, float(fp[1])), 1.65, str(fp[2]))
+	for fp2 in [[7.35, 4.30], [3.85, 2.70], [5.45, 8.15], [6.75, 2.35], [2.15, 5.15]]:
+		Models.add_flag_pole_color(mb, Vector3(float(fp2[0]) + 0.50, 0.0, float(fp2[1]) + 0.10), 1.35, "flag_turq" if int(float(fp2[0]) * 10.0) % 2 == 0 else "flag_navy")
+	for gb in [[4.45, 11.65], [6.55, 11.65], [10.15, 4.55], [10.15, 6.45], [4.6, 10.35], [6.4, 10.35], [9.65, 4.7], [9.65, 6.3]]:
+		Models.add_flag_pole_color(mb, Vector3(float(gb[0]), 0.34, float(gb[1])), 1.42, "flag_crimson" if int(float(gb[0]) * 3.0) % 2 == 0 else "flag_navy")
+	# Lantern posts with warm emissive lanterns across plazas, gates and bridges
+	for lp in [[4.65, 6.65], [6.45, 6.90], [4.35, 9.35], [6.65, 9.35], [9.35, 4.20], [9.35, 6.75], [5.0, 1.35], [7.2, 1.35], [3.15, 5.15], [8.05, 4.95], [6.55, 3.45], [4.25, 7.85], [11.1, 4.7], [11.1, 6.3], [4.7, 11.1], [6.3, 11.1], [11.95, 4.7], [11.95, 6.3], [4.7, 11.95], [6.3, 11.95]]:
 		var lp3 := Vector3(float(lp[0]), 0, float(lp[1]))
-		mb.add_cyl("wood", lp3, 0.045, 0.035, 0.95, 6, Color(0.27, 0.17, 0.10), true)
-		mb.add_box("emissive", lp3 + Vector3(0, 1.02, 0), Vector3(0.16, 0.20, 0.16), Color(1.0, 0.80, 0.42))
-		mb.add_dome("gold", lp3 + Vector3(0, 1.13, 0), 0.12, 0.10, Color(0.91, 0.71, 0.30), 6, false)
-	# Banners and a few well/cart props.
-	for fp in [[2.75, 9.35], [7.75, 9.35], [2.55, 3.25], [8.55, 1.45], [3.45, 1.45], [1.45, 6.55]]:
-		Models.add_flag_pole(mb, Vector3(float(fp[0]), 0, float(fp[1])), 1.55, "flag_crimson" if int(float(fp[0]) * 10.0) % 2 == 0 else "flag_navy", 0.4)
-	for fp2 in [[7.35, 4.30], [3.85, 2.70], [5.45, 8.15]]:
-		Models.add_flag_pole(mb, Vector3(float(fp2[0]) + 0.55, 0, float(fp2[1]) + 0.1), 1.30, "flag_turq", -0.3)
-	# well
-	mb.add_lathe("surface", Vector3(6.05, 0, 2.55), [Vector2(0.30, 0.0), Vector2(0.28, 0.30), Vector2(0.24, 0.34)], 9, Color(0.72, 0.66, 0.54), true)
-	mb.add_box("wood", Vector3(6.05, 0.55, 2.55), Vector3(0.62, 0.06, 0.06), Color(0.42, 0.27, 0.16))
-	for wx in [-0.26, 0.26]:
-		mb.add_box("wood", Vector3(6.05 + wx, 0.40, 2.55), Vector3(0.06, 0.62, 0.06), Color(0.27, 0.17, 0.10))
-	# Stalls and cargo near markets
-	for cr in [[4.75, 7.05], [3.35, 5.80], [2.80, 7.35], [8.15, 6.35], [8.60, 7.80], [5.30, 7.25]]:
-		mb.add_box("wood", Vector3(float(cr[0]), 0.16, float(cr[1])), Vector3(0.30, 0.28, 0.28), Color(0.55, 0.37, 0.22), 0.3)
+		mb.add_cyl("wood", lp3, 0.05, 0.04, 1.05, 6, Models.WOOD_DARK, true)
+		mb.add_cyl("gold", lp3 + Vector3(0, 1.0, 0), 0.10, 0.06, 0.06, 6, Models.GOLD, false)
+		mb.add_box("emissive", lp3 + Vector3(0, 1.12, 0), Vector3(0.17, 0.22, 0.17), Color(1.0, 0.82, 0.42))
+		mb.add_dome("gold", lp3 + Vector3(0, 1.25, 0), 0.12, 0.10, Models.GOLD, 6, false)
+	# Stalls, cargo, well, statue
+	for cr in [[4.75, 7.05], [3.35, 5.80], [2.80, 7.35], [8.15, 6.35], [8.60, 7.80], [5.30, 7.25], [2.20, 3.15], [9.15, 5.65], [6.65, 1.55]]:
+		mb.add_box("wood", Vector3(float(cr[0]), 0.16, float(cr[1])), Vector3(0.32, 0.30, 0.30), Models.WOOD, 0.3)
+	mb.add_lathe("surface", Vector3(5.35, 0.18, 6.45), [Vector2(0.36, 0.0), Vector2(0.32, 0.28), Vector2(0.15, 0.44)], 10, Models.MARBLE, true)
+	mb.add_lathe("gold", Vector3(5.35, 0.62, 6.45), [Vector2(0.15, 0.0), Vector2(0.11, 0.42), Vector2(0.07, 0.78), Vector2(0.03, 0.92)], 8, Models.GOLD, true)
+	mb.add_dome("glaze", Vector3(5.35, 1.10, 6.45), 0.14, 0.20, Models.COBALT, 8, false)
 	# Commit merged geometry.
-	var ground_mat: ShaderMaterial = stage.make_ground_material("res://assets/city/city_ground_world.png", 0.13)
-	var out := _commit(stage, mb, {"ground": ground_mat, "apron": stage.materials["surface"]})
-	# Real 3D particles: chimney smoke, gate torches, fountain glints, gold dust.
+	var ground_mat: ShaderMaterial = stage.make_ground_material("res://assets/city/city_ground_world.png", 0.10)
+	var out := _commit(stage, mb, {"ground": ground_mat})
+	# Real 3D particles: chimney smoke, torch fire, fountain glints, gold dust, petals.
 	stage.make_particles("smoke", Vector3(7.35, 1.30, 4.30), 7, 2.4, 0.34, 0.38, 16.0)
 	stage.make_particles("smoke", Vector3(3.85, 1.05, 2.70), 6, 2.2, 0.30, 0.34, 16.0)
-	stage.make_particles("fire", Vector3(5.20, 0.55, 10.35), 8, 0.7, 0.20, 0.30, 22.0)
-	stage.make_particles("fire", Vector3(5.80, 0.55, 10.35), 8, 0.7, 0.20, 0.30, 22.0)
-	stage.make_particles("spark", Vector3(6.95, 0.62, 5.85), 7, 1.1, 0.14, 0.55, 34.0)
+	stage.make_particles("fire", Vector3(4.95, 0.60, 10.5), 8, 0.7, 0.20, 0.30, 22.0)
+	stage.make_particles("fire", Vector3(6.05, 0.60, 10.5), 8, 0.7, 0.20, 0.30, 22.0)
+	stage.make_particles("spark", Vector3(6.95, 0.95, 5.85), 8, 1.2, 0.15, 0.55, 34.0)
 	stage.make_particles("dust", Vector3(6.95, 0.35, 5.85), 4, 1.8, 0.22, 0.22, 60.0)
-	# Animated 3D citizens/guards/camels (MultiMesh, 2 draw calls per type).
-	_define_unit_types(stage, ["soldier", "citizen", "camel"])
+	stage.make_particles("spark", Vector3(3.85, 0.55, 5.75), 5, 1.1, 0.13, 0.45, 30.0)
+	stage.make_particles("fire", Vector3(11.52, 0.55, 5.0), 5, 0.8, 0.18, 0.26, 18.0)
+	# Animated 3D citizens / guards / camels / horses (MultiMesh).
+	_define_unit_types(stage, ["soldier", "citizen", "citizen_teal", "citizen_red", "citizen_blue", "camel", "archer", "cavalry"])
 	return {"meshes": out.size(), "levels": levels}
 
 
@@ -246,10 +325,11 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 		var base := Vector3(fx, 0.0, fz)
 		match kind:
 			"royal_city":
-				Models.add_player_city(mb, base, 0.86, 10, fi, true)
+				Models.add_player_city(mb, base, 1.16, 10, fi, true)
+				Models.add_fountain(mb, base + Vector3(1.02, 0, 0.9), 0.42)
 				city_count += 1
 			"player_city":
-				var sz := 0.50 + minf(float(lvl), 7.0) * 0.042
+				var sz := 0.78 + minf(float(lvl), 7.0) * 0.036
 				Models.add_player_city(mb, base, sz, lvl, fi, lvl >= 6)
 				city_count += 1
 			"oasis":
@@ -275,8 +355,12 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 			_:
 				Models.add_house(mb, base, 1.0, "dome")
 	# Dense natural life: forests, palms, bushes, rocks, ruins across explored land.
-	var tree_cap := 150
+	var tree_cap := 260
 	var placed := 0
+	var feat_points: Array = []
+	for f3 in features:
+		if f3 is Dictionary:
+			feat_points.append(Vector2(float(f3.get("x", 0)) + 0.5, float(f3.get("y", 0)) + 0.5))
 	for idx4 in terrain.size():
 		if placed >= tree_cap:
 			break
@@ -287,29 +371,37 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 		var py := idx4 / w
 		if px < 1 or py < 1 or px >= w - 1 or py >= h - 1:
 			continue
+		var cell_p := Vector2(float(px) + 0.5, float(py) + 0.5)
+		var near_feat := false
+		for fp0 in feat_points:
+			if cell_p.distance_squared_to(fp0) < 1.9 * 1.9:
+				near_feat = true
+				break
+		if near_feat:
+			continue
 		var hv := (px * 37 + py * 53 + px * py * 7) % 100
 		var pos := Vector3(float(px) + 0.15 + float((px * 13) % 7) * 0.10, 0.0, float(py) + 0.15 + float((py * 11) % 7) * 0.10)
 		if t4 == 4 or t4 == 3:
-			if hv < 40:
-				var kind_t := "cypress" if hv % 3 == 0 else ("oak" if hv % 3 == 1 else "palm")
-				Models.add_tree(mb, pos, 0.72 + float(hv % 4) * 0.08, kind_t)
+			if hv < 46:
+				var kind_t := "cypress" if hv % 4 == 0 else ("oak" if hv % 4 == 1 else ("palm" if hv % 4 == 2 else "flower"))
+				Models.add_tree(mb, pos, 0.52 + float(hv % 4) * 0.06, kind_t)
 				placed += 1
-			elif hv < 60:
-				Models.add_bush(mb, pos, 0.95, hv % 5 == 0)
+			elif hv < 72:
+				Models.add_bush(mb, pos, 0.72, hv % 3 == 0)
 		elif t4 == 5:
 			if hv < 18:
-				Models.add_tree(mb, pos, 0.74, "palm")
+				Models.add_tree(mb, pos, 0.56, "palm")
 				placed += 1
 			elif hv < 28:
-				Models.add_bush(mb, pos, 0.88, hv % 6 == 0)
+				Models.add_bush(mb, pos, 0.66, hv % 6 == 0)
 			elif hv < 34:
-				Models.add_rock(mb, pos, 0.80)
+				Models.add_rock(mb, pos, 0.55)
 		elif t4 == 6:
 			if hv < 22:
-				Models.add_tree(mb, pos, 0.68, "cypress")
+				Models.add_tree(mb, pos, 0.54, "cypress")
 				placed += 1
 	# Extra oasis palms/convoys near roads are covered by features.
-	var ground_mat: ShaderMaterial = stage.make_ground_material("res://assets/map/world_ground.png", 0.16)
+	var ground_mat: ShaderMaterial = stage.make_ground_material("res://assets/map/world_ground.png", 0.12)
 	var out := _commit(stage, mb, {"ground": ground_mat})
 	# Ambient particles over key sites: city smoke, camp fires, oasis mist.
 	var emitters := 0
@@ -327,7 +419,7 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 			stage.make_particles("spark", Vector3(float(f2["x"]) + 0.5, 0.35, float(f2["y"]) + 0.5), 5, 1.8, 0.20, 0.25, 40.0)
 			emitters += 1
 	# Animated 3D units on the world map (patrols, caravans, battles).
-	_define_unit_types(stage, ["soldier", "archer", "cavalry", "barbarian", "camel"])
+	_define_unit_types(stage, ["soldier", "archer", "cavalry", "barbarian", "camel", "commander"])
 	return {"meshes": out.size(), "cities": city_count}
 
 
@@ -337,14 +429,35 @@ static func build_commander_bust(stage, variant: int) -> Array:
 	var accent: Color = [CRIMSON, NAVY, Color(0.16, 0.38, 0.34), Color(0.42, 0.22, 0.16)][variant % 4]
 	var hat: String = "turban" if variant % 2 == 0 else "helmet"
 	var beard: Color = [Color(0.16, 0.11, 0.08), Color(0.20, 0.15, 0.11), Color(0.34, 0.31, 0.28), Color(0.12, 0.09, 0.07)][variant % 4]
-	var skin: Color = [Color(0.74, 0.53, 0.39), Color(0.70, 0.48, 0.34), Color(0.78, 0.58, 0.44), Color(0.66, 0.46, 0.33)][variant % 4]
+	var skin: Color = [Color(0.82, 0.62, 0.47), Color(0.78, 0.56, 0.41), Color(0.86, 0.66, 0.50), Color(0.74, 0.52, 0.38)][variant % 4]
 	Figures.add_commander_bust(mb, accent, hat, beard, skin, 1.0)
-	# Painted backdrop pedestal props: two banners + spear rack + brazier.
-	mb.add_cyl("wood", Vector3(-1.15, 0, -0.55), 0.05, 0.04, 3.4, 6, Color(0.27, 0.17, 0.10), true)
-	mb.add_flag_mesh("flag_crimson" if variant % 2 == 0 else "flag_navy", Vector3(-1.15, 0, -0.55), 3.6, accent, 0.75, 0.55, 0.5, 5)
-	mb.add_cyl("wood", Vector3(1.10, 0, -0.75), 0.05, 0.04, 3.2, 6, Color(0.27, 0.17, 0.10), true)
-	mb.add_flag_mesh("flag_navy" if variant % 2 == 0 else "flag_crimson", Vector3(1.10, 0, -0.75), 3.4, NAVY, 0.65, 0.48, -0.4, 5)
-	mb.add_lathe("gold", Vector3(0.95, 0, 0.55), [Vector2(0.22, 0.0), Vector2(0.16, 0.16), Vector2(0.26, 0.42), Vector2(0.20, 0.50)], 8, Color(0.74, 0.56, 0.24), true)
+	# Royal pavilion backdrop (behind bust, rotates with turntable): glazed
+	# turquoise arch wall with gold frame, draped banners and twin braziers.
+	# Glazed tile back screen with gold border and layered geometric shamsa
+	# (diamond medallion) behind the bust - regal, no crusader cross motifs.
+	mb.add_box("glaze", Vector3(-2.0, 2.45, 0.0), Vector3(0.14, 4.9, 4.2), TURQ)
+	mb.add_box("gold", Vector3(-1.92, 4.88, 0.0), Vector3(0.22, 0.16, 4.4), GOLD)
+	mb.add_box("gold", Vector3(-1.86, 2.45, 2.12), Vector3(0.16, 4.96, 0.16), GOLD)
+	mb.add_box("gold", Vector3(-1.86, 2.45, -2.12), Vector3(0.16, 4.96, 0.16), GOLD)
+	mb.add_box("gold", Vector3(-1.92, 0.06, 0.0), Vector3(0.22, 0.12, 4.4), GOLD_DEEP)
+	mb.add_box("glaze", Vector3(-1.88, 2.45, 0.0), Vector3(0.06, 3.8, 2.6), COBALT)
+	for layer in 4:
+		var rr: float = [1.55, 1.28, 0.98, 0.68][layer]
+		var lc: Color = [GOLD, TURQ_LIGHT, GOLD_DEEP, COBALT_LIGHT][layer]
+		var lx := -1.84 + float(layer) * 0.012
+		var cc := Vector3(lx, 2.55, 0.0)
+		mb.add_quad("glaze", cc + Vector3(0, rr, 0), cc + Vector3(0, 0, rr), cc + Vector3(0, -rr, 0), cc + Vector3(0, 0, -rr), lc, lc, true)
+	# eight small gold rosettes around the medallion
+	for ri2 in 8:
+		var ra2 := TAU * float(ri2) / 8.0 + PI * 0.25
+		var rpos := Vector3(-1.82, 2.55 + sin(ra2) * 1.72, cos(ra2) * 1.72)
+		mb.add_quad("gold", rpos + Vector3(0, 0.16, 0), rpos + Vector3(0, 0, 0.16), rpos + Vector3(0, -0.16, 0), rpos + Vector3(0, 0, -0.16), GOLD, GOLD, true)
+	for dz in [-1.25, 1.25]:
+		mb.add_cyl("wood", Vector3(-1.50, 0, dz), 0.06, 0.045, 4.4, 8, Models.WOOD_DARK, true)
+		mb.add_flag_mesh("flag_crimson" if (variant + int(dz > 0)) % 2 == 0 else "flag_navy", Vector3(-1.50, 0, dz), 4.42, accent if dz < 0 else NAVY, 0.78, 0.56, 0.5 if dz < 0 else -0.4, 6)
+	# gold floor inlay disc
+	mb.add_cyl("gold", Vector3(0, 0.005, 0), 1.3, 1.3, 0.03, 20, GOLD_DEEP, false)
+	mb.add_lathe("gold", Vector3(0.82, 0, 0.66), [Vector2(0.20, 0.0), Vector2(0.15, 0.16), Vector2(0.25, 0.44), Vector2(0.19, 0.52)], 10, GOLD, true)
 	var mats := {"ground": null}
 	var out: Array = []
 	var buckets: Dictionary = mb.buckets
@@ -369,8 +482,24 @@ static func build_commander_bust(stage, variant: int) -> Array:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mat_name in ["surface", "figure", "gold", "fabric", "glaze"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stage.scene_root.add_child(mi)
 		out.append(mi)
+	# Portrait lighting: warm frontal key + cool teal rim for sculpted depth.
+	var key := OmniLight3D.new()
+	key.name = "PortraitKey"
+	key.position = Vector3(3.4, 3.6, 1.8)
+	key.light_color = Color(1.0, 0.90, 0.76)
+	key.light_energy = 3.4
+	key.omni_range = 16.0
+	key.omni_attenuation = 0.8
+	stage.scene_root.add_child(key)
+	var rim := OmniLight3D.new()
+	rim.name = "PortraitRim"
+	rim.position = Vector3(-1.0, 3.8, -2.2)
+	rim.light_color = Color(0.35, 0.72, 0.95)
+	rim.light_energy = 2.6
+	rim.omni_range = 14.0
+	stage.scene_root.add_child(rim)
 	# Warm brazier fire + floating dust motes.
-	stage.make_particles("fire", Vector3(0.95, 0.60, 0.55), 8, 0.9, 0.22, 0.34, 18.0)
-	stage.make_particles("spark", Vector3(0.0, 2.2, 0.4), 8, 2.2, 0.12, 0.20, 60.0)
+	stage.make_particles("fire", Vector3(0.82, 0.62, 0.66), 8, 0.9, 0.22, 0.34, 18.0)
+	stage.make_particles("spark", Vector3(0.2, 2.4, 0.4), 8, 2.2, 0.12, 0.20, 60.0)
 	# Simple turntable plinth disc (stone cylinder) under the bust.
 	return out

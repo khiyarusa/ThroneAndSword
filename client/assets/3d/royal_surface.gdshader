@@ -50,14 +50,18 @@ void fragment() {
     float n = vnoise(wpos * 7.5);
     float n2 = vnoise(wpos * 21.0 + vec3(3.7));
     float brush = sin((wpos.x + wpos.z) * 33.0 + wpos.y * 17.0 + n * 6.0) * 0.5 + 0.5;
-    float grain = 1.0 + (n - 0.5) * grain_strength + (n2 - 0.5) * 0.07 + (brush - 0.5) * 0.05;
+    float grain = 1.03 + (n - 0.5) * grain_strength + (n2 - 0.5) * 0.06 + (brush - 0.5) * 0.045;
     float vertical = 1.0 - smoothstep(0.55, 0.82, abs(wnrm.y));
-    float course = smoothstep(0.44, 0.50, abs(fract(wpos.y * course_scale + 0.02) - 0.5));
+    // Subtle painted plaster variation + soft tile courses only on large walls.
+    float course = smoothstep(0.46, 0.50, abs(fract(wpos.y * course_scale + 0.02) - 0.5));
     float row = floor(wpos.y * course_scale);
-    float brick = smoothstep(0.46, 0.50, abs(fract((wpos.x + wpos.z) * course_scale * 1.6 + row * 0.5) - 0.5));
-    float mortar = clamp(course * 0.6 + brick * 0.25, 0.0, 1.0) * vertical * masonry_amount;
-    ALBEDO = base * grain * mix(1.0, 0.82, mortar);
-    ROUGHNESS = clamp(roughness_base + (n2 - 0.5) * 0.12, 0.35, 1.0);
+    float brick = smoothstep(0.47, 0.50, abs(fract((wpos.x + wpos.z) * course_scale * 1.6 + row * 0.5) - 0.5));
+    float mortar = clamp(course * 0.30 + brick * 0.12, 0.0, 1.0) * vertical * masonry_amount;
+    // Warm sunlit top, richer shadowed underside for painterly depth.
+    float height_tint = clamp(0.92 + wpos.y * 0.07, 0.88, 1.06);
+    ALBEDO = base * grain * mix(1.0, 0.86, mortar) * height_tint;
+    ROUGHNESS = clamp(roughness_base + (n2 - 0.5) * 0.10, 0.30, 1.0);
     METALLIC = 0.0;
-    SPECULAR = 0.28;
+    SPECULAR = 0.34;
+    EMISSION = base * 0.015;
 }

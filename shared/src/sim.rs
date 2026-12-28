@@ -371,6 +371,17 @@ pub enum MarchState {
     Outbound,
     AtBattle,
     Arrived,
+    Gathering,
+    Returning,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MarchKind {
+    #[default]
+    Patrol,
+    Attack,
+    Gather,
 }
 
 /// A deterministic march. Position is derived from tick, never stored.
@@ -387,6 +398,14 @@ pub struct March {
     pub state: MarchState,
     #[serde(default)]
     pub commander: Option<u32>,
+    #[serde(default)]
+    pub kind: MarchKind,
+    #[serde(default)]
+    pub node_id: Option<u32>,
+    #[serde(default)]
+    pub cargo_kind: Option<ResourceKind>,
+    #[serde(default)]
+    pub cargo_amount: u64,
 }
 
 impl March {
@@ -453,6 +472,11 @@ pub enum SimEvent {
         camp_id: u32,
         victory: bool,
     },
+    TroopTrained {
+        player_id: PlayerId,
+        arm: TroopArm,
+        count: u32,
+    },
 }
 
 /// A player's city state.
@@ -462,6 +486,26 @@ pub struct CityState {
     pub resources: ResourcePool,
     pub buildings: BTreeMap<BuildingKind, Building>,
     pub troops: TroopCounts,
+    #[serde(default)]
+    pub building_positions: BTreeMap<BuildingKind, (u8, u8)>,
+    #[serde(default)]
+    pub build_queue: Vec<BuildQueueItem>,
+    #[serde(default)]
+    pub training_queue: Vec<TrainingItem>,
+    #[serde(default)]
+    pub next_training_id: u64,
+    #[serde(default)]
+    pub vip_points: u64,
+    #[serde(default)]
+    pub claimed_quests: Vec<u32>,
+    #[serde(default)]
+    pub claimed_events: Vec<u32>,
+    #[serde(default)]
+    pub counters: QuestCounters,
+    #[serde(default)]
+    pub notifications: Vec<Notification>,
+    #[serde(default)]
+    pub next_notification_id: u64,
 }
 
 impl CityState {
@@ -481,12 +525,43 @@ impl CityState {
                 cavalry: 50,
                 siege: 10,
             },
+            building_positions: BTreeMap::new(),
+            build_queue: Vec::new(),
+            training_queue: Vec::new(),
+            next_training_id: 1,
+            vip_points: 0,
+            claimed_quests: Vec::new(),
+            claimed_events: Vec::new(),
+            counters: QuestCounters::default(),
+            notifications: Vec::new(),
+            next_notification_id: 1,
         }
     }
 
     #[must_use]
     pub fn building(&self, kind: BuildingKind) -> Option<&Building> {
         self.buildings.get(&kind)
+    }
+
+    /// Authoritative city-grid position (2..=9 on both axes).
+    #[must_use]
+    pub fn building_pos(&self, kind: BuildingKind) -> (u8, u8) {
+        if let Some(pos) = self.building_positions.get(&kind) {
+            return *pos;
+        }
+        match kind {
+            BuildingKind::Keep => (6, 5),
+            BuildingKind::Farm => (3, 3),
+            BuildingKind::LumberMill => (8, 3),
+            BuildingKind::Quarry => (8, 8),
+            BuildingKind::GoldMine => (3, 7),
+            BuildingKind::Barracks => (5, 8),
+        }
+    }
+
+    #[must_use]
+    pub fn vip_level(&self) -> u8 {
+        vip_level_for(self.vip_points)
     }
 }
 
@@ -526,6 +601,375 @@ impl Camp {
     pub fn is_defeated(&self) -> bool {
         self.defeated_at_tick.is_some() || self.troops.is_empty()
     }
+}
+
+/// Resource node on the kingdom map (gathering target).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceNode {
+    pub id: u32,
+    pub kind: ResourceKind,
+    pub pos: WorldPos,
+    pub level: u8,
+    pub remaining: u64,
+    pub max: u64,
+}
+
+/// Troop arm for training queues.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TroopArm {
+    Infantry,
+    Archer,
+    Cavalry,
+    Siege,
+}
+
+impl TroopArm {
+    pub const ALL: [Self; 4] = [Self::Infantry, Self::Archer, Self::Cavalry, Self::Siege];
+
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Infantry => "infantry",
+            Self::Archer => "archer",
+            Self::Cavalry => "cavalry",
+            Self::Siege => "siege",
+        }
+    }
+
+    #[must_use]
+    pub const fn cost_per_unit(self) -> &'static [(ResourceKind, u64)] {
+        match self {
+            Self::Infantry => &[(ResourceKind::Food, 4), (ResourceKind::Wood, 2)],
+            Self::Archer => &[
+                (ResourceKind::Food, 3),
+                (ResourceKind::Wood, 4),
+                (ResourceKind::Stone, 1),
+            ],
+            Self::Cavalry => &[(ResourceKind::Food, 6), (ResourceKind::Gold, 2)],
+            Self::Siege => &[
+                (ResourceKind::Wood, 8),
+                (ResourceKind::Stone, 6),
+                (ResourceKind::Gold, 4),
+            ],
+        }
+    }
+
+    #[must_use]
+    pub const fn base_ticks(self) -> u32 {
+        match self {
+            Self::Infantry => 4,
+            Self::Archer => 5,
+            Self::Cavalry => 7,
+            Self::Siege => 9,
+        }
+    }
+
+    pub fn add_to(self, troops: &mut TroopCounts, count: u32) {
+        match self {
+            Self::Infantry => troops.infantry = troops.infantry.saturating_add(count),
+            Self::Archer => troops.archer = troops.archer.saturating_add(count),
+            Self::Cavalry => troops.cavalry = troops.cavalry.saturating_add(count),
+            Self::Siege => troops.siege = troops.siege.saturating_add(count),
+        }
+    }
+}
+
+#[must_use]
+pub fn training_cost(arm: TroopArm, count: u32) -> Vec<(ResourceKind, u64)> {
+    arm.cost_per_unit()
+        .iter()
+        .map(|(kind, per)| (*kind, per.saturating_mul(u64::from(count))))
+        .collect()
+}
+
+#[must_use]
+pub fn training_ticks(arm: TroopArm, count: u32, barracks_level: u8) -> u32 {
+    let speed = 4 + u64::from(barracks_level).saturating_mul(2);
+    let raw = (u64::from(count) * u64::from(arm.base_ticks())).div_ceil(speed);
+    raw.max(3).min(u64::from(u32::MAX)) as u32
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrainingItem {
+    pub id: u64,
+    pub arm: TroopArm,
+    pub count: u32,
+    pub remaining_ticks: u32,
+    pub total_ticks: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildQueueItem {
+    pub building: BuildingKind,
+    pub target_level: u8,
+}
+
+/// Persistent quest counters tracked per governor.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuestCounters {
+    #[serde(default)]
+    pub buildings_upgraded: u32,
+    #[serde(default)]
+    pub troops_trained: u64,
+    #[serde(default)]
+    pub resources_gathered: u64,
+    #[serde(default)]
+    pub battles_won: u32,
+    #[serde(default)]
+    pub alliance_joined: u32,
+    #[serde(default)]
+    pub commanders_trained: u32,
+    #[serde(default)]
+    pub chats_sent: u32,
+    #[serde(default)]
+    pub techs_upgraded: u32,
+    #[serde(default)]
+    pub flags_planted: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestMetric {
+    BuildingsUpgraded,
+    TroopsTrained,
+    ResourcesGathered,
+    BattlesWon,
+    AllianceJoined,
+    CommandersTrained,
+    ChatsSent,
+    TechsUpgraded,
+    FlagsPlanted,
+}
+
+impl QuestMetric {
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::BuildingsUpgraded => "buildings_upgraded",
+            Self::TroopsTrained => "troops_trained",
+            Self::ResourcesGathered => "resources_gathered",
+            Self::BattlesWon => "battles_won",
+            Self::AllianceJoined => "alliance_joined",
+            Self::CommandersTrained => "commanders_trained",
+            Self::ChatsSent => "chats_sent",
+            Self::TechsUpgraded => "techs_upgraded",
+            Self::FlagsPlanted => "flags_planted",
+        }
+    }
+}
+
+impl QuestCounters {
+    #[must_use]
+    pub const fn value(&self, metric: QuestMetric) -> u64 {
+        match metric {
+            QuestMetric::BuildingsUpgraded => self.buildings_upgraded as u64,
+            QuestMetric::TroopsTrained => self.troops_trained,
+            QuestMetric::ResourcesGathered => self.resources_gathered,
+            QuestMetric::BattlesWon => self.battles_won as u64,
+            QuestMetric::AllianceJoined => self.alliance_joined as u64,
+            QuestMetric::CommandersTrained => self.commanders_trained as u64,
+            QuestMetric::ChatsSent => self.chats_sent as u64,
+            QuestMetric::TechsUpgraded => self.techs_upgraded as u64,
+            QuestMetric::FlagsPlanted => self.flags_planted as u64,
+        }
+    }
+}
+
+pub struct QuestDef {
+    pub id: u32,
+    pub title_key: &'static str,
+    pub desc_key: &'static str,
+    pub metric: QuestMetric,
+    pub target: u64,
+    pub reward: [(ResourceKind, u64); 4],
+    pub reward_vip: u64,
+}
+
+pub const QUESTS: [QuestDef; 7] = [
+    QuestDef {
+        id: 1,
+        title_key: "quest.1.title",
+        desc_key: "quest.1.desc",
+        metric: QuestMetric::BuildingsUpgraded,
+        target: 1,
+        reward: [
+            (ResourceKind::Food, 0),
+            (ResourceKind::Wood, 220),
+            (ResourceKind::Stone, 160),
+            (ResourceKind::Gold, 0),
+        ],
+        reward_vip: 40,
+    },
+    QuestDef {
+        id: 2,
+        title_key: "quest.2.title",
+        desc_key: "quest.2.desc",
+        metric: QuestMetric::TroopsTrained,
+        target: 20,
+        reward: [
+            (ResourceKind::Food, 300),
+            (ResourceKind::Wood, 0),
+            (ResourceKind::Stone, 0),
+            (ResourceKind::Gold, 120),
+        ],
+        reward_vip: 40,
+    },
+    QuestDef {
+        id: 3,
+        title_key: "quest.3.title",
+        desc_key: "quest.3.desc",
+        metric: QuestMetric::ResourcesGathered,
+        target: 150,
+        reward: [
+            (ResourceKind::Food, 0),
+            (ResourceKind::Wood, 200),
+            (ResourceKind::Stone, 0),
+            (ResourceKind::Gold, 100),
+        ],
+        reward_vip: 60,
+    },
+    QuestDef {
+        id: 4,
+        title_key: "quest.4.title",
+        desc_key: "quest.4.desc",
+        metric: QuestMetric::BattlesWon,
+        target: 1,
+        reward: [
+            (ResourceKind::Food, 0),
+            (ResourceKind::Wood, 0),
+            (ResourceKind::Stone, 160),
+            (ResourceKind::Gold, 240),
+        ],
+        reward_vip: 80,
+    },
+    QuestDef {
+        id: 5,
+        title_key: "quest.5.title",
+        desc_key: "quest.5.desc",
+        metric: QuestMetric::AllianceJoined,
+        target: 1,
+        reward: [
+            (ResourceKind::Food, 200),
+            (ResourceKind::Wood, 0),
+            (ResourceKind::Stone, 0),
+            (ResourceKind::Gold, 200),
+        ],
+        reward_vip: 60,
+    },
+    QuestDef {
+        id: 6,
+        title_key: "quest.6.title",
+        desc_key: "quest.6.desc",
+        metric: QuestMetric::CommandersTrained,
+        target: 1,
+        reward: [
+            (ResourceKind::Food, 0),
+            (ResourceKind::Wood, 0),
+            (ResourceKind::Stone, 0),
+            (ResourceKind::Gold, 150),
+        ],
+        reward_vip: 40,
+    },
+    QuestDef {
+        id: 7,
+        title_key: "quest.7.title",
+        desc_key: "quest.7.desc",
+        metric: QuestMetric::TechsUpgraded,
+        target: 1,
+        reward: [
+            (ResourceKind::Food, 150),
+            (ResourceKind::Wood, 150),
+            (ResourceKind::Stone, 100),
+            (ResourceKind::Gold, 120),
+        ],
+        reward_vip: 60,
+    },
+];
+
+/// Timed world event kinds with real gameplay effects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EventKind {
+    GoldenGather,
+    Muster,
+    RoyalFair,
+}
+
+impl EventKind {
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::GoldenGather => "golden_gather",
+            Self::Muster => "muster",
+            Self::RoyalFair => "royal_fair",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorldEvent {
+    pub id: u32,
+    pub kind: EventKind,
+    pub starts_tick: u64,
+    pub ends_tick: u64,
+    pub reward_food: u64,
+    pub reward_gold: u64,
+    pub reward_vip: u64,
+}
+
+fn seed_world_events() -> Vec<WorldEvent> {
+    vec![
+        WorldEvent {
+            id: 1,
+            kind: EventKind::GoldenGather,
+            starts_tick: 0,
+            ends_tick: 500,
+            reward_food: 300,
+            reward_gold: 150,
+            reward_vip: 50,
+        },
+        WorldEvent {
+            id: 2,
+            kind: EventKind::Muster,
+            starts_tick: 500,
+            ends_tick: 1000,
+            reward_food: 0,
+            reward_gold: 220,
+            reward_vip: 60,
+        },
+        WorldEvent {
+            id: 3,
+            kind: EventKind::RoyalFair,
+            starts_tick: 1000,
+            ends_tick: 1500,
+            reward_food: 250,
+            reward_gold: 250,
+            reward_vip: 80,
+        },
+    ]
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Notification {
+    pub id: u64,
+    pub tick: u64,
+    pub kind: String,
+    pub text_key: String,
+    pub arg: u64,
+}
+
+pub const VIP_THRESHOLDS: [u64; 10] = [0, 100, 300, 700, 1500, 3000, 6000, 10000, 15000, 20000];
+
+#[must_use]
+pub fn vip_level_for(points: u64) -> u8 {
+    let mut level = 0u8;
+    for (idx, threshold) in VIP_THRESHOLDS.iter().enumerate() {
+        if points >= *threshold {
+            level = idx as u8;
+        }
+    }
+    level
 }
 
 /// Active real-time battle at a camp.
@@ -651,6 +1095,10 @@ fn battle_damage(
     scaled as u32
 }
 
+pub const MAX_BUILD_QUEUE: usize = 4;
+pub const MAX_TRAINING_QUEUE: usize = 5;
+pub const MAX_TRAINING_BATCH: u32 = 500;
+pub const PLAYER_CITY_POS: WorldPos = WorldPos::new(20, 20);
 pub const MAX_CHAT_MESSAGES: usize = 100;
 pub const MAX_CHAT_LEN: usize = 200;
 pub const MAX_ALLIANCE_MEMBERS: usize = 30;
@@ -674,6 +1122,37 @@ pub struct AllianceMember {
     pub npc: bool,
 }
 
+/// Request for alliance help on a build/training timer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HelpRequest {
+    pub id: u64,
+    pub player_id: PlayerId,
+    pub player_name: String,
+    pub kind: String,
+    pub target_key: String,
+    pub remaining_ticks: u32,
+    pub helpers: u8,
+    pub max_helpers: u8,
+    pub created_tick: u64,
+}
+
+/// Territory flag planted by an alliance on the world map.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllianceFlag {
+    pub id: u64,
+    pub alliance_id: u32,
+    pub owner: PlayerId,
+    pub owner_name: String,
+    pub pos: WorldPos,
+    pub created_tick: u64,
+}
+
+pub const MAX_ALLIANCE_TECHS: usize = 4;
+pub const MAX_ALLIANCE_TECH_LEVEL: u8 = 5;
+pub const MAX_ALLIANCE_FLAGS: usize = 6;
+pub const ALLIANCE_TECH_KEYS: [&str; MAX_ALLIANCE_TECHS] =
+    ["economy", "military", "defense", "gathering"];
+
 /// Player or seeded original alliance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Alliance {
@@ -684,6 +1163,16 @@ pub struct Alliance {
     pub leader_name: String,
     pub members: Vec<AllianceMember>,
     pub created_tick: u64,
+    #[serde(default)]
+    pub treasury: u64,
+    #[serde(default)]
+    pub tech_levels: [u8; MAX_ALLIANCE_TECHS],
+    #[serde(default)]
+    pub help_requests: Vec<HelpRequest>,
+    #[serde(default)]
+    pub flags: Vec<AllianceFlag>,
+    #[serde(default)]
+    pub contributions: BTreeMap<PlayerId, u64>,
 }
 
 /// Chat message stored by the authoritative server.
@@ -709,6 +1198,12 @@ pub struct AllianceView {
     pub members: Vec<AllianceMember>,
     pub member_count: u32,
     pub total_power: u64,
+    pub treasury: u64,
+    pub tech_levels: Vec<u8>,
+    pub tech_keys: Vec<String>,
+    pub help_requests: Vec<HelpRequest>,
+    pub flag_count: u32,
+    pub contributions: Vec<u64>,
 }
 
 impl Alliance {
@@ -723,6 +1218,16 @@ impl Alliance {
             members: self.members.clone(),
             member_count: self.members.len() as u32,
             total_power: self.members.iter().map(|m| m.power).sum(),
+            treasury: self.treasury,
+            tech_levels: self.tech_levels.to_vec(),
+            tech_keys: ALLIANCE_TECH_KEYS.iter().map(|k| (*k).to_owned()).collect(),
+            help_requests: self.help_requests.clone(),
+            flag_count: self.flags.len() as u32,
+            contributions: self
+                .members
+                .iter()
+                .map(|m| self.contributions.get(&m.player_id).copied().unwrap_or(0))
+                .collect(),
         }
     }
 }
@@ -773,6 +1278,14 @@ pub struct SimState {
     next_chat_id: u64,
     #[serde(default)]
     pub player_names: BTreeMap<PlayerId, String>,
+    #[serde(default)]
+    pub resource_nodes: BTreeMap<u32, ResourceNode>,
+    #[serde(default)]
+    pub world_events: Vec<WorldEvent>,
+    #[serde(default)]
+    next_help_id: u64,
+    #[serde(default)]
+    next_flag_id: u64,
 }
 
 impl Default for SimState {
@@ -811,10 +1324,15 @@ impl SimState {
             chats: Vec::new(),
             next_chat_id: 1,
             player_names: BTreeMap::new(),
+            resource_nodes: BTreeMap::new(),
+            world_events: Vec::new(),
+            next_help_id: 1,
+            next_flag_id: 1,
         };
         sim.seed_commanders(player_id);
         sim.seed_camps();
         sim.seed_social(player_id);
+        sim.seed_world();
         sim
     }
 
@@ -839,6 +1357,35 @@ impl SimState {
             npc(PlayerId(9003), "npc.parviz", "officer", 104_500),
             npc(PlayerId(9004), "npc.navid", "member", 86_400),
         ];
+        let mut contributions = BTreeMap::new();
+        contributions.insert(PlayerId(9001), 120);
+        contributions.insert(PlayerId(9002), 80);
+        contributions.insert(PlayerId(9003), 60);
+        contributions.insert(PlayerId(9004), 30);
+        let help_requests = vec![
+            HelpRequest {
+                id: 900_001,
+                player_id: PlayerId(9002),
+                player_name: "npc.bardia".to_owned(),
+                kind: "build".to_owned(),
+                target_key: "lumber_mill".to_owned(),
+                remaining_ticks: 24,
+                helpers: 0,
+                max_helpers: 3,
+                created_tick: 0,
+            },
+            HelpRequest {
+                id: 900_002,
+                player_id: PlayerId(9003),
+                player_name: "npc.parviz".to_owned(),
+                kind: "training".to_owned(),
+                target_key: "archer".to_owned(),
+                remaining_ticks: 18,
+                helpers: 0,
+                max_helpers: 3,
+                created_tick: 0,
+            },
+        ];
         self.alliances.insert(
             1,
             Alliance {
@@ -849,6 +1396,28 @@ impl SimState {
                 leader_name: "npc.arash".to_owned(),
                 members,
                 created_tick: 0,
+                treasury: 260,
+                tech_levels: [0; MAX_ALLIANCE_TECHS],
+                help_requests,
+                flags: vec![
+                    AllianceFlag {
+                        id: 800_001,
+                        alliance_id: 1,
+                        owner: PlayerId(9001),
+                        owner_name: "npc.arash".to_owned(),
+                        pos: WorldPos::new(18, 18),
+                        created_tick: 0,
+                    },
+                    AllianceFlag {
+                        id: 800_002,
+                        alliance_id: 1,
+                        owner: PlayerId(9002),
+                        owner_name: "npc.bardia".to_owned(),
+                        pos: WorldPos::new(17, 21),
+                        created_tick: 0,
+                    },
+                ],
+                contributions,
             },
         );
         self.next_alliance_id = 2;
@@ -936,10 +1505,15 @@ impl SimState {
             power = power.saturating_add(city.resources.amount(ResourceKind::Gold) * 2);
         }
         for c in self.commanders.values().filter(|c| c.owner == player) {
+            let equip: u32 = c.equipment.iter().map(|e| u32::from(*e)).sum();
             power = power
                 .saturating_add(u64::from(c.level) * 180)
                 .saturating_add(u64::from(c.stars) * 600)
-                .saturating_add(c.sum_skill_levels() * 90);
+                .saturating_add(c.sum_skill_levels() * 90)
+                .saturating_add(u64::from(equip) * 220);
+        }
+        if let Some(city) = self.cities.get(&player) {
+            power = power.saturating_add(u64::from(city.vip_level()) * 800);
         }
         power
     }
@@ -990,6 +1564,8 @@ impl SimState {
             online: true,
             npc: false,
         };
+        let mut contributions = BTreeMap::new();
+        contributions.insert(player, 0);
         let alliance = Alliance {
             id,
             name: clean_name.to_owned(),
@@ -998,6 +1574,11 @@ impl SimState {
             leader_name,
             members: vec![member],
             created_tick: self.tick,
+            treasury: 0,
+            tech_levels: [0; MAX_ALLIANCE_TECHS],
+            help_requests: Vec::new(),
+            flags: Vec::new(),
+            contributions,
         };
         self.alliances.insert(id, alliance);
         self.player_alliances.insert(player, id);
@@ -1031,7 +1612,13 @@ impl SimState {
             online: true,
             npc: false,
         });
+        if let Some(ally) = self.alliances.get_mut(&alliance_id) {
+            ally.contributions.entry(player).or_insert(0);
+        }
         self.player_alliances.insert(player, alliance_id);
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.counters.alliance_joined = 1;
+        }
         Ok(())
     }
 
@@ -1099,6 +1686,9 @@ impl SimState {
             let excess = self.chats.len() - MAX_CHAT_MESSAGES;
             self.chats.drain(0..excess);
         }
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.counters.chats_sent = city.counters.chats_sent.saturating_add(1);
+        }
         Ok(id)
     }
 
@@ -1137,6 +1727,465 @@ impl SimState {
                 },
             );
         }
+    }
+
+    fn seed_world(&mut self) {
+        if self.world_events.is_empty() {
+            self.world_events = seed_world_events();
+        }
+        if self.resource_nodes.is_empty() {
+            let defs: [(u32, ResourceKind, i32, i32, u8, u64); 8] = [
+                (1, ResourceKind::Food, 24, 18, 2, 900),
+                (2, ResourceKind::Food, 19, 17, 3, 1200),
+                (3, ResourceKind::Wood, 16, 24, 2, 900),
+                (4, ResourceKind::Wood, 17, 9, 3, 1200),
+                (5, ResourceKind::Stone, 25, 23, 2, 800),
+                (6, ResourceKind::Stone, 10, 12, 2, 800),
+                (7, ResourceKind::Gold, 22, 26, 2, 500),
+                (8, ResourceKind::Gold, 7, 18, 3, 700),
+            ];
+            for (id, kind, x, y, level, amount) in defs {
+                self.resource_nodes.insert(
+                    id,
+                    ResourceNode {
+                        id,
+                        kind,
+                        pos: WorldPos::new(x, y),
+                        level,
+                        remaining: amount,
+                        max: amount,
+                    },
+                );
+            }
+        }
+    }
+
+    fn notify(&mut self, player: PlayerId, kind: &str, text_key: &str, arg: u64) {
+        if let Some(city) = self.cities.get_mut(&player) {
+            let id = city.next_notification_id;
+            city.next_notification_id = city.next_notification_id.saturating_add(1);
+            city.notifications.push(Notification {
+                id,
+                tick: self.tick,
+                kind: kind.to_owned(),
+                text_key: text_key.to_owned(),
+                arg,
+            });
+            if city.notifications.len() > 30 {
+                let excess = city.notifications.len() - 30;
+                city.notifications.drain(0..excess);
+            }
+        }
+    }
+
+    fn active_event(&self) -> Option<&WorldEvent> {
+        self.world_events
+            .iter()
+            .find(|e| self.tick >= e.starts_tick && self.tick < e.ends_tick)
+    }
+
+    fn alliance_bonus(&self, player: PlayerId, tech_idx: usize, per_level: u64) -> u64 {
+        self.player_alliances
+            .get(&player)
+            .and_then(|id| self.alliances.get(id))
+            .map_or(0, |a| {
+                u64::from(a.tech_levels[tech_idx].min(MAX_ALLIANCE_TECH_LEVEL)) * per_level
+            })
+    }
+
+    fn maybe_create_help_request(
+        &mut self,
+        player: PlayerId,
+        kind: &str,
+        target_key: &str,
+        remaining_ticks: u32,
+    ) {
+        let Some(alliance_id) = self.player_alliances.get(&player).copied() else {
+            return;
+        };
+        let player_name = self.player_name(player);
+        let id = self.next_help_id;
+        self.next_help_id = self.next_help_id.saturating_add(1);
+        if let Some(alliance) = self.alliances.get_mut(&alliance_id) {
+            if alliance.help_requests.len() >= 12 {
+                return;
+            }
+            alliance.help_requests.push(HelpRequest {
+                id,
+                player_id: player,
+                player_name,
+                kind: kind.to_owned(),
+                target_key: target_key.to_owned(),
+                remaining_ticks,
+                helpers: 0,
+                max_helpers: 5,
+                created_tick: self.tick,
+            });
+        }
+    }
+
+    /// Place a building on the city grid (authoritative placement).
+    pub fn place_building(
+        &mut self,
+        player: PlayerId,
+        kind: BuildingKind,
+        x: u8,
+        y: u8,
+    ) -> Result<(), TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        if !(2..=9).contains(&x) || !(2..=9).contains(&y) {
+            return Err(TnsError::InvalidPlacement);
+        }
+        if !city.buildings.contains_key(&kind) {
+            return Err(TnsError::UnknownBuilding);
+        }
+        for other in BuildingKind::ALL {
+            if other == kind {
+                continue;
+            }
+            let (ox, oy) = city.building_pos(other);
+            let dx = i32::from(x) - i32::from(ox);
+            let dy = i32::from(y) - i32::from(oy);
+            if dx * dx + dy * dy < 4 {
+                return Err(TnsError::PlacementOccupied);
+            }
+        }
+        city.building_positions.insert(kind, (x, y));
+        Ok(())
+    }
+
+    /// Queue a troop training batch at the barracks.
+    pub fn start_training(
+        &mut self,
+        player: PlayerId,
+        arm: TroopArm,
+        count: u32,
+    ) -> Result<(), TnsError> {
+        if count == 0 || count > MAX_TRAINING_BATCH {
+            return Err(TnsError::InvalidTraining);
+        }
+        let muster_event = self.active_event().map(|e| e.kind) == Some(EventKind::Muster);
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        if city.training_queue.len() >= MAX_TRAINING_QUEUE {
+            return Err(TnsError::TrainingQueueFull);
+        }
+        let cost = training_cost(arm, count);
+        city.resources.spend_many(&cost)?;
+        let barracks_level = city
+            .buildings
+            .get(&BuildingKind::Barracks)
+            .map_or(1, |b| b.level);
+        let mut ticks = training_ticks(arm, count, barracks_level);
+        if muster_event {
+            ticks = ticks.saturating_mul(3).div_ceil(4).max(2);
+        }
+        let id = city.next_training_id;
+        city.next_training_id = city.next_training_id.saturating_add(1);
+        city.training_queue.push(TrainingItem {
+            id,
+            arm,
+            count,
+            remaining_ticks: ticks,
+            total_ticks: ticks,
+        });
+        self.maybe_create_help_request(player, "training", arm.key(), ticks);
+        Ok(())
+    }
+
+    /// Forge the next equipment tier for a commander.
+    pub fn forge_commander_equipment(
+        &mut self,
+        player: PlayerId,
+        commander: u32,
+        slot: u8,
+    ) -> Result<(), TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        let c = self
+            .commanders
+            .get_mut(&commander)
+            .ok_or(TnsError::UnknownCommander)?;
+        if c.owner != player {
+            return Err(TnsError::CommanderNotOwned);
+        }
+        c.forge_equipment(slot, &mut city.resources)
+    }
+
+    /// Donate city resources to the alliance merit treasury.
+    pub fn donate_alliance(
+        &mut self,
+        player: PlayerId,
+        kind: ResourceKind,
+        amount: u64,
+    ) -> Result<u64, TnsError> {
+        if !(10..=5000).contains(&amount) {
+            return Err(TnsError::InvalidInput("donation"));
+        }
+        let alliance_id = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        {
+            let city = self
+                .cities
+                .get_mut(&player)
+                .ok_or(TnsError::UnknownPlayer(player.0))?;
+            city.resources.spend(kind, amount)?;
+        }
+        let merit = (amount / 2).max(1);
+        if let Some(alliance) = self.alliances.get_mut(&alliance_id) {
+            alliance.treasury = alliance.treasury.saturating_add(merit);
+            let entry = alliance.contributions.entry(player).or_insert(0);
+            *entry = entry.saturating_add(merit);
+        }
+        self.notify(player, "alliance", "notify.alliance_donation", merit);
+        Ok(merit)
+    }
+
+    pub fn upgrade_alliance_tech(&mut self, player: PlayerId, tech: u8) -> Result<(), TnsError> {
+        let idx = usize::from(tech);
+        if idx >= MAX_ALLIANCE_TECHS {
+            return Err(TnsError::InvalidAllianceTech);
+        }
+        let alliance_id = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let (level, cost) = {
+            let alliance = self
+                .alliances
+                .get(&alliance_id)
+                .ok_or(TnsError::UnknownAlliance)?;
+            let level = alliance.tech_levels[idx];
+            if level >= MAX_ALLIANCE_TECH_LEVEL {
+                return Err(TnsError::AllianceTechMaxLevel);
+            }
+            (level, u64::from(level + 1) * 100)
+        };
+        let alliance = self
+            .alliances
+            .get_mut(&alliance_id)
+            .ok_or(TnsError::UnknownAlliance)?;
+        if alliance.treasury < cost {
+            return Err(TnsError::InsufficientAllianceTreasury);
+        }
+        alliance.treasury -= cost;
+        alliance.tech_levels[idx] = level + 1;
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.counters.techs_upgraded = city.counters.techs_upgraded.saturating_add(1);
+        }
+        self.notify(
+            player,
+            "alliance",
+            "notify.alliance_tech",
+            u64::from(level + 1),
+        );
+        Ok(())
+    }
+
+    /// Help another alliance member's request; reduces their timer.
+    pub fn help_alliance(&mut self, player: PlayerId, request_id: u64) -> Result<(), TnsError> {
+        let alliance_id = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let (owner, is_build, target_key) = {
+            let alliance = self
+                .alliances
+                .get(&alliance_id)
+                .ok_or(TnsError::UnknownAlliance)?;
+            let req = alliance
+                .help_requests
+                .iter()
+                .find(|r| r.id == request_id)
+                .ok_or(TnsError::HelpNotAvailable)?;
+            if req.player_id == player {
+                return Err(TnsError::HelpOwnRequest);
+            }
+            (req.player_id, req.kind == "build", req.target_key.clone())
+        };
+        // Apply timer reduction to the owner's active build/training.
+        let mut reduced = false;
+        if let Some(owner_city) = self.cities.get_mut(&owner) {
+            if is_build {
+                // reduce any building whose upgrade timer is active (first match)
+                for b in owner_city.buildings.values_mut() {
+                    if let Some(timer) = b.upgrade.as_mut() {
+                        if timer.duration_ticks > 1 {
+                            timer.duration_ticks = timer.duration_ticks.saturating_sub(3).max(1);
+                        }
+                        reduced = true;
+                        break;
+                    }
+                }
+            } else if let Some(item) = owner_city.training_queue.first_mut() {
+                if item.remaining_ticks > 1 {
+                    item.remaining_ticks = item.remaining_ticks.saturating_sub(3).max(1);
+                }
+                if item.total_ticks > 1 {
+                    item.total_ticks = item.total_ticks.saturating_sub(1).max(1);
+                }
+                reduced = true;
+            }
+        }
+        let _ = (reduced, target_key);
+        let complete = {
+            let alliance = self
+                .alliances
+                .get_mut(&alliance_id)
+                .ok_or(TnsError::UnknownAlliance)?;
+            let req = alliance
+                .help_requests
+                .iter_mut()
+                .find(|r| r.id == request_id)
+                .ok_or(TnsError::HelpNotAvailable)?;
+            req.helpers = req.helpers.saturating_add(1);
+            let done = req.helpers >= req.max_helpers;
+            if let Some(entry) = alliance.contributions.get_mut(&player) {
+                *entry = entry.saturating_add(5);
+            } else {
+                alliance.contributions.insert(player, 5);
+            }
+            alliance.treasury = alliance.treasury.saturating_add(10);
+            if done {
+                alliance.help_requests.retain(|r| r.id != request_id);
+            }
+            done
+        };
+        let _ = complete;
+        self.notify(player, "help", "notify.help_sent", 10);
+        if self.cities.contains_key(&owner) {
+            self.notify(owner, "help", "notify.help_received", 3);
+        }
+        Ok(())
+    }
+
+    pub fn plant_alliance_flag(
+        &mut self,
+        player: PlayerId,
+        pos: WorldPos,
+    ) -> Result<u64, TnsError> {
+        self.validate_position(pos)?;
+        let alliance_id = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let dx = i64::from(pos.x) - i64::from(PLAYER_CITY_POS.x);
+        let dy = i64::from(pos.y) - i64::from(PLAYER_CITY_POS.y);
+        if dx * dx + dy * dy > 14 * 14 {
+            return Err(TnsError::AllianceFlagTooFar);
+        }
+        let flags = self
+            .alliances
+            .get(&alliance_id)
+            .ok_or(TnsError::UnknownAlliance)?
+            .flags
+            .clone();
+        if flags.len() >= MAX_ALLIANCE_FLAGS {
+            return Err(TnsError::AllianceFlagLimit);
+        }
+        for f in &flags {
+            let fx = i64::from(pos.x) - i64::from(f.pos.x);
+            let fy = i64::from(pos.y) - i64::from(f.pos.y);
+            if fx * fx + fy * fy < 4 {
+                return Err(TnsError::AllianceFlagTooClose);
+            }
+        }
+        let id = self.next_flag_id;
+        self.next_flag_id = self.next_flag_id.saturating_add(1);
+        let owner_name = self.player_name(player);
+        if let Some(alliance) = self.alliances.get_mut(&alliance_id) {
+            alliance.flags.push(AllianceFlag {
+                id,
+                alliance_id,
+                owner: player,
+                owner_name,
+                pos,
+                created_tick: self.tick,
+            });
+        }
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.counters.flags_planted = city.counters.flags_planted.saturating_add(1);
+        }
+        self.notify(player, "alliance", "notify.flag_planted", id);
+        Ok(id)
+    }
+
+    pub fn claim_quest(&mut self, player: PlayerId, quest_id: u32) -> Result<(), TnsError> {
+        let def = QUESTS
+            .iter()
+            .find(|q| q.id == quest_id)
+            .ok_or(TnsError::UnknownQuest)?;
+        let (progress, already) = {
+            let city = self
+                .cities
+                .get(&player)
+                .ok_or(TnsError::UnknownPlayer(player.0))?;
+            (
+                city.counters.value(def.metric).min(def.target),
+                city.claimed_quests.contains(&quest_id),
+            )
+        };
+        if already {
+            return Err(TnsError::QuestAlreadyClaimed);
+        }
+        if progress < def.target {
+            return Err(TnsError::QuestNotComplete);
+        }
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.claimed_quests.push(quest_id);
+            for (kind, amount) in def.reward {
+                if amount > 0 {
+                    city.resources.add_capped(kind, amount);
+                }
+            }
+            city.vip_points = city.vip_points.saturating_add(def.reward_vip);
+        }
+        self.notify(player, "quest", "notify.quest_claimed", u64::from(quest_id));
+        Ok(())
+    }
+
+    pub fn claim_event(&mut self, player: PlayerId, event_id: u32) -> Result<(), TnsError> {
+        let event = self
+            .world_events
+            .iter()
+            .find(|e| e.id == event_id)
+            .cloned()
+            .ok_or(TnsError::UnknownEvent)?;
+        if self.tick < event.ends_tick {
+            return Err(TnsError::EventNotClaimable);
+        }
+        {
+            let city = self
+                .cities
+                .get(&player)
+                .ok_or(TnsError::UnknownPlayer(player.0))?;
+            if city.claimed_events.contains(&event_id) {
+                return Err(TnsError::EventAlreadyClaimed);
+            }
+        }
+        if let Some(city) = self.cities.get_mut(&player) {
+            city.claimed_events.push(event_id);
+            if event.reward_food > 0 {
+                city.resources
+                    .add_capped(ResourceKind::Food, event.reward_food);
+            }
+            if event.reward_gold > 0 {
+                city.resources
+                    .add_capped(ResourceKind::Gold, event.reward_gold);
+            }
+            city.vip_points = city.vip_points.saturating_add(event.reward_vip);
+        }
+        self.notify(player, "event", "notify.event_claimed", u64::from(event_id));
+        Ok(())
     }
 
     #[must_use]
@@ -1185,6 +2234,7 @@ impl SimState {
         self.seed_commanders(player_id);
         self.seed_camps();
         self.seed_social(player_id);
+        self.seed_world();
         self.cities
             .get_mut(&player_id)
             .expect("player city exists after insert")
@@ -1206,18 +2256,30 @@ impl SimState {
     }
 
     pub fn train_commander(&mut self, player: PlayerId, commander: u32) -> Result<(), TnsError> {
-        let city = self
-            .cities
-            .get_mut(&player)
-            .ok_or(TnsError::UnknownPlayer(player.0))?;
-        let c = self
-            .commanders
-            .get_mut(&commander)
-            .ok_or(TnsError::UnknownCommander)?;
-        if c.owner != player {
-            return Err(TnsError::CommanderNotOwned);
+        let new_level: u8;
+        {
+            let city = self
+                .cities
+                .get_mut(&player)
+                .ok_or(TnsError::UnknownPlayer(player.0))?;
+            let c = self
+                .commanders
+                .get_mut(&commander)
+                .ok_or(TnsError::UnknownCommander)?;
+            if c.owner != player {
+                return Err(TnsError::CommanderNotOwned);
+            }
+            c.train(&mut city.resources)?;
+            city.counters.commanders_trained = city.counters.commanders_trained.saturating_add(1);
+            new_level = c.level;
         }
-        c.train(&mut city.resources)
+        self.notify(
+            player,
+            "commander",
+            "notify.commander_trained",
+            u64::from(new_level),
+        );
+        Ok(())
     }
 
     pub fn upgrade_commander_skill(
@@ -1308,31 +2370,50 @@ impl SimState {
     pub fn active_march_count(&self, player: PlayerId) -> usize {
         self.marches
             .values()
-            .filter(|m| m.owner == player && m.state == MarchState::Outbound)
+            .filter(|m| m.owner == player && m.state != MarchState::Arrived)
             .count()
     }
 
     /// Begin a building upgrade: spend resources, start timer.
     pub fn start_upgrade(&mut self, player: PlayerId, kind: BuildingKind) -> Result<(), TnsError> {
         let tick = self.tick;
+        let vip_level = self
+            .cities
+            .get(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?
+            .vip_level();
         let city = self
             .cities
             .get_mut(&player)
             .ok_or(TnsError::UnknownPlayer(player.0))?;
-        let building = city
-            .buildings
-            .get_mut(&kind)
-            .ok_or(TnsError::UnknownBuilding)?;
-        if building.upgrade.is_some() {
+        let building = city.buildings.get(&kind).ok_or(TnsError::UnknownBuilding)?;
+        if building.upgrade.is_some() || city.build_queue.iter().any(|q| q.building == kind) {
             return Err(TnsError::BuildingBusy);
         }
         if building.level >= MAX_BUILDING_LEVEL {
             return Err(TnsError::MaxBuildingLevel);
         }
         let target_level = building.level + 1;
+        let any_active = city.buildings.values().any(|b| b.upgrade.is_some());
+        let will_queue = any_active || !city.build_queue.is_empty();
+        if will_queue && city.build_queue.len() >= MAX_BUILD_QUEUE {
+            return Err(TnsError::BuildQueueFull);
+        }
         let cost = kind.upgrade_cost(target_level);
         city.resources.spend_many(&cost)?;
-        building.upgrade = Some(Timer::new(tick, kind.upgrade_ticks(target_level)));
+        if will_queue {
+            city.build_queue.push(BuildQueueItem {
+                building: kind,
+                target_level,
+            });
+            return Ok(());
+        }
+        let base = kind.upgrade_ticks(target_level);
+        let dur = (base * 100 / (100 + u32::from(vip_level))).max(1);
+        if let Some(b) = city.buildings.get_mut(&kind) {
+            b.upgrade = Some(Timer::new(tick, dur));
+        }
+        self.maybe_create_help_request(player, "build", kind.key(), dur);
         Ok(())
     }
 
@@ -1355,6 +2436,9 @@ impl SimState {
         if self.active_march_count(player) >= self.config.max_marches_per_player as usize {
             return Err(TnsError::MarchLimitReached);
         }
+        let mut kind = MarchKind::Patrol;
+        let mut node_id: Option<u32> = None;
+        let mut cargo_kind: Option<ResourceKind> = None;
         if let Some(camp) = self.camp_at(to) {
             if camp.is_defeated() {
                 return Err(TnsError::CampAlreadyCleared);
@@ -1362,15 +2446,40 @@ impl SimState {
             if self.battles.values().any(|b| b.camp_id == camp.id) {
                 return Err(TnsError::CampUnderAttack);
             }
+            kind = MarchKind::Attack;
+        } else if let Some(node) = self.resource_nodes.values().find(|n| n.pos == to) {
+            if node.remaining == 0 {
+                return Err(TnsError::NodeDepleted);
+            }
+            if self.marches.values().any(|m| {
+                m.node_id == Some(node.id)
+                    && matches!(m.state, MarchState::Outbound | MarchState::Gathering)
+            }) {
+                return Err(TnsError::NodeUnderGather);
+            }
+            kind = MarchKind::Gather;
+            node_id = Some(node.id);
+            cargo_kind = Some(node.kind);
         }
         let commander = self.active_commander.get(&player).copied();
+        let speed_base = commander
+            .and_then(|cid| self.commanders.get(&cid))
+            .map_or(5_000, |c| c.derived_stats().3.max(1));
+        let vip_level = self
+            .cities
+            .get(&player)
+            .map_or(0, |c| u64::from(c.vip_level()));
+        let speed_milli = (u64::from(DEFAULT_SPEED_MILLI_TILES_PER_TICK) * speed_base / 5_000)
+            .max(100)
+            .saturating_mul(100 + vip_level)
+            / 100;
         let city = self
             .cities
             .get_mut(&player)
             .ok_or(TnsError::UnknownPlayer(player.0))?;
         city.troops.subtract(&troops)?;
         let dist = distance_milli(from, to);
-        let ticks = travel_ticks(dist, DEFAULT_SPEED_MILLI_TILES_PER_TICK);
+        let ticks = travel_ticks(dist, speed_milli.max(1) as u32);
         let id = self.next_march_id;
         self.next_march_id += 1;
         let march = March {
@@ -1379,51 +2488,331 @@ impl SimState {
             from,
             to,
             troops,
-            speed_milli_per_tick: DEFAULT_SPEED_MILLI_TILES_PER_TICK,
+            speed_milli_per_tick: speed_milli.min(u64::from(u32::MAX)) as u32,
             depart_tick: self.tick,
             arrive_tick: self.tick + ticks,
             state: MarchState::Outbound,
             commander,
+            kind,
+            node_id,
+            cargo_kind,
+            cargo_amount: 0,
         };
         self.marches.insert(id, march);
         Ok(id)
     }
 
-    /// Advance one fixed tick: production, timers, march arrivals.
+    /// Advance one fixed tick: production, timers, queues, gathering, help,
+    /// march arrivals and real-time battles.
     pub fn advance_tick(&mut self) -> Vec<SimEvent> {
         self.tick += 1;
         let now = self.tick;
         let mut events = Vec::new();
+        let active_event_kind = self.active_event().map(|e| e.kind);
+        let starting_events: Vec<u32> = self
+            .world_events
+            .iter()
+            .filter(|e| e.starts_tick == now)
+            .map(|e| e.id)
+            .collect();
+        let city_ids: Vec<PlayerId> = self.cities.keys().copied().collect();
+        let mut completed_builds: Vec<(PlayerId, BuildingKind, u8)> = Vec::new();
+        let mut completed_training: Vec<(PlayerId, TroopArm, u32)> = Vec::new();
+        let mut queued_starts: Vec<(PlayerId, BuildingKind, u32)> = Vec::new();
 
-        // Production into caps (paused while a building is upgrading).
-        for city in self.cities.values_mut() {
-            for building in city.buildings.values() {
-                if let Some((kind, amount)) = building.production_per_tick() {
-                    city.resources.add_capped(kind, amount);
+        for pid in &city_ids {
+            let vip_level = self.cities.get(pid).map_or(0, CityState::vip_level);
+            let econ_bonus = self.alliance_bonus(*pid, 0, 2);
+            let pct = 100 + u64::from(vip_level) + econ_bonus;
+            if let Some(city) = self.cities.get_mut(pid) {
+                // Production into caps (paused while a building is upgrading).
+                for building in city.buildings.values() {
+                    if let Some((kind, amount)) = building.production_per_tick() {
+                        let boosted = if pct == 100 {
+                            amount
+                        } else {
+                            (amount.saturating_mul(pct) / 100).max(1)
+                        };
+                        city.resources.add_capped(kind, boosted);
+                    }
+                }
+                // Building upgrade timers.
+                for building in city.buildings.values_mut() {
+                    let done = building
+                        .upgrade
+                        .as_ref()
+                        .is_some_and(|timer| timer.is_done(now));
+                    if done {
+                        building.upgrade = None;
+                        building.level = building.level.saturating_add(1).min(MAX_BUILDING_LEVEL);
+                        completed_builds.push((*pid, building.kind, building.level));
+                    }
+                }
+                // Single build queue: start the next queued upgrade when free.
+                if !city.buildings.values().any(|b| b.upgrade.is_some())
+                    && !city.build_queue.is_empty()
+                {
+                    let item = city.build_queue.remove(0);
+                    if let Some(b) = city.buildings.get_mut(&item.building) {
+                        if b.level < item.target_level && b.upgrade.is_none() {
+                            let base = item.building.upgrade_ticks(item.target_level);
+                            let dur = (base * 100 / (100 + u32::from(vip_level))).max(1);
+                            b.upgrade = Some(Timer::new(now, dur));
+                            queued_starts.push((*pid, item.building, dur));
+                        }
+                    }
+                }
+                // Troop training queue (one batch at a time).
+                if let Some(item) = city.training_queue.first_mut() {
+                    item.remaining_ticks = item.remaining_ticks.saturating_sub(1);
+                }
+                let done_training = city
+                    .training_queue
+                    .first()
+                    .is_some_and(|item| item.remaining_ticks == 0);
+                if done_training {
+                    let item = city.training_queue.remove(0);
+                    item.arm.add_to(&mut city.troops, item.count);
+                    city.counters.troops_trained = city
+                        .counters
+                        .troops_trained
+                        .saturating_add(u64::from(item.count));
+                    completed_training.push((*pid, item.arm, item.count));
                 }
             }
         }
 
-        // Building upgrade timers.
-        for city in self.cities.values_mut() {
-            for building in city.buildings.values_mut() {
-                let done = building
-                    .upgrade
-                    .as_ref()
-                    .is_some_and(|timer| timer.is_done(now));
-                if done {
-                    building.upgrade = None;
-                    building.level = building.level.saturating_add(1).min(MAX_BUILDING_LEVEL);
-                    events.push(SimEvent::BuildingUpgraded {
-                        player_id: city.player_id,
-                        building: building.kind,
-                        level: building.level,
-                    });
+        for (pid, kind, level) in completed_builds {
+            events.push(SimEvent::BuildingUpgraded {
+                player_id: pid,
+                building: kind,
+                level,
+            });
+            if let Some(city) = self.cities.get_mut(&pid) {
+                city.counters.buildings_upgraded =
+                    city.counters.buildings_upgraded.saturating_add(1);
+            }
+            self.notify(pid, "build", "notify.building_upgraded", u64::from(level));
+        }
+        for (pid, arm, count) in completed_training {
+            events.push(SimEvent::TroopTrained {
+                player_id: pid,
+                arm,
+                count,
+            });
+            self.notify(pid, "training", "notify.training_done", u64::from(count));
+        }
+        for (pid, kind, dur) in queued_starts {
+            self.maybe_create_help_request(pid, "build", kind.key(), dur);
+        }
+        for eid in starting_events {
+            for pid in &city_ids {
+                self.notify(*pid, "event", "notify.event_started", u64::from(eid));
+            }
+        }
+
+        // Alliance help: NPC members help the player's own requests periodically.
+        if now % 4 == 0 {
+            for pid in &city_ids {
+                let Some(aid) = self.player_alliances.get(pid).copied() else {
+                    continue;
+                };
+                let req_ids: Vec<u64> = self
+                    .alliances
+                    .get(&aid)
+                    .map(|a| {
+                        a.help_requests
+                            .iter()
+                            .filter(|r| r.player_id == *pid && r.helpers < r.max_helpers)
+                            .map(|r| r.id)
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                for rid in req_ids {
+                    let mut applied = false;
+                    if let Some(city) = self.cities.get_mut(pid) {
+                        for b in city.buildings.values_mut() {
+                            if let Some(timer) = b.upgrade.as_mut() {
+                                if timer.duration_ticks > 1 {
+                                    timer.duration_ticks =
+                                        timer.duration_ticks.saturating_sub(1).max(1);
+                                    applied = true;
+                                }
+                                break;
+                            }
+                        }
+                        if !applied {
+                            if let Some(item) = city.training_queue.first_mut() {
+                                if item.remaining_ticks > 1 {
+                                    item.remaining_ticks =
+                                        item.remaining_ticks.saturating_sub(1).max(1);
+                                    applied = true;
+                                }
+                            }
+                        }
+                    }
+                    let done = if let Some(a) = self.alliances.get_mut(&aid) {
+                        if let Some(r) = a.help_requests.iter_mut().find(|r| r.id == rid) {
+                            r.helpers = r.helpers.saturating_add(1);
+                            r.helpers >= r.max_helpers
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    };
+                    if done {
+                        if let Some(a) = self.alliances.get_mut(&aid) {
+                            a.help_requests.retain(|r| r.id != rid);
+                        }
+                    }
+                    if applied {
+                        self.notify(*pid, "help", "notify.help_received", 1);
+                    }
                 }
             }
         }
 
-        // March arrivals: start battles at barbarian camps, otherwise arrive.
+        // Sync/prune alliance help requests against live timers.
+        let mut build_rem: BTreeMap<PlayerId, u32> = BTreeMap::new();
+        let mut train_rem: BTreeMap<PlayerId, u32> = BTreeMap::new();
+        for (pid, city) in &self.cities {
+            if let Some(rem) = city
+                .buildings
+                .values()
+                .filter_map(|b| b.upgrade.as_ref())
+                .map(|t| t.remaining_ticks(now))
+                .max()
+            {
+                build_rem.insert(*pid, rem);
+            }
+            if let Some(item) = city.training_queue.first() {
+                train_rem.insert(*pid, item.remaining_ticks);
+            }
+        }
+        for alliance in self.alliances.values_mut() {
+            for req in alliance.help_requests.iter_mut() {
+                if req.player_id.0 >= 9000 {
+                    // NPC help requests stay open until alliance members help.
+                    req.remaining_ticks = req.remaining_ticks.max(1);
+                } else if req.kind == "build" {
+                    req.remaining_ticks = build_rem.get(&req.player_id).copied().unwrap_or(0);
+                } else {
+                    req.remaining_ticks = train_rem.get(&req.player_id).copied().unwrap_or(0);
+                }
+            }
+            alliance.help_requests.retain(|req| req.remaining_ticks > 0);
+        }
+
+        // --- Marches: returning gather marches reach the city and deliver cargo ---
+        let returning_ids: Vec<u64> = self
+            .marches
+            .values()
+            .filter(|m| m.state == MarchState::Returning && now >= m.arrive_tick)
+            .map(|m| m.id)
+            .collect();
+        for march_id in returning_ids {
+            let Some(march) = self.marches.get(&march_id).cloned() else {
+                continue;
+            };
+            let mut added = 0u64;
+            if let (Some(kind), Some(city)) = (march.cargo_kind, self.cities.get_mut(&march.owner))
+            {
+                if march.cargo_amount > 0 {
+                    added = city.resources.add_capped(kind, march.cargo_amount);
+                    city.counters.resources_gathered =
+                        city.counters.resources_gathered.saturating_add(added);
+                }
+            }
+            if let Some(m) = self.marches.get_mut(&march_id) {
+                m.state = MarchState::Arrived;
+                m.cargo_amount = 0;
+            }
+            events.push(SimEvent::MarchArrived {
+                march_id,
+                player_id: march.owner,
+                at: march.to,
+            });
+            self.notify(march.owner, "gather", "notify.gather_done", added);
+        }
+
+        // --- Gathering marches collect from resource nodes each tick ---
+        let gather_ids: Vec<u64> = self
+            .marches
+            .values()
+            .filter(|m| m.state == MarchState::Gathering)
+            .map(|m| m.id)
+            .collect();
+        for march_id in gather_ids {
+            let Some(march) = self.marches.get(&march_id).cloned() else {
+                continue;
+            };
+            let mut finish = false;
+            let mut gained = 0u64;
+            let mut node_kind: Option<ResourceKind> = march.cargo_kind;
+            let mut node_pos = march.to;
+            if let Some(nid) = march.node_id {
+                let vip_level = u64::from(
+                    self.cities
+                        .get(&march.owner)
+                        .map_or(0, CityState::vip_level),
+                );
+                let tech_bonus = self.alliance_bonus(march.owner, 3, 4);
+                if let Some(node) = self.resource_nodes.get_mut(&nid) {
+                    let mut rate = 12 + u64::from(node.level) * 4 + vip_level * 2 + tech_bonus;
+                    if active_event_kind == Some(EventKind::GoldenGather) {
+                        rate = rate.saturating_mul(3) / 2;
+                    }
+                    let capacity = 300 + march.troops.total() * 2;
+                    let room = capacity.saturating_sub(march.cargo_amount);
+                    let take = rate.min(node.remaining).min(room);
+                    node.remaining -= take;
+                    gained = take;
+                    node_kind = Some(node.kind);
+                    node_pos = node.pos;
+                    if node.remaining == 0 {
+                        finish = true;
+                    }
+                } else {
+                    finish = true;
+                }
+            } else {
+                finish = true;
+            }
+            let cargo = march.cargo_amount.saturating_add(gained);
+            let capacity = 300 + march.troops.total() * 2;
+            let gather_elapsed = now.saturating_sub(march.arrive_tick);
+            if cargo >= capacity || gather_elapsed >= 25 {
+                finish = true;
+            }
+            if finish {
+                let ticks_back = travel_ticks(
+                    distance_milli(node_pos, march.from),
+                    march.speed_milli_per_tick.max(1),
+                );
+                if let Some(m) = self.marches.get_mut(&march_id) {
+                    m.cargo_amount = cargo;
+                    m.cargo_kind = node_kind;
+                    m.state = if cargo == 0 {
+                        MarchState::Arrived
+                    } else {
+                        MarchState::Returning
+                    };
+                    if cargo > 0 {
+                        let city_pos = m.from;
+                        m.from = node_pos;
+                        m.to = city_pos;
+                        m.depart_tick = now;
+                        m.arrive_tick = now + ticks_back;
+                    }
+                }
+            } else if let Some(m) = self.marches.get_mut(&march_id) {
+                m.cargo_amount = cargo;
+                m.cargo_kind = node_kind;
+            }
+        }
+
+        // --- Outbound march arrivals ---
         let arriving: Vec<u64> = self
             .marches
             .values()
@@ -1434,6 +2823,27 @@ impl SimState {
             let Some(march) = self.marches.get(&march_id).cloned() else {
                 continue;
             };
+            if march.kind == MarchKind::Gather {
+                let node_ok = march
+                    .node_id
+                    .and_then(|nid| self.resource_nodes.get(&nid))
+                    .is_some_and(|n| n.remaining > 0);
+                if node_ok {
+                    if let Some(m) = self.marches.get_mut(&march_id) {
+                        m.state = MarchState::Gathering;
+                    }
+                } else {
+                    if let Some(m) = self.marches.get_mut(&march_id) {
+                        m.state = MarchState::Arrived;
+                    }
+                    events.push(SimEvent::MarchArrived {
+                        march_id,
+                        player_id: march.owner,
+                        at: march.to,
+                    });
+                }
+                continue;
+            }
             let camp_id = self.camp_at(march.to).map(|c| c.id);
             if let Some(camp_id) = camp_id {
                 if self.camps.get(&camp_id).is_some_and(|c| !c.is_defeated())
@@ -1493,16 +2903,19 @@ impl SimState {
         }
 
         // Real-time battles advance one round per tick.
-        let battle_ids: Vec<u64> = self.battles.keys().copied().collect();
+        let mut battle_ids: Vec<u64> = self.battles.keys().copied().collect();
+        battle_ids.sort_unstable();
         for battle_id in battle_ids {
             let Some(mut battle) = self.battles.get(&battle_id).cloned() else {
                 continue;
             };
             battle.round += 1;
             let skill_round = battle.round % 3 == 0;
+            let military_bonus = self.alliance_bonus(battle.player_id, 1, 3);
+            let defense_bonus = self.alliance_bonus(battle.player_id, 2, 3);
             let atk_dmg = battle_damage(
                 &battle.attacker,
-                battle.attacker_attack,
+                battle.attacker_attack + military_bonus * 10,
                 skill_round,
                 battle.attacker_health,
             );
@@ -1510,7 +2923,7 @@ impl SimState {
                 &battle.defender,
                 u64::from(70 + battle.max_rounds),
                 false,
-                battle.attacker_health,
+                battle.attacker_health + defense_bonus * 100,
             );
             apply_losses(&mut battle.defender, atk_dmg);
             apply_losses(&mut battle.attacker, def_dmg);
@@ -1543,6 +2956,10 @@ impl SimState {
                 if victory {
                     loot_food = camp.loot_food;
                     loot_gold = camp.loot_gold;
+                    if active_event_kind == Some(EventKind::RoyalFair) {
+                        loot_food = loot_food.saturating_mul(3) / 2;
+                        loot_gold = loot_gold.saturating_mul(3) / 2;
+                    }
                     camp.troops = battle.defender;
                     camp.defeated_at_tick = Some(now);
                 } else if battle.round >= battle.max_rounds && !battle.defender.is_empty() {
@@ -1561,6 +2978,8 @@ impl SimState {
                     city.troops.cavalry =
                         city.troops.cavalry.saturating_add(battle.attacker.cavalry);
                     city.troops.siege = city.troops.siege.saturating_add(battle.attacker.siege);
+                    city.counters.battles_won = city.counters.battles_won.saturating_add(1);
+                    city.vip_points = city.vip_points.saturating_add(20);
                 }
             }
             if let Some(march) = self.marches.get_mut(&battle.march_id) {
@@ -1591,6 +3010,16 @@ impl SimState {
                 camp_id: battle.camp_id,
                 victory,
             });
+            if victory {
+                self.notify(battle.player_id, "battle", "notify.battle_won", loot_gold);
+            } else {
+                self.notify(
+                    battle.player_id,
+                    "battle",
+                    "notify.battle_lost",
+                    att_losses as u64,
+                );
+            }
         }
         events
     }
@@ -1633,24 +3062,29 @@ impl SimState {
         let buildings = city
             .buildings
             .values()
-            .map(|b| BuildingView {
-                kind: b.kind,
-                level: b.level,
-                upgrading: b.upgrade.is_some(),
-                upgrade_remaining_ticks: b
-                    .upgrade
-                    .map_or(0, |timer| timer.remaining_ticks(self.tick)),
-                upgrade_total_ticks: b.upgrade.map_or(0, |timer| timer.duration_ticks),
-                production_per_tick: b.production_per_tick().map_or(0, |(_, amount)| amount),
-                upgrade_cost: if b.level < MAX_BUILDING_LEVEL {
-                    b.kind
-                        .upgrade_cost(b.level + 1)
-                        .into_iter()
-                        .map(|(kind, amount)| ResourceAmountView { kind, amount })
-                        .collect()
-                } else {
-                    Vec::new()
-                },
+            .map(|b| {
+                let (px, py) = city.building_pos(b.kind);
+                BuildingView {
+                    kind: b.kind,
+                    level: b.level,
+                    pos_x: px,
+                    pos_y: py,
+                    upgrading: b.upgrade.is_some(),
+                    upgrade_remaining_ticks: b
+                        .upgrade
+                        .map_or(0, |timer| timer.remaining_ticks(self.tick)),
+                    upgrade_total_ticks: b.upgrade.map_or(0, |timer| timer.duration_ticks),
+                    production_per_tick: b.production_per_tick().map_or(0, |(_, amount)| amount),
+                    upgrade_cost: if b.level < MAX_BUILDING_LEVEL {
+                        b.kind
+                            .upgrade_cost(b.level + 1)
+                            .into_iter()
+                            .map(|(kind, amount)| ResourceAmountView { kind, amount })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
+                }
             })
             .collect();
         let marches = self
@@ -1659,14 +3093,19 @@ impl SimState {
             .filter(|m| m.owner == player)
             .map(|m| MarchView {
                 id: m.id,
+                kind: m.kind,
                 from: m.from,
                 to: m.to,
                 state: m.state,
                 depart_tick: m.depart_tick,
                 arrive_tick: m.arrive_tick,
                 progress_milli: m.progress_milli(self.tick),
+                speed_milli_per_tick: m.speed_milli_per_tick,
                 troops: m.troops,
                 commander: m.commander,
+                node_id: m.node_id,
+                cargo_kind: m.cargo_kind,
+                cargo_amount: m.cargo_amount,
             })
             .collect();
         let camps: Vec<CampView> = self
@@ -1730,6 +3169,197 @@ impl SimState {
             .filter(|c| c.owner == player)
             .map(|c| c.view(Some(c.id) == active))
             .collect();
+        let resource_nodes: Vec<ResourceNodeView> = self
+            .resource_nodes
+            .values()
+            .map(|n| ResourceNodeView {
+                id: n.id,
+                kind: n.kind,
+                x: n.pos.x,
+                y: n.pos.y,
+                level: n.level,
+                remaining: n.remaining,
+                max: n.max,
+            })
+            .collect();
+        let build_queue: Vec<BuildQueueView> = city
+            .build_queue
+            .iter()
+            .map(|q| BuildQueueView {
+                building: q.building,
+                target_level: q.target_level,
+            })
+            .collect();
+        let training_queue: Vec<TrainingQueueView> = city
+            .training_queue
+            .iter()
+            .map(|t| TrainingQueueView {
+                id: t.id,
+                arm: t.arm,
+                count: t.count,
+                remaining_ticks: t.remaining_ticks,
+                total_ticks: t.total_ticks,
+            })
+            .collect();
+        let quests: Vec<QuestView> = QUESTS
+            .iter()
+            .map(|q| {
+                let progress = city.counters.value(q.metric).min(q.target);
+                QuestView {
+                    id: q.id,
+                    title_key: q.title_key.to_owned(),
+                    desc_key: q.desc_key.to_owned(),
+                    metric: q.metric.key().to_owned(),
+                    progress,
+                    target: q.target,
+                    completed: progress >= q.target,
+                    claimed: city.claimed_quests.contains(&q.id),
+                    reward_food: q.reward[0].1,
+                    reward_wood: q.reward[1].1,
+                    reward_stone: q.reward[2].1,
+                    reward_gold: q.reward[3].1,
+                    reward_vip: q.reward_vip,
+                }
+            })
+            .collect();
+        let events_view: Vec<EventView> = self
+            .world_events
+            .iter()
+            .map(|e| {
+                let active = self.tick >= e.starts_tick && self.tick < e.ends_tick;
+                let completed = self.tick >= e.ends_tick;
+                EventView {
+                    id: e.id,
+                    kind: e.kind,
+                    starts_tick: e.starts_tick,
+                    ends_tick: e.ends_tick,
+                    active,
+                    completed,
+                    claimed: city.claimed_events.contains(&e.id),
+                    remaining_ticks: e.ends_tick.saturating_sub(self.tick),
+                    reward_food: e.reward_food,
+                    reward_gold: e.reward_gold,
+                    reward_vip: e.reward_vip,
+                }
+            })
+            .collect();
+        let vip_level = city.vip_level();
+        let next_threshold = VIP_THRESHOLDS
+            .get(usize::from(vip_level) + 1)
+            .copied()
+            .unwrap_or(*VIP_THRESHOLDS.last().unwrap_or(&0));
+        let vip = VipView {
+            points: city.vip_points,
+            level: vip_level,
+            max_level: (VIP_THRESHOLDS.len() - 1) as u8,
+            next_threshold,
+            production_bonus_pct: u64::from(vip_level),
+            build_speed_pct: u64::from(vip_level),
+            march_speed_pct: u64::from(vip_level),
+            gather_bonus_pct: u64::from(vip_level),
+        };
+        let notifications: Vec<NotificationView> = city
+            .notifications
+            .iter()
+            .rev()
+            .take(20)
+            .map(|n| NotificationView {
+                id: n.id,
+                tick: n.tick,
+                kind: n.kind.clone(),
+                text_key: n.text_key.clone(),
+                arg: n.arg,
+            })
+            .collect();
+        // Rankings: NPC governors + real players.
+        let mut gov_rows: Vec<(String, String, u64, bool, bool)> = Vec::new();
+        for alliance in self.alliances.values() {
+            for m in &alliance.members {
+                if m.npc {
+                    gov_rows.push((m.name.clone(), alliance.tag.clone(), m.power, false, true));
+                }
+            }
+            for m in &alliance.members {
+                if !m.npc && self.cities.contains_key(&m.player_id) {
+                    gov_rows.push((
+                        m.name.clone(),
+                        alliance.tag.clone(),
+                        self.member_power(m.player_id),
+                        m.player_id == player,
+                        false,
+                    ));
+                }
+            }
+        }
+        if !self.player_alliances.contains_key(&player) {
+            gov_rows.push((
+                self.player_name(player),
+                "—".to_owned(),
+                self.member_power(player),
+                true,
+                false,
+            ));
+        }
+        gov_rows.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        let governor_rankings: Vec<RankingEntryView> = gov_rows
+            .into_iter()
+            .enumerate()
+            .map(
+                |(idx, (name, tag, power, is_player, is_npc))| RankingEntryView {
+                    rank: idx as u32 + 1,
+                    name,
+                    alliance_tag: tag,
+                    power,
+                    is_player,
+                    is_npc,
+                },
+            )
+            .collect();
+        let mut ally_rows: Vec<&Alliance> = self.alliances.values().collect();
+        ally_rows.sort_by(|a, b| {
+            let pa: u64 = a.members.iter().map(|m| m.power).sum();
+            let pb: u64 = b.members.iter().map(|m| m.power).sum();
+            pb.cmp(&pa).then_with(|| a.id.cmp(&b.id))
+        });
+        let alliance_rankings: Vec<AllianceRankingView> = ally_rows
+            .into_iter()
+            .enumerate()
+            .map(|(idx, a)| AllianceRankingView {
+                rank: idx as u32 + 1,
+                id: a.id,
+                name: a.name.clone(),
+                tag: a.tag.clone(),
+                power: a.members.iter().map(|m| m.power).sum(),
+                member_count: a.members.len() as u32,
+            })
+            .collect();
+        let (my_tag, my_aid) = match my_alliance_id.and_then(|id| self.alliances.get(&id)) {
+            Some(a) => (a.tag.clone(), Some(a.id)),
+            None => ("—".to_owned(), None),
+        };
+        let keep_level = city.building(BuildingKind::Keep).map_or(1, |b| b.level);
+        let player_city = PlayerCityView {
+            name: self.player_name(player),
+            alliance_tag: my_tag,
+            alliance_id: my_aid,
+            x: PLAYER_CITY_POS.x,
+            y: PLAYER_CITY_POS.y,
+            level: keep_level,
+        };
+        let alliance_flags: Vec<AllianceFlagView> = self
+            .alliances
+            .values()
+            .flat_map(|a| {
+                a.flags.iter().map(move |f| AllianceFlagView {
+                    id: f.id,
+                    alliance_id: a.id,
+                    alliance_tag: a.tag.clone(),
+                    owner: f.owner_name.clone(),
+                    x: f.pos.x,
+                    y: f.pos.y,
+                })
+            })
+            .collect();
         Ok(SimSnapshot {
             protocol_version: PROTOCOL_VERSION,
             tick: self.tick,
@@ -1748,6 +3378,17 @@ impl SimState {
             chats,
             my_alliance_id,
             state_hash: format!("{:016x}", self.state_hash()),
+            resource_nodes,
+            build_queue,
+            training_queue,
+            quests,
+            events: events_view,
+            vip,
+            notifications,
+            governor_rankings,
+            alliance_rankings,
+            player_city,
+            alliance_flags,
         })
     }
 }
@@ -1765,6 +3406,8 @@ pub struct ResourceView {
 pub struct BuildingView {
     pub kind: BuildingKind,
     pub level: u8,
+    pub pos_x: u8,
+    pub pos_y: u8,
     pub upgrading: bool,
     pub upgrade_remaining_ticks: u32,
     pub upgrade_total_ticks: u32,
@@ -1783,14 +3426,138 @@ pub struct ResourceAmountView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MarchView {
     pub id: u64,
+    pub kind: MarchKind,
     pub from: WorldPos,
     pub to: WorldPos,
     pub state: MarchState,
     pub depart_tick: u64,
     pub arrive_tick: u64,
     pub progress_milli: u32,
+    pub speed_milli_per_tick: u32,
     pub troops: TroopCounts,
     pub commander: Option<u32>,
+    pub node_id: Option<u32>,
+    pub cargo_kind: Option<ResourceKind>,
+    pub cargo_amount: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceNodeView {
+    pub id: u32,
+    pub kind: ResourceKind,
+    pub x: i32,
+    pub y: i32,
+    pub level: u8,
+    pub remaining: u64,
+    pub max: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BuildQueueView {
+    pub building: BuildingKind,
+    pub target_level: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TrainingQueueView {
+    pub id: u64,
+    pub arm: TroopArm,
+    pub count: u32,
+    pub remaining_ticks: u32,
+    pub total_ticks: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QuestView {
+    pub id: u32,
+    pub title_key: String,
+    pub desc_key: String,
+    pub metric: String,
+    pub progress: u64,
+    pub target: u64,
+    pub completed: bool,
+    pub claimed: bool,
+    pub reward_food: u64,
+    pub reward_wood: u64,
+    pub reward_stone: u64,
+    pub reward_gold: u64,
+    pub reward_vip: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventView {
+    pub id: u32,
+    pub kind: EventKind,
+    pub starts_tick: u64,
+    pub ends_tick: u64,
+    pub active: bool,
+    pub completed: bool,
+    pub claimed: bool,
+    pub remaining_ticks: u64,
+    pub reward_food: u64,
+    pub reward_gold: u64,
+    pub reward_vip: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VipView {
+    pub points: u64,
+    pub level: u8,
+    pub max_level: u8,
+    pub next_threshold: u64,
+    pub production_bonus_pct: u64,
+    pub build_speed_pct: u64,
+    pub march_speed_pct: u64,
+    pub gather_bonus_pct: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotificationView {
+    pub id: u64,
+    pub tick: u64,
+    pub kind: String,
+    pub text_key: String,
+    pub arg: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RankingEntryView {
+    pub rank: u32,
+    pub name: String,
+    pub alliance_tag: String,
+    pub power: u64,
+    pub is_player: bool,
+    pub is_npc: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllianceRankingView {
+    pub rank: u32,
+    pub id: u32,
+    pub name: String,
+    pub tag: String,
+    pub power: u64,
+    pub member_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerCityView {
+    pub name: String,
+    pub alliance_tag: String,
+    pub alliance_id: Option<u32>,
+    pub x: i32,
+    pub y: i32,
+    pub level: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AllianceFlagView {
+    pub id: u64,
+    pub alliance_id: u32,
+    pub alliance_tag: String,
+    pub owner: String,
+    pub x: i32,
+    pub y: i32,
 }
 
 /// Authoritative snapshot sent to the client.
@@ -1813,6 +3580,17 @@ pub struct SimSnapshot {
     pub chats: Vec<ChatMessage>,
     pub my_alliance_id: Option<u32>,
     pub state_hash: String,
+    pub resource_nodes: Vec<ResourceNodeView>,
+    pub build_queue: Vec<BuildQueueView>,
+    pub training_queue: Vec<TrainingQueueView>,
+    pub quests: Vec<QuestView>,
+    pub events: Vec<EventView>,
+    pub vip: VipView,
+    pub notifications: Vec<NotificationView>,
+    pub governor_rankings: Vec<RankingEntryView>,
+    pub alliance_rankings: Vec<AllianceRankingView>,
+    pub player_city: PlayerCityView,
+    pub alliance_flags: Vec<AllianceFlagView>,
 }
 
 /// Typed client intent carried inside the versioned protocol.
@@ -1857,6 +3635,38 @@ pub enum GameIntent {
         channel: ChatChannel,
         text: String,
     },
+    PlaceBuilding {
+        building: BuildingKind,
+        pos_x: u8,
+        pos_y: u8,
+    },
+    TrainTroops {
+        arm: TroopArm,
+        count: u32,
+    },
+    ForgeEquipment {
+        commander: u32,
+        slot: u8,
+    },
+    ClaimQuest {
+        quest: u32,
+    },
+    ClaimEvent {
+        event: u32,
+    },
+    DonateAlliance {
+        resource: ResourceKind,
+        amount: u64,
+    },
+    UpgradeAllianceTech {
+        tech: u8,
+    },
+    HelpAlliance {
+        request: u64,
+    },
+    PlantAllianceFlag {
+        pos: WorldPos,
+    },
 }
 
 impl GameIntent {
@@ -1875,6 +3685,15 @@ impl GameIntent {
             Self::JoinAlliance { .. } => "join_alliance",
             Self::LeaveAlliance => "leave_alliance",
             Self::SendChat { .. } => "send_chat",
+            Self::PlaceBuilding { .. } => "place_building",
+            Self::TrainTroops { .. } => "train_troops",
+            Self::ForgeEquipment { .. } => "forge_equipment",
+            Self::ClaimQuest { .. } => "claim_quest",
+            Self::ClaimEvent { .. } => "claim_event",
+            Self::DonateAlliance { .. } => "donate_alliance",
+            Self::UpgradeAllianceTech { .. } => "upgrade_alliance_tech",
+            Self::HelpAlliance { .. } => "help_alliance",
+            Self::PlantAllianceFlag { .. } => "plant_alliance_flag",
         }
     }
 }
@@ -1940,6 +3759,46 @@ impl SimState {
             }
             GameIntent::SendChat { channel, text } => {
                 self.send_chat(player, *channel, text)?;
+                Ok(Vec::new())
+            }
+            GameIntent::PlaceBuilding {
+                building,
+                pos_x,
+                pos_y,
+            } => {
+                self.place_building(player, *building, *pos_x, *pos_y)?;
+                Ok(Vec::new())
+            }
+            GameIntent::TrainTroops { arm, count } => {
+                self.start_training(player, *arm, *count)?;
+                Ok(Vec::new())
+            }
+            GameIntent::ForgeEquipment { commander, slot } => {
+                self.forge_commander_equipment(player, *commander, *slot)?;
+                Ok(Vec::new())
+            }
+            GameIntent::ClaimQuest { quest } => {
+                self.claim_quest(player, *quest)?;
+                Ok(Vec::new())
+            }
+            GameIntent::ClaimEvent { event } => {
+                self.claim_event(player, *event)?;
+                Ok(Vec::new())
+            }
+            GameIntent::DonateAlliance { resource, amount } => {
+                self.donate_alliance(player, *resource, *amount)?;
+                Ok(Vec::new())
+            }
+            GameIntent::UpgradeAllianceTech { tech } => {
+                self.upgrade_alliance_tech(player, *tech)?;
+                Ok(Vec::new())
+            }
+            GameIntent::HelpAlliance { request } => {
+                self.help_alliance(player, *request)?;
+                Ok(Vec::new())
+            }
+            GameIntent::PlantAllianceFlag { pos } => {
+                self.plant_alliance_flag(player, *pos)?;
                 Ok(Vec::new())
             }
         }

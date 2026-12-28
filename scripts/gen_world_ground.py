@@ -135,33 +135,33 @@ def main():
         return a_col * (1.0 - t[..., None]) + b_col * t[..., None]
 
     # Palette columns (linear-ish sRGB floats 0..1).
-    deep = np.array([0.020, 0.100, 0.175], dtype=np.float32)
-    deep_hi = np.array([0.050, 0.195, 0.270], dtype=np.float32)
-    shallow = np.array([0.105, 0.375, 0.385], dtype=np.float32)
-    river = np.array([0.070, 0.275, 0.340], dtype=np.float32)
-    foam = np.array([0.820, 0.930, 0.900], dtype=np.float32)
+    deep = np.array([0.015, 0.190, 0.360], dtype=np.float32)
+    deep_hi = np.array([0.035, 0.335, 0.510], dtype=np.float32)
+    shallow = np.array([0.070, 0.620, 0.660], dtype=np.float32)
+    river = np.array([0.050, 0.470, 0.620], dtype=np.float32)
+    foam = np.array([0.900, 0.980, 0.950], dtype=np.float32)
 
-    sand_a = np.array([0.585, 0.415, 0.235], dtype=np.float32)
-    sand_b = np.array([0.835, 0.685, 0.410], dtype=np.float32)
-    grass_dark = np.array([0.075, 0.195, 0.100], dtype=np.float32)
-    grass_mid = np.array([0.175, 0.335, 0.150], dtype=np.float32)
-    grass_warm = np.array([0.330, 0.410, 0.185], dtype=np.float32)
-    grass_dry = np.array([0.520, 0.455, 0.265], dtype=np.float32)
-    rock_dark = np.array([0.205, 0.185, 0.165], dtype=np.float32)
-    rock_mid = np.array([0.410, 0.360, 0.290], dtype=np.float32)
-    rock_hi = np.array([0.640, 0.570, 0.450], dtype=np.float32)
-    snow = np.array([0.900, 0.920, 0.940], dtype=np.float32)
-    road_a = np.array([0.545, 0.435, 0.285], dtype=np.float32)
-    road_b = np.array([0.760, 0.635, 0.435], dtype=np.float32)
+    sand_a = np.array([0.640, 0.420, 0.195], dtype=np.float32)
+    sand_b = np.array([0.955, 0.760, 0.400], dtype=np.float32)
+    grass_dark = np.array([0.035, 0.255, 0.095], dtype=np.float32)
+    grass_mid = np.array([0.085, 0.480, 0.155], dtype=np.float32)
+    grass_warm = np.array([0.245, 0.580, 0.190], dtype=np.float32)
+    grass_dry = np.array([0.500, 0.520, 0.190], dtype=np.float32)
+    rock_dark = np.array([0.190, 0.150, 0.145], dtype=np.float32)
+    rock_mid = np.array([0.390, 0.330, 0.290], dtype=np.float32)
+    rock_hi = np.array([0.660, 0.580, 0.470], dtype=np.float32)
+    snow = np.array([0.960, 0.970, 0.990], dtype=np.float32)
+    road_a = np.array([0.640, 0.450, 0.245], dtype=np.float32)
+    road_b = np.array([0.930, 0.760, 0.450], dtype=np.float32)
 
     col = np.zeros((out_h, out_w, 3), dtype=np.float32)
 
     # --- water base ---
     water_t = np.clip(masks[1] + masks[2] + 0.0, 0, 1)
     deep_col = mix(deep, deep_hi, np.clip(n_mid * 0.85 + n_low * 0.3, 0, 1))
-    wave = 0.5 + 0.5 * np.sin((iso_x * 0.032 + iso_y * 0.065) + n_low * 6.5)
-    deep_col = mix(deep_col, deep_hi, np.clip((wave - 0.78) * 1.5, 0, 0.15))
-    shallow_col = mix(shallow, foam, np.clip((wave - 0.80) * 1.4, 0, 0.11))
+    wave = 0.5 + 0.5 * np.sin((iso_x * 0.024 + iso_y * 0.040) + n_low * 8.5 + n_mid * 2.2)
+    deep_col = mix(deep_col, deep_hi, np.clip((wave - 0.72) * 1.2, 0, 0.12))
+    shallow_col = mix(shallow, foam, np.clip((wave - 0.88) * 1.2, 0, 0.06))
     water_col = mix(deep_col, shallow_col, np.clip(masks[1] * 1.4 + masks[2] * 0.9, 0, 1))
 
     # --- land base: grass / sand / rock blended continuously ---
@@ -172,33 +172,49 @@ def main():
     # meadow wildflower flecks + grass tufts (tiny warm/green specks)
     rng = np.random.default_rng(77)
     speck = rng.random(shape, dtype=np.float32)
-    flow = np.clip((n_med - 0.42) * 2.0, 0, 1) * (speck > 0.992)
-    grass_col = mix(grass_col, np.array([0.88, 0.78, 0.42], dtype=np.float32), np.clip(flow * 1.6, 0, 0.8))
+    flow = np.clip((n_med - 0.34) * 2.2, 0, 1) * (speck > 0.986)
+    flow_col = np.where((rng.random(shape) > 0.5)[..., None],
+                        np.array([0.99, 0.56, 0.50], dtype=np.float32),
+                        np.array([1.0, 0.86, 0.38], dtype=np.float32))
+    grass_col = mix(grass_col, flow_col, np.clip(flow * 1.5, 0, 0.85))
     tuft = (speck < 0.022).astype(np.float32) * np.clip(0.4 + n_mid, 0, 1)
     grass_col = mix(grass_col, np.array([0.46, 0.56, 0.24], dtype=np.float32), tuft * 0.55)
     # Clustered darker foliage blotches + sunlit blade strokes give painted depth.
     blotch = np.clip((smooth_noise(111, shape, (38, 60)) - 0.54) * 2.6, 0, 1)
-    grass_col = mix(grass_col, np.array([0.085, 0.215, 0.095], dtype=np.float32), blotch * 0.38)
+    grass_col = mix(grass_col, np.array([0.030, 0.220, 0.085], dtype=np.float32), blotch * 0.42)
     grass_col = grass_col * (0.86 + 0.28 * brush)[..., None]
     blades = np.clip((smooth_noise(112, shape, (150, 60)) - 0.60) * 2.8, 0, 1)
-    grass_col = mix(grass_col, np.array([0.50, 0.60, 0.26], dtype=np.float32), blades * 0.26)
+    grass_col = mix(grass_col, np.array([0.42, 0.74, 0.26], dtype=np.float32), blades * 0.30)
 
-    sand_col = mix(sand_a, sand_b, np.clip(0.30 + n_mid * 0.85 + (brush - 0.5) * 0.35, 0, 1))
+    sand_col = mix(sand_a, sand_b, np.clip(0.32 + n_mid * 0.80 + (brush - 0.5) * 0.35, 0, 1))
     ripple = 0.5 + 0.5 * np.sin((iso_x * 0.055 + iso_y * 0.040) + n_low * 7.5 + n_med * 1.6)
     crest = np.clip((ripple - 0.72) * 2.4, 0, 1)
-    sand_col = sand_col * (0.955 + ripple * 0.065)[..., None]
-    sand_col = mix(sand_col, np.array([0.95, 0.84, 0.58], dtype=np.float32), crest * 0.10)
+    sand_col = sand_col * (0.93 + ripple * 0.10)[..., None]
+    sand_col = mix(sand_col, np.array([1.0, 0.84, 0.46], dtype=np.float32), crest * 0.16)
     grain_sand = np.clip((smooth_noise(115, shape, (180, 70)) - 0.58) * 2.4, 0, 1)
-    sand_col = sand_col * (0.94 + grain_sand * 0.12)[..., None]
+    sand_col = sand_col * (0.90 + grain_sand * 0.16)[..., None]
+    # lush grassy savanna patches + wild blooms breaking up the desert
+    savanna = np.clip((smooth_noise(121, shape, (18, 30)) - 0.20) * 2.8, 0, 1) * np.clip(0.62 + n_low * 0.7, 0, 1)
+    grass_patch = mix(np.array([0.06, 0.36, 0.12], dtype=np.float32), np.array([0.22, 0.58, 0.18], dtype=np.float32), np.clip(n_mid * 1.1, 0, 1))
+    bloom = ((speck > 0.990) & (n_med > 0.42)).astype(np.float32)
+    grass_patch = mix(grass_patch, np.array([1.0, 0.66, 0.42], dtype=np.float32), np.clip(bloom * 0.85, 0, 0.9))
+    sand_col = mix(sand_col, grass_patch, np.clip(savanna * 0.92, 0, 0.94))
+    # tiny dark-green scrub shrubs
+    scrub = np.clip((smooth_noise(123, shape, (95, 150)) - 0.66) * 3.8, 0, 1)
+    sand_col = mix(sand_col, np.array([0.05, 0.30, 0.10], dtype=np.float32), np.clip(scrub * 0.55, 0, 0.6))
 
     stratum = 0.5 + 0.5 * np.sin(elev * 0.55 + (n_med - 0.5) * 5.0 + iso_y * 0.012)
     rock_col = mix(rock_dark, rock_mid, np.clip(n_med * 1.05 + n_hi * 0.35 + (brush - 0.5) * 0.4, 0, 1))
     rock_col = mix(rock_col, rock_hi, np.clip((elev * 0.025 + n_hi - 0.58) * 1.8 + (stratum - 0.5) * 0.45, 0, 0.8))
-    cracks = np.clip((1.0 - np.abs(stratum - 0.5) * 6.0), 0, 1) * 0.20
+    cracks = np.clip((1.0 - np.abs(stratum - 0.5) * 6.0), 0, 1) * 0.10
     rock_col = rock_col * (1.0 - cracks)[..., None]
+    # mossy green highland cover so rocky terrain reads lush instead of dry
+    moss = np.clip((smooth_noise(131, shape, (22, 36)) - 0.34) * 2.6, 0, 1)
+    moss_col = mix(np.array([0.045, 0.29, 0.10], dtype=np.float32), np.array([0.22, 0.56, 0.17], dtype=np.float32), np.clip(n_mid * 1.2, 0, 1))
+    rock_col = mix(rock_col, moss_col, np.clip(moss * 0.66, 0, 0.72))
 
     land_col = grass_col.copy()
-    sand_w = np.clip((masks[3] * 1.5 + masks[4] * (np.clip((0.30 - n_low) * 1.6, 0, 0.5))) / np.maximum(masks[3] + masks[4], 1e-4), 0, 1)
+    sand_w = np.clip((masks[3] * 1.25 + masks[4] * (np.clip((0.26 - n_low) * 1.5, 0, 0.35))) / np.maximum(masks[3] + masks[4], 1e-4), 0, 1)
     land_col = mix(land_col, sand_col, np.clip(sand_w, 0, 1))
     rock_w = np.clip((masks[5] * 1.25 + masks[6] * 1.4) / np.maximum(masks[5] + masks[6] + masks[4], 1e-4), 0, 1)
     land_col = mix(land_col, rock_col, np.clip(rock_w, 0, 1))
@@ -310,11 +326,12 @@ def main():
     col[..., 2] -= grad * 0.018
     # filmic contrast + richer saturation + golden hour warmth
     col = np.clip(col, 0, 1.2)
-    col = (col - 0.5) * 1.12 + 0.5
+    col = (col - 0.5) * 1.14 + 0.5
     lum = col[..., 0:1] * 0.30 + col[..., 1:2] * 0.59 + col[..., 2:3] * 0.11
-    col = lum + (col - lum) * 1.16
-    col[..., 0] *= 1.035
-    col[..., 2] *= 0.965
+    col = lum + (col - lum) * 1.24
+    col[..., 0] *= 1.015
+    col[..., 1] *= 1.01
+    col[..., 2] *= 1.01
     # fine painterly grain
     grain_rng = np.random.default_rng(909)
     g1 = grain_rng.normal(0.0, 1.0, (out_h // 2, out_w // 2)).astype(np.float32)

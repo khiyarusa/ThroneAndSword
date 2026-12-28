@@ -83,6 +83,8 @@ jobs:
         run: bash scripts/playtest_stage08.sh
       - name: Automated slice end-to-end playtest (economy -> commander -> alliance -> battle)
         run: bash scripts/playtest_stage09.sh
+      - name: Automated parity playtest (placement, build/train queues, gathering, equipment, quests/events/VIP, alliance tech/help/flags, rankings)
+        run: bash scripts/playtest_parity.sh
       - name: Capture screenshots fa/en (real client, living motion)
         run: bash scripts/capture_screenshots.sh screenshots/stage-00
       - name: Capture stage-01 chronicle screenshots fa/en

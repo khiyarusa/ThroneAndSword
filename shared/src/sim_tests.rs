@@ -671,3 +671,245 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn build_queue_and_placement_flow() {
+    let mut sim = SimState::new();
+    let p = player();
+    // Placement validation and authoritative position in snapshot.
+    assert_eq!(
+        sim.place_building(p, BuildingKind::Farm, 1, 1),
+        Err(TnsError::InvalidPlacement)
+    );
+    assert_eq!(
+        sim.place_building(p, BuildingKind::Farm, 8, 3),
+        Err(TnsError::PlacementOccupied)
+    );
+    sim.place_building(p, BuildingKind::Farm, 5, 2).unwrap();
+    let snap = sim.snapshot(p).unwrap();
+    let farm_v = snap
+        .buildings
+        .iter()
+        .find(|b| b.kind == BuildingKind::Farm)
+        .unwrap();
+    assert_eq!((farm_v.pos_x, farm_v.pos_y), (5, 2));
+
+    // Single build queue: farm upgrade waits behind the keep.
+    sim.start_upgrade(p, BuildingKind::Keep).unwrap();
+    sim.start_upgrade(p, BuildingKind::Farm).unwrap();
+    assert_eq!(
+        sim.start_upgrade(p, BuildingKind::Farm),
+        Err(TnsError::BuildingBusy)
+    );
+    let city = sim.city(p).unwrap();
+    assert!(city.building(BuildingKind::Farm).unwrap().upgrade.is_none());
+    assert_eq!(city.build_queue.len(), 1);
+    sim.advance_ticks(60);
+    let city = sim.city(p).unwrap();
+    assert_eq!(city.building(BuildingKind::Keep).unwrap().level, 2);
+    assert!(city.building(BuildingKind::Farm).unwrap().upgrade.is_some());
+    sim.advance_ticks(40);
+    let city = sim.city(p).unwrap();
+    assert_eq!(city.building(BuildingKind::Farm).unwrap().level, 2);
+    assert!(city.build_queue.is_empty());
+}
+
+#[test]
+fn gathering_march_collects_and_returns() {
+    let mut sim = SimState::new();
+    let p = player();
+    let node = sim.resource_nodes.get(&1).unwrap().clone();
+    let food_before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    let troops = TroopCounts {
+        infantry: 20,
+        ..TroopCounts::default()
+    };
+    sim.start_march(p, PLAYER_CITY_POS, node.pos, troops)
+        .unwrap();
+    let mut delivered = false;
+    for _ in 0..220 {
+        let events = sim.advance_tick();
+        if events.iter().any(|e| {
+            matches!(
+                e,
+                SimEvent::MarchArrived { player_id, at, .. }
+                    if *player_id == p && *at == PLAYER_CITY_POS
+            )
+        }) {
+            delivered = true;
+            break;
+        }
+    }
+    assert!(delivered, "gather march should return and deliver");
+    let city = sim.city(p).unwrap();
+    assert!(city.counters.resources_gathered > 0);
+    assert!(sim.resource_nodes.get(&1).unwrap().remaining < node.max);
+    // Food grew from both gathering and passive production.
+    assert!(city.resources.amount(ResourceKind::Food) > food_before);
+    let snap = sim.snapshot(p).unwrap();
+    assert!(snap
+        .resource_nodes
+        .iter()
+        .any(|n| n.id == 1 && n.remaining < n.max));
+}
+
+#[test]
+fn troop_training_queue_completes() {
+    let mut sim = SimState::new();
+    let p = player();
+    let inf_before = sim.city(p).unwrap().troops.infantry;
+    let food_before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    sim.start_training(p, TroopArm::Infantry, 20).unwrap();
+    assert_eq!(
+        sim.start_training(p, TroopArm::Infantry, 0),
+        Err(TnsError::InvalidTraining)
+    );
+    let snap = sim.snapshot(p).unwrap();
+    assert_eq!(snap.training_queue.len(), 1);
+    assert_eq!(snap.training_queue[0].arm, TroopArm::Infantry);
+    assert!(sim.city(p).unwrap().resources.amount(ResourceKind::Food) < food_before);
+    sim.advance_ticks(20);
+    let city = sim.city(p).unwrap();
+    assert_eq!(city.troops.infantry, inf_before + 20);
+    assert!(city.training_queue.is_empty());
+    assert_eq!(city.counters.troops_trained, 20);
+}
+
+#[test]
+fn commander_equipment_has_real_effect() {
+    let mut sim = SimState::new();
+    let p = player();
+    let cid = 1u32;
+    let atk_before = sim.commanders.get(&cid).unwrap().derived_stats().0;
+    assert_eq!(
+        sim.forge_commander_equipment(p, cid, 3),
+        Err(TnsError::InvalidEquipmentSlot)
+    );
+    sim.forge_commander_equipment(p, cid, 0).unwrap();
+    let atk_after = sim.commanders.get(&cid).unwrap().derived_stats().0;
+    assert!(atk_after > atk_before);
+    let snap = sim.snapshot(p).unwrap();
+    let cv = snap.commanders.iter().find(|c| c.id == cid).unwrap();
+    assert_eq!(cv.equipment_levels[0], 1);
+    assert!(cv.attack > atk_before);
+}
+
+#[test]
+fn quests_events_vip_and_notifications_progress() {
+    let mut sim = SimState::new();
+    let p = player();
+    assert_eq!(sim.claim_quest(p, 1), Err(TnsError::QuestNotComplete));
+    // Finish a building upgrade -> quest 1 becomes claimable.
+    sim.start_upgrade(p, BuildingKind::Farm).unwrap();
+    sim.advance_ticks(40);
+    let snap = sim.snapshot(p).unwrap();
+    let q1 = snap.quests.iter().find(|q| q.id == 1).unwrap();
+    assert!(q1.completed && !q1.claimed);
+    let gold_before = sim.city(p).unwrap().resources.amount(ResourceKind::Gold);
+    sim.claim_quest(p, 1).unwrap();
+    assert_eq!(sim.claim_quest(p, 1), Err(TnsError::QuestAlreadyClaimed));
+    assert!(sim.city(p).unwrap().vip_points >= 40);
+    assert!(sim.city(p).unwrap().resources.amount(ResourceKind::Wood) > 0);
+    let _ = gold_before;
+    // VIP level increases and boosts production.
+    {
+        let city = sim.city_mut(p).unwrap();
+        city.vip_points = 20_000;
+        city.buildings.get_mut(&BuildingKind::Farm).unwrap().level = 10;
+    }
+    let before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    sim.advance_tick();
+    let after = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    // Farm level 10 produces 30/tick; VIP 9 => +9% => 32.
+    assert_eq!(after - before, 32);
+    // Events: claim only after end, once.
+    assert_eq!(sim.claim_event(p, 1), Err(TnsError::EventNotClaimable));
+    sim.advance_ticks(500);
+    let snap = sim.snapshot(p).unwrap();
+    assert!(snap.events.iter().any(|e| e.id == 2 && e.active));
+    assert!(snap
+        .events
+        .iter()
+        .any(|e| e.id == 1 && e.completed && !e.claimed));
+    sim.claim_event(p, 1).unwrap();
+    assert_eq!(sim.claim_event(p, 1), Err(TnsError::EventAlreadyClaimed));
+    let snap = sim.snapshot(p).unwrap();
+    assert!(!snap.notifications.is_empty());
+    assert!(!snap.governor_rankings.is_empty());
+    assert!(snap.governor_rankings.iter().any(|r| r.is_player));
+    assert!(!snap.alliance_rankings.is_empty());
+    assert_eq!(snap.alliance_flags.len(), 2);
+    assert_eq!(snap.player_city.x, PLAYER_CITY_POS.x);
+}
+
+#[test]
+fn alliance_tech_help_and_flags_work() {
+    let mut sim = SimState::new();
+    let p = player();
+    sim.join_alliance(p, 1).unwrap();
+    // Tech upgrade spends treasury and increments level.
+    let treasury_before = sim.alliances.get(&1).unwrap().treasury;
+    sim.upgrade_alliance_tech(p, 0).unwrap();
+    let alliance = sim.alliances.get(&1).unwrap();
+    assert_eq!(alliance.tech_levels[0], 1);
+    assert_eq!(alliance.treasury, treasury_before - 100);
+    // Donation adds merit and contribution.
+    sim.donate_alliance(p, ResourceKind::Gold, 100).unwrap();
+    assert!(sim.alliances.get(&1).unwrap().treasury > treasury_before - 100);
+    // Help an NPC request until complete.
+    for _ in 0..3 {
+        sim.help_alliance(p, 900_001).unwrap();
+    }
+    assert!(!sim
+        .alliances
+        .get(&1)
+        .unwrap()
+        .help_requests
+        .iter()
+        .any(|r| r.id == 900_001));
+    // Own request gets auto-help from NPCs over time.
+    sim.start_upgrade(p, BuildingKind::Keep).unwrap();
+    let own_req = sim
+        .alliances
+        .get(&1)
+        .unwrap()
+        .help_requests
+        .iter()
+        .find(|r| r.player_id == p)
+        .unwrap()
+        .id;
+    assert_eq!(sim.help_alliance(p, own_req), Err(TnsError::HelpOwnRequest));
+    let timer_before = sim
+        .city(p)
+        .unwrap()
+        .building(BuildingKind::Keep)
+        .unwrap()
+        .upgrade
+        .unwrap()
+        .duration_ticks;
+    sim.advance_ticks(25);
+    let timer_after = sim
+        .city(p)
+        .unwrap()
+        .building(BuildingKind::Keep)
+        .unwrap()
+        .upgrade
+        .map_or(0, |t| t.duration_ticks);
+    assert!(
+        timer_after < timer_before,
+        "NPC help should shorten the timer"
+    );
+    // Territory flags.
+    sim.plant_alliance_flag(p, WorldPos::new(21, 21)).unwrap();
+    assert_eq!(
+        sim.plant_alliance_flag(p, WorldPos::new(40, 40)),
+        Err(TnsError::AllianceFlagTooFar)
+    );
+    assert_eq!(
+        sim.plant_alliance_flag(p, WorldPos::new(21, 21)),
+        Err(TnsError::AllianceFlagTooClose)
+    );
+    let snap = sim.snapshot(p).unwrap();
+    assert_eq!(snap.alliance_flags.len(), 3);
+    assert!(snap.alliances[0].tech_levels[0] == 1);
+}

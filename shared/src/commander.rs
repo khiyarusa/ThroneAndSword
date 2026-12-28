@@ -10,6 +10,9 @@ pub const MAX_SKILL_LEVEL: u8 = 5;
 pub const SKILL_COUNT: usize = 4;
 pub const TALENT_COUNT: usize = 4;
 pub const TALENT_REQUIRED_STARS: [u8; TALENT_COUNT] = [0, 1, 2, 3];
+pub const EQUIPMENT_SLOTS: usize = 3;
+pub const MAX_EQUIPMENT_LEVEL: u8 = 5;
+pub const EQUIPMENT_SLOT_KEYS: [&str; EQUIPMENT_SLOTS] = ["weapon", "armor", "trinket"];
 pub const TRAIN_XP_GAIN: u64 = 80;
 
 /// Original first-slice royal commanders.
@@ -131,6 +134,8 @@ pub struct Commander {
     pub talent_points: u32,
     pub skill_levels: [u8; SKILL_COUNT],
     pub talents: [bool; TALENT_COUNT],
+    #[serde(default)]
+    pub equipment: [u8; EQUIPMENT_SLOTS],
 }
 
 #[must_use]
@@ -189,6 +194,7 @@ impl Commander {
             talent_points: 0,
             skill_levels: [1, 0, 0, 0],
             talents: [false; TALENT_COUNT],
+            equipment: [0; EQUIPMENT_SLOTS],
         }
     }
 
@@ -236,8 +242,15 @@ impl Commander {
             100 + lvl_bonus + star_bonus + skill_bonus + if self.talents[1] { 6 } else { 0 };
         let hp_pct =
             100 + lvl_bonus + star_bonus + skill_bonus + if self.talents[2] { 8 } else { 0 };
-        let speed_pct = 100 + if self.talents[3] { 5 } else { 0 };
-        let cap_pct = 100 + star_bonus / 2 + if self.talents[3] { 10 } else { 0 };
+        let equip_weapon = u64::from(self.equipment[0]);
+        let equip_armor = u64::from(self.equipment[1]);
+        let equip_trinket = u64::from(self.equipment[2]);
+        let atk_pct = atk_pct + equip_weapon * 8;
+        let def_pct = def_pct + equip_armor * 8;
+        let hp_pct = hp_pct + equip_armor * 5;
+        let speed_pct = 100 + if self.talents[3] { 5 } else { 0 } + equip_trinket * 6;
+        let cap_pct =
+            100 + star_bonus / 2 + if self.talents[3] { 10 } else { 0 } + equip_trinket * 6;
         (
             base_atk * atk_pct / 100,
             base_def * def_pct / 100,
@@ -245,6 +258,55 @@ impl Commander {
             base_speed * speed_pct / 100,
             base_cap * cap_pct / 100,
         )
+    }
+
+    /// Cost to forge the next tier of an equipment slot (slot 0 weapon,
+    /// 1 armor, 2 trinket). Tier 0 means empty.
+    #[must_use]
+    pub fn equipment_cost(&self, slot: u8) -> Option<Vec<(ResourceKind, u64)>> {
+        let idx = usize::from(slot);
+        if idx >= EQUIPMENT_SLOTS {
+            return None;
+        }
+        let next = u64::from(self.equipment[idx]) + 1;
+        if next > u64::from(MAX_EQUIPMENT_LEVEL) {
+            return None;
+        }
+        let mult = self.template.rarity_cost_multiplier();
+        Some(match idx {
+            0 => vec![
+                (ResourceKind::Wood, 60 * next * mult),
+                (ResourceKind::Gold, 40 * next * mult),
+            ],
+            1 => vec![
+                (ResourceKind::Stone, 70 * next * mult),
+                (ResourceKind::Gold, 35 * next * mult),
+            ],
+            _ => vec![
+                (ResourceKind::Food, 50 * next * mult),
+                (ResourceKind::Gold, 45 * next * mult),
+            ],
+        })
+    }
+
+    pub fn forge_equipment(
+        &mut self,
+        slot: u8,
+        resources: &mut ResourcePool,
+    ) -> Result<(), TnsError> {
+        let idx = usize::from(slot);
+        if idx >= EQUIPMENT_SLOTS {
+            return Err(TnsError::InvalidEquipmentSlot);
+        }
+        if self.equipment[idx] >= MAX_EQUIPMENT_LEVEL {
+            return Err(TnsError::EquipmentMaxLevel);
+        }
+        let cost = self
+            .equipment_cost(slot)
+            .ok_or(TnsError::InvalidEquipmentSlot)?;
+        resources.spend_many(&cost)?;
+        self.equipment[idx] += 1;
+        Ok(())
     }
 
     pub fn train(&mut self, resources: &mut ResourcePool) -> Result<(), TnsError> {
@@ -369,6 +431,10 @@ pub struct CommanderView {
     pub star_required_level: u8,
     pub can_star_upgrade: bool,
     pub can_train: bool,
+    pub equipment_levels: Vec<u8>,
+    pub equipment_max_level: u8,
+    pub equipment_slots: Vec<String>,
+    pub equipment_next_costs: Vec<Vec<(String, u64)>>,
 }
 
 impl Commander {
@@ -435,6 +501,23 @@ impl Commander {
             star_required_level: star_requirement,
             can_star_upgrade: self.stars < MAX_COMMANDER_STARS && self.level >= star_requirement,
             can_train: self.level < MAX_COMMANDER_LEVEL,
+            equipment_levels: self.equipment.to_vec(),
+            equipment_max_level: MAX_EQUIPMENT_LEVEL,
+            equipment_slots: EQUIPMENT_SLOT_KEYS
+                .iter()
+                .map(|s| (*s).to_owned())
+                .collect(),
+            equipment_next_costs: (0..EQUIPMENT_SLOTS)
+                .map(|slot| {
+                    self.equipment_cost(slot as u8)
+                        .map(|cost| {
+                            cost.into_iter()
+                                .map(|(kind, amount)| (kind.key().to_owned(), amount))
+                                .collect()
+                        })
+                        .unwrap_or_default()
+                })
+                .collect(),
         }
     }
 }

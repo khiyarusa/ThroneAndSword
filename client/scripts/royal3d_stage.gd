@@ -40,6 +40,11 @@ var frozen_time: float = -1.0
 
 func begin_scene() -> Node3D:
 	# Fresh content root under the persistent camera/lights/environment.
+	var live_p: Array = []
+	for pv in _particles:
+		if is_instance_valid(pv):
+			live_p.append(pv)
+	_particles = live_p
 	if scene_root != null:
 		world.remove_child(scene_root)
 		scene_root.queue_free()
@@ -93,31 +98,32 @@ func setup(size_px: Vector2i, tier: String = "weak") -> void:
 	sun = DirectionalLight3D.new()
 	sun.name = "RoyalSun"
 	sun.rotation_degrees = Vector3(-50.0, -38.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.84)
-	sun.light_energy = 1.02
+	sun.light_color = Color(1.0, 0.87, 0.68)
+	sun.light_energy = 1.16
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 26.0
 	sun.shadow_bias = 0.05
+	sun.set("shadow_opacity", 0.82)
 	sun.shadow_normal_bias = 1.6
-	sun.light_specular = 0.6
+	sun.light_specular = 0.72
 	world.add_child(sun)
 	fill_light = DirectionalLight3D.new()
 	fill_light.name = "RoyalFill"
 	fill_light.rotation_degrees = Vector3(-26.0, 140.0, 0.0)
-	fill_light.light_color = Color(0.50, 0.62, 0.92)
-	fill_light.light_energy = 0.26
+	fill_light.light_color = Color(0.42, 0.66, 0.96)
+	fill_light.light_energy = 0.22
 	fill_light.shadow_enabled = false
 	world.add_child(fill_light)
 	env = WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.035, 0.060, 0.080, 1.0)
+	e.background_color = Color(0.045, 0.135, 0.205, 1.0)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.66, 0.74)
-	e.ambient_light_energy = 0.62
+	e.ambient_light_color = Color(0.50, 0.62, 0.86)
+	e.ambient_light_energy = 0.38
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
+	e.tonemap_exposure = 0.94
 	env.environment = e
 	world.add_child(env)
 	# Weak-tier shadow atlas cap (light memory + fill cost).
@@ -145,12 +151,14 @@ func freeze_at(t: float) -> void:
 			var std: StandardMaterial3D = mat
 			std.emission_energy_multiplier = 1.9 if std.emission_enabled else 1.0
 	for i in _particles.size():
-		var p: CPUParticles3D = _particles[i]
-		if is_instance_valid(p):
-			p.speed_scale = 0.0
-			p.use_fixed_seed = true
-			p.seed = 4242 + i
-			p.preprocess = 0.85
+		var pv = _particles[i]
+		if not is_instance_valid(pv):
+			continue
+		var p: CPUParticles3D = pv
+		p.speed_scale = 0.0
+		p.use_fixed_seed = true
+		p.seed = 4242 + i
+		p.preprocess = 0.85
 	if units != null:
 		units.set_time(t)
 
@@ -158,7 +166,7 @@ func freeze_at(t: float) -> void:
 func _build_materials() -> void:
 	var surf := ShaderMaterial.new()
 	surf.shader = load(SURFACE_SHADER)
-	surf.set_shader_parameter("roughness_base", 0.86)
+	surf.set_shader_parameter("roughness_base", 0.82)
 	surf.set_shader_parameter("grain_strength", 0.18)
 	surf.set_shader_parameter("course_scale", 4.0)
 	surf.set_shader_parameter("masonry_amount", 1.0)
@@ -166,15 +174,18 @@ func _build_materials() -> void:
 	var glaze := ShaderMaterial.new()
 	glaze.shader = load(GLAZE_SHADER)
 	glaze.set_shader_parameter("tile_scale", 7.0)
-	glaze.set_shader_parameter("gold_amount", 0.28)
+	glaze.set_shader_parameter("gold_amount", 0.32)
 	materials["glaze"] = glaze
 	var gold := StandardMaterial3D.new()
 	gold.albedo_color = Color(1, 1, 1)
 	gold.vertex_color_use_as_albedo = true
 	gold.vertex_color_is_srgb = true
-	gold.metallic = 0.72
-	gold.roughness = 0.32
-	gold.metallic_specular = 0.62
+	gold.metallic = 0.35
+	gold.roughness = 0.26
+	gold.metallic_specular = 0.92
+	gold.emission_enabled = true
+	gold.emission = Color(0.50, 0.32, 0.05)
+	gold.emission_energy_multiplier = 0.24
 	materials["gold"] = gold
 	var emissive := StandardMaterial3D.new()
 	emissive.albedo_color = Color(1.0, 0.86, 0.55)
@@ -182,12 +193,15 @@ func _build_materials() -> void:
 	emissive.vertex_color_is_srgb = true
 	emissive.emission_enabled = true
 	emissive.emission = Color(1.0, 0.62, 0.22)
-	emissive.emission_energy_multiplier = 1.9
+	emissive.emission_energy_multiplier = 2.0
 	emissive.roughness = 0.5
 	materials["emissive"] = emissive
 	var water := ShaderMaterial.new()
 	water.shader = load(WATER_SHADER)
 	materials["water"] = water
+	var enamel := ShaderMaterial.new()
+	enamel.shader = load("res://assets/3d/royal_enamel.gdshader")
+	materials["enamel"] = enamel
 	for k in materials.keys():
 		_track_material(materials[k])
 	# Painted matte / satin buckets (foliage, fabric, figures) keep vertex paint
@@ -204,16 +218,16 @@ func _build_materials() -> void:
 		_track_material(sm)
 	# Wind-animated royal flag buckets (one shared cloth shader per faction colour).
 	for fp in [
-		["flag_crimson", Color(0.55, 0.08, 0.10), Color(0.88, 0.68, 0.26), 0.0],
-		["flag_navy", Color(0.07, 0.12, 0.22), Color(0.88, 0.68, 0.26), 1.7],
-		["flag_turq", Color(0.10, 0.42, 0.44), Color(0.88, 0.68, 0.26), 3.1],
+		["flag_crimson", Color(0.78, 0.06, 0.10), Color(1.0, 0.78, 0.26), 0.0],
+		["flag_navy", Color(0.08, 0.20, 0.62), Color(1.0, 0.78, 0.26), 1.7],
+		["flag_turq", Color(0.04, 0.60, 0.64), Color(1.0, 0.78, 0.26), 3.1],
 	]:
 		var fm := ShaderMaterial.new()
 		fm.shader = load(FLAG_SHADER)
 		fm.set_shader_parameter("cloth_color", fp[1])
 		fm.set_shader_parameter("trim_color", fp[2])
 		fm.set_shader_parameter("phase", fp[3])
-		fm.set_shader_parameter("wave_amp", 0.11)
+		fm.set_shader_parameter("wave_amp", 0.16)
 		materials[str(fp[0])] = fm
 		_track_material(fm)
 	scene_root = null

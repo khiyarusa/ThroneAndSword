@@ -7,12 +7,15 @@ const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
 ## atlas draws, pooled motion, weak-phone friendly.
 
 signal building_selected(kind: String)
+signal place_requested(tile: Vector2i)
 
 const GROUND_ATLAS := "res://assets/city/city_ground_atlas.png"
 const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
 const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
 
 var stage3d = null
+var place_mode_kind: String = ""
+var _pos_signature: String = ""
 var use_3d: bool = true
 var _3d_ready: bool = false
 const GROUND_META := "res://assets/city/city_ground_atlas.json"
@@ -207,6 +210,24 @@ func _update_3d_life(_delta: float) -> void:
 func update_snapshot(data: Dictionary) -> void:
     sim_data = data
     _parse_buildings()
+    var sig := ""
+    for kind in ["keep", "farm", "lumber_mill", "quarry", "gold_mine", "barracks"]:
+        if building_states.has(kind):
+            sig += "%s:%s,%s;" % [kind, str(building_states[kind].get("pos_x", 0)), str(building_states[kind].get("pos_y", 0))]
+    if sig != _pos_signature:
+        _pos_signature = sig
+        _apply_building_positions()
+        if _3d_ready:
+            rebuild_3d()
+    queue_redraw()
+
+
+func rebuild_3d() -> void:
+    if stage3d != null:
+        stage3d.queue_free()
+        stage3d = null
+    _3d_ready = false
+    ensure_3d()
     queue_redraw()
 
 
@@ -230,6 +251,8 @@ func _parse_buildings() -> void:
         if kind == "":
             continue
         building_states[kind] = {
+            "pos_x": float(b.get("pos_x", 0)),
+            "pos_y": float(b.get("pos_y", 0)),
             "level": int(b.get("level", 1)),
             "upgrading": bool(b.get("upgrading", false)),
             "remaining_ms": int(b.get("upgrade_remaining_ticks", 0)) * 250,
@@ -237,6 +260,19 @@ func _parse_buildings() -> void:
             "production_per_sec": int(b.get("production_per_tick", 0)) * 4,
             "upgrade_cost": b.get("upgrade_cost", []),
         }
+
+
+func _apply_building_positions() -> void:
+    for kind in building_objects.keys():
+        if building_states.has(kind):
+            var st: Dictionary = building_states[kind]
+            var px := float(st.get("pos_x", 0.0))
+            var py := float(st.get("pos_y", 0.0))
+            if px > 0.0 and py > 0.0:
+                var obj: Dictionary = building_objects[kind]
+                obj["x"] = px
+                obj["y"] = py
+                obj["depth"] = px + py
 
 
 func _ground_kind_at(x: int, y: int) -> int:
@@ -376,6 +412,7 @@ func _build_city_layout() -> void:
     ]
     for pr in props:
         _add_obj("prop_" + str(pr[0]), str(pr[0]), "props", float(pr[1]), float(pr[2]), float(pr[3]), false, false)
+    _apply_building_positions()
     objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         if absf(float(a["depth"]) - float(b["depth"])) < 0.001:
             return false
@@ -496,7 +533,20 @@ func _process(delta: float) -> void:
     queue_redraw()
 
 
+func tile_from_screen(pos: Vector2) -> Vector2i:
+    var iso := (pos - (size * 0.5 + Vector2(0.0, -8.0))) / maxf(zoom, 0.05) + cam_iso
+    var wx := (iso.x / 64.0 + iso.y / 32.0) * 0.5
+    var wy := (iso.y / 32.0 - iso.x / 64.0) * 0.5
+    return Vector2i(int(round(wx)), int(round(wy)))
+
+
 func _gui_input(event: InputEvent) -> void:
+    if place_mode_kind != "" and event is InputEventMouseButton:
+        var mbp := event as InputEventMouseButton
+        if mbp.button_index == MOUSE_BUTTON_LEFT and mbp.pressed:
+            emit_signal("place_requested", tile_from_screen(mbp.position))
+            accept_event()
+            return
     if event is InputEventMouseMotion:
         mouse_pos = (event as InputEventMouseMotion).position
         var hit := _pick_building(mouse_pos)
@@ -741,8 +791,8 @@ func _layout_labels() -> void:
         var obj: Dictionary = building_objects[kind]
         var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
         var label := _label_text(str(kind))
-        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(96.0, tw + 18.0)})
+        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(118.0, tw + 26.0)})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -750,14 +800,14 @@ func _layout_labels() -> void:
             return false
         return float(a["c"].y) < float(b["c"].y))
     var placed: Array = []
-    var cands: Array = [20.0, -52.0, 46.0, -86.0]
+    var cands: Array = [-118.0, -86.0, -150.0, 26.0, -54.0]
     for it in items:
         var c: Vector2 = it["c"]
         var w: float = float(it["w"])
-        var ph := 18.0
+        var ph := 25.0
         for off in cands:
             var plate_y := c.y + float(off) * zoom
-            var rect := Rect2(c.x - w * 0.5, plate_y - 13.0, w, ph)
+            var rect := Rect2(c.x - w * 0.5, plate_y - 17.0, w, ph)
             if rect.position.x < 4.0 or rect.end.x > 1276.0 or rect.position.y < 4.0 or rect.end.y > 650.0:
                 continue
             var clash := false
@@ -783,9 +833,10 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     var x := rect.position.x
     var label := _label_text(kind)
     var col := Color(1.0, 0.86, 0.46, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.95)
-    draw_rect(Rect2(x - 1.0, plate_y - 14.0, w + 2.0, 20.0), Color(0.75, 0.58, 0.26, 0.75 if highlight else 0.42), true)
-    draw_rect(Rect2(x, plate_y - 13.0, w, 18.0), Color(0.025, 0.05, 0.08, 0.84), true)
-    draw_string(semi_font if (semi_font != null and highlight) else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 12, col)
+    draw_rect(Rect2(x - 2.0, plate_y - 18.0, w + 4.0, 27.0), Color(0.92, 0.74, 0.30, 0.95 if highlight else 0.78), true)
+    draw_rect(Rect2(x, plate_y - 16.0, w, 23.0), Color(0.035, 0.075, 0.15, 0.92), true)
+    draw_rect(Rect2(x + 2.0, plate_y - 14.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.35), true)
+    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + 2.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 15, col)
 
 
 func _fmt_small(v: int) -> String:

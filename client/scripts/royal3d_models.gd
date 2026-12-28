@@ -4,28 +4,32 @@ extends RefCounted
 ## (merged meshes -> few draw calls). Coordinates: 1.0 = 1 iso tile, +Y up.
 ## No third-party or Lilith assets; palette matches docs/16-art-pipeline.md.
 
-const STONE := Color(0.84, 0.74, 0.55)
-const STONE_WARM := Color(0.90, 0.79, 0.58)
-const STONE_DARK := Color(0.55, 0.48, 0.37)
-const MARBLE := Color(0.93, 0.88, 0.76)
-const GOLD := Color(0.91, 0.71, 0.30)
-const GOLD_DEEP := Color(0.74, 0.54, 0.20)
-const CRIMSON := Color(0.55, 0.09, 0.11)
-const NAVY := Color(0.08, 0.13, 0.22)
-const TURQ := Color(0.14, 0.50, 0.52)
-const TURQ_LIGHT := Color(0.24, 0.64, 0.62)
-const WOOD := Color(0.42, 0.27, 0.16)
-const WOOD_DARK := Color(0.27, 0.17, 0.10)
-const LEAF := Color(0.22, 0.42, 0.17)
-const LEAF_DARK := Color(0.13, 0.28, 0.12)
-const LEAF_LIGHT := Color(0.35, 0.53, 0.22)
-const PALM := Color(0.27, 0.47, 0.20)
-const ROCK := Color(0.53, 0.48, 0.41)
-const ROCK_DARK := Color(0.35, 0.32, 0.28)
-const SAND := Color(0.82, 0.70, 0.48)
-const WINDOW := Color(1.0, 0.83, 0.46)
-const SKIN := Color(0.73, 0.52, 0.38)
-const STEEL := Color(0.62, 0.66, 0.70)
+const STONE := Color(0.92, 0.76, 0.52)
+const STONE_WARM := Color(0.97, 0.84, 0.60)
+const STONE_DARK := Color(0.58, 0.38, 0.22)
+const MARBLE := Color(0.98, 0.92, 0.78)
+const GOLD := Color(1.0, 0.80, 0.28)
+const GOLD_DEEP := Color(0.88, 0.58, 0.14)
+const CRIMSON := Color(0.74, 0.07, 0.12)
+const NAVY := Color(0.10, 0.20, 0.52)
+const TURQ := Color(0.04, 0.62, 0.64)
+const TURQ_LIGHT := Color(0.22, 0.84, 0.80)
+const COBALT := Color(0.10, 0.34, 0.82)
+const COBALT_LIGHT := Color(0.24, 0.52, 0.94)
+const SAFFRON := Color(0.98, 0.62, 0.14)
+const ROSE := Color(0.92, 0.24, 0.36)
+const WOOD := Color(0.56, 0.34, 0.14)
+const WOOD_DARK := Color(0.32, 0.18, 0.08)
+const LEAF := Color(0.10, 0.52, 0.18)
+const LEAF_DARK := Color(0.05, 0.34, 0.12)
+const LEAF_LIGHT := Color(0.34, 0.74, 0.22)
+const PALM := Color(0.12, 0.58, 0.22)
+const ROCK := Color(0.66, 0.48, 0.38)
+const ROCK_DARK := Color(0.44, 0.31, 0.26)
+const SAND := Color(0.96, 0.78, 0.44)
+const WINDOW := Color(1.0, 0.86, 0.44)
+const SKIN := Color(0.78, 0.57, 0.41)
+const STEEL := Color(0.72, 0.78, 0.84)
 
 
 static func _v(base: Vector3, x: float, z: float) -> Vector3:
@@ -43,29 +47,39 @@ static func add_window(mb, base: Vector3, x: float, y: float, z: float, w: float
 		mb.add_box("emissive", c + Vector3(0.012, 0, 0), Vector3(0.03, h, w), WINDOW)
 
 
-static func add_tower(mb, base: Vector3, r: float, h: float, cap: String = "dome", cap_col: Color = TURQ) -> void:
-	mb.add_cyl("surface", base, r * 1.12, r * 0.92, h, 10, STONE_WARM, true)
-	mb.add_cyl("gold", base + Vector3(0, h - 0.06, 0), r * 0.98, r * 0.98, 0.07, 10, GOLD, false)
+static func add_tower(mb, base: Vector3, r: float, h: float, cap: String = "dome", cap_col: Color = COBALT) -> void:
+	mb.add_cyl("surface", base, r * 1.16, r * 0.94, h, 12, STONE_WARM, true)
+	# Glazed turquoise tile band + gold ring + arched slit windows.
+	mb.add_cyl("glaze", base + Vector3(0, h * 0.34, 0), r * 1.08, r * 1.02, h * 0.26, 12, TURQ_LIGHT, false)
+	mb.add_cyl("gold", base + Vector3(0, h * 0.62, 0), r * 1.02, r * 1.02, 0.09, 12, GOLD, false)
+	mb.add_cyl("gold", base + Vector3(0, h - 0.08, 0), r * 1.02, r * 1.0, 0.09, 12, GOLD, false)
+	_add_win_x(mb, base + Vector3(r * 0.98, h * 0.62, 0.0), r * 0.30, h * 0.20)
 	# Crenellation ring.
 	var n := 8
 	for i in n:
 		var a := TAU * float(i) / float(n)
 		var p := base + Vector3(cos(a) * r * 0.86, h + 0.06, sin(a) * r * 0.86)
-		mb.add_box("surface", p, Vector3(r * 0.34, 0.12, r * 0.34), STONE_WARM)
+		mb.add_box("surface", p, Vector3(r * 0.34, 0.14, r * 0.34), STONE_WARM)
 	if cap == "dome":
-		mb.add_dome("glaze", base + Vector3(0, h + 0.06, 0), r * 0.92, r * 1.25, cap_col, 10, true)
+		mb.add_cyl("surface", base + Vector3(0, h + 0.04, 0), r * 0.96, r * 0.90, r * 0.34, 12, MARBLE, true)
+		mb.add_dome("enamel", base + Vector3(0, h + 0.04 + r * 0.34, 0), r * 0.94, r * 1.40, cap_col, 12, true)
+		mb.add_cyl("gold", base + Vector3(0, h + 0.34 + r * 1.62, 0), r * 0.12, r * 0.04, r * 0.55, 6, GOLD, true)
 	elif cap == "cone":
-		mb.add_lathe("glaze", base + Vector3(0, h + 0.05, 0), [Vector2(r * 1.0, 0.0), Vector2(r * 0.55, r * 0.7), Vector2(0.01, r * 1.8)], 10, cap_col, false)
+		mb.add_lathe("glaze", base + Vector3(0, h + 0.05, 0), [Vector2(r * 1.04, 0.0), Vector2(r * 0.58, r * 0.7), Vector2(0.01, r * 1.8)], 10, cap_col, false)
+		mb.add_cyl("gold", base + Vector3(0, h + r * 1.80, 0), r * 0.10, r * 0.03, r * 0.42, 6, GOLD, true)
 	else:
-		mb.add_box("surface", base + Vector3(0, h + 0.08, 0), Vector3(r * 1.9, 0.08, r * 1.9), STONE_DARK)
+		mb.add_box("surface", base + Vector3(0, h + 0.08, 0), Vector3(r * 1.92, 0.10, r * 1.92), STONE_DARK)
+		mb.add_box("gold", base + Vector3(0, h + 0.15, 0), Vector3(r * 1.5, 0.06, r * 1.5), GOLD_DEEP)
 
 
 static func add_minaret(mb, base: Vector3, r: float, h: float) -> void:
-	mb.add_cyl("surface", base, r * 1.25, r * 0.95, h * 0.28, 8, STONE_WARM, true)
-	mb.add_cyl("glaze", base + Vector3(0, h * 0.28, 0), r * 0.86, r * 0.72, h * 0.52, 8, TURQ, true)
-	mb.add_cyl("gold", base + Vector3(0, h * 0.80, 0), r * 1.35, r * 1.35, 0.06, 8, GOLD, true)
-	mb.add_cyl("surface", base + Vector3(0, h * 0.86, 0), r * 0.72, r * 0.62, h * 0.09, 8, STONE_WARM, true)
-	mb.add_dome("glaze", base + Vector3(0, h * 0.95, 0), r * 0.85, h * 0.14, TURQ, 8, true)
+	mb.add_cyl("surface", base, r * 1.35, r * 1.0, h * 0.28, 10, STONE_WARM, true)
+	mb.add_cyl("glaze", base + Vector3(0, h * 0.28, 0), r * 0.90, r * 0.74, h * 0.52, 10, COBALT_LIGHT if r * 100.0 > 9.0 else TURQ, true)
+	mb.add_cyl("gold", base + Vector3(0, h * 0.44, 0), r * 1.0, r * 0.94, 0.07, 10, GOLD, false)
+	mb.add_cyl("gold", base + Vector3(0, h * 0.80, 0), r * 1.42, r * 1.42, 0.07, 10, GOLD, true)
+	mb.add_cyl("surface", base + Vector3(0, h * 0.86, 0), r * 0.76, r * 0.64, h * 0.09, 10, STONE_WARM, true)
+	mb.add_dome("enamel", base + Vector3(0, h * 0.95, 0), r * 0.90, h * 0.18, COBALT if r * 100.0 > 7.8 else TURQ, 10, true)
+	mb.add_cyl("gold", base + Vector3(0, h * 1.10, 0), r * 0.16, r * 0.04, h * 0.14, 5, GOLD, true)
 
 
 static func add_house(mb, base: Vector3, s: float, roof: String = "dome", wall: Color = STONE_WARM) -> void:
@@ -73,16 +87,25 @@ static func add_house(mb, base: Vector3, s: float, roof: String = "dome", wall: 
 	var w := 0.46 * s
 	var d := 0.40 * s
 	var h := 0.36 * s
+	var hidx := int(abs(base.x * 17.0 + base.z * 29.0)) % 5
+	if wall == STONE_WARM:
+		wall = [STONE_WARM, Color(0.95, 0.70, 0.46), Color(0.98, 0.80, 0.42), Color(0.88, 0.88, 0.74), Color(0.92, 0.66, 0.58)][hidx]
 	mb.add_box("surface", base + Vector3(0, 0.025, 0), Vector3(w * 1.16, 0.06, d * 1.16), STONE_DARK, 0.0, 1.0, 1.0)
 	mb.add_box("surface", base + Vector3(0, h * 0.5 + 0.05, 0), Vector3(w, h, d), wall)
 	mb.add_box("gold", base + Vector3(0, h + 0.04, 0), Vector3(w * 1.04, 0.035, d * 1.04), GOLD_DEEP, 0.0, 1.0, 1.0)
+	# Glazed tile band around the lower wall: kills flat beige look.
+	mb.add_box("glaze", base + Vector3(0, h * 0.30 + 0.05, 0), Vector3(w * 1.03, h * 0.22, d * 1.03), TURQ if (int(abs(base.x * 13.0 + base.z * 7.0)) % 2 == 0) else COBALT_LIGHT, 0.0, 1.0, 1.0)
 	if roof == "dome":
-		mb.add_dome("glaze", base + Vector3(0, h + 0.05, 0), w * 0.42, h * 0.62, TURQ if (int(abs(base.x * 13.0 + base.z * 7.0)) % 2 == 0) else TURQ_LIGHT, 9, true)
+		var dcol := COBALT if (int(abs(base.x * 13.0 + base.z * 7.0)) % 3 == 0) else (TURQ if (int(abs(base.x * 13.0 + base.z * 7.0)) % 2 == 0) else TURQ_LIGHT)
+		mb.add_cyl("surface", base + Vector3(0, h + 0.04, 0), w * 0.44, w * 0.40, 0.07 * s, 10, MARBLE, true)
+		mb.add_dome("enamel", base + Vector3(0, h + 0.11 * s, 0), w * 0.45, h * 0.72, dcol, 11, true)
+		mb.add_cyl("gold", base + Vector3(0, h + 0.11 * s + h * 0.72, 0), 0.028 * s, 0.010 * s, 0.22 * s, 5, GOLD, true)
 	elif roof == "gable":
-		mb.add_prism("surface", base + Vector3(0, h + 0.05, 0), w * 1.08, d * 1.08, h * 0.52, Color(0.62, 0.30, 0.24), true)
-		mb.add_box("gold", base + Vector3(0, h * 1.52 + 0.05, 0), Vector3(w * 1.08, 0.03, 0.05), GOLD_DEEP)
+		mb.add_prism("surface", base + Vector3(0, h + 0.05, 0), w * 1.10, d * 1.10, h * 0.56, Color(0.78, 0.22, 0.16), true)
+		mb.add_box("gold", base + Vector3(0, h * 1.52 + 0.05, 0), Vector3(w * 1.10, 0.035, 0.05), GOLD)
+		mb.add_box("gold", base + Vector3(0, h * 0.49 + 0.04, 0), Vector3(w * 1.05, 0.04, d * 1.05), GOLD_DEEP)
 	else:
-		mb.add_dome("glaze", base + Vector3(0, h + 0.05, 0), w * 0.28, h * 0.34, TURQ_LIGHT, 8, false)
+		mb.add_dome("enamel", base + Vector3(0, h + 0.05, 0), w * 0.30, h * 0.40, TURQ_LIGHT, 8, false)
 	# Door on +Z face
 	mb.add_box("surface", base + Vector3(0.0, 0.20 * s, d * 0.5 + 0.01), Vector3(0.13 * s, 0.30 * s, 0.035), WOOD_DARK)
 	mb.add_box("gold", base + Vector3(0.0, 0.35 * s, d * 0.5 + 0.02), Vector3(0.15 * s, 0.03, 0.03), GOLD)
@@ -91,9 +114,14 @@ static func add_house(mb, base: Vector3, s: float, roof: String = "dome", wall: 
 	_add_win_z(mb, base + Vector3(w * 0.27, 0.27 * s, d * 0.5), 0.075 * s, 0.11 * s)
 	_add_win_x(mb, base + Vector3(w * 0.5, 0.27 * s, -d * 0.18), 0.085 * s, 0.11 * s)
 	_add_win_x(mb, base + Vector3(w * 0.5, 0.27 * s, d * 0.18), 0.085 * s, 0.11 * s)
-	# Striped awning over the door on some houses
-	if int(abs(base.x * 31.0 + base.z * 17.0)) % 3 == 0:
-		mb.add_prism("fabric", base + Vector3(0, 0.30 * s, d * 0.5 + 0.09 * s), 0.32 * s, 0.18 * s, 0.10 * s, CRIMSON, true)
+	# Striped colorful awning over the door on every house.
+	var awn_cols := [CRIMSON, TURQ, SAFFRON, COBALT_LIGHT]
+	var awn_c: Color = awn_cols[int(abs(base.x * 31.0 + base.z * 17.0)) % 4]
+	mb.add_prism("fabric", base + Vector3(-0.08 * s, 0.31 * s, d * 0.5 + 0.10 * s), 0.18 * s, 0.20 * s, 0.11 * s, awn_c, true)
+	mb.add_prism("fabric", base + Vector3(0.10 * s, 0.31 * s, d * 0.5 + 0.10 * s), 0.18 * s, 0.20 * s, 0.11 * s, MARBLE, true)
+	# Flower box under the front window
+	mb.add_box("fabric", base + Vector3(-w * 0.27, 0.20 * s, d * 0.5 + 0.05 * s), Vector3(0.16 * s, 0.05 * s, 0.07 * s), ROSE)
+	mb.add_dome("foliage", base + Vector3(-w * 0.27, 0.24 * s, d * 0.5 + 0.05 * s), 0.07 * s, 0.06 * s, LEAF_LIGHT, 6, false)
 
 
 static func _add_win_z(mb, p: Vector3, w: float, h: float) -> void:
@@ -127,7 +155,7 @@ static func add_keep(mb, base: Vector3, s: float) -> void:
 			mb.add_box("glaze", base + pz + Vector3(0, 0.10 * s, 0.055 * s), Vector3(0.34 * s, 0.56 * s, 0.04 * s), TURQ_LIGHT)
 			mb.add_box("surface", base + pz + Vector3(0, -0.24 * s, 0.075 * s), Vector3(0.22 * s, 0.36 * s, 0.05 * s), WOOD_DARK)
 			mb.add_box("gold", base + pz + Vector3(0, 0.40 * s, 0.08 * s), Vector3(0.42 * s, 0.05 * s, 0.04 * s), GOLD)
-			mb.add_dome("glaze", base + pz + Vector3(0, 0.44 * s, 0.02 * s), 0.19 * s, 0.16 * s, TURQ_LIGHT, 8, false)
+			mb.add_dome("enamel", base + pz + Vector3(0, 0.44 * s, 0.02 * s), 0.19 * s, 0.16 * s, TURQ_LIGHT, 8, false)
 			_add_win_z(mb, base + Vector3(-0.42 * s, 0.78 * s, 0.53 * s), 0.08 * s, 0.13 * s)
 			_add_win_z(mb, base + Vector3(0.42 * s, 0.78 * s, 0.53 * s), 0.08 * s, 0.13 * s)
 		else:
@@ -137,15 +165,19 @@ static func add_keep(mb, base: Vector3, s: float) -> void:
 			mb.add_box("gold", base + pz + Vector3(0.08 * s, 0.40 * s, 0), Vector3(0.04 * s, 0.05 * s, 0.42 * s), GOLD)
 			_add_win_x(mb, base + Vector3(0.61 * s, 0.78 * s, -0.40 * s), 0.08 * s, 0.13 * s)
 			_add_win_x(mb, base + Vector3(0.61 * s, 0.78 * s, 0.40 * s), 0.08 * s, 0.13 * s)
-	# Drum + grand onion dome
+	# Drum + grand royal-blue onion dome with gold ribs
 	var dome_y := 0.22 * s + hall_h
-	mb.add_cyl("surface", base + Vector3(0, dome_y, 0), 0.42 * s, 0.40 * s, 0.26 * s, 16, MARBLE, true)
-	mb.add_cyl("glaze", base + Vector3(0, dome_y + 0.05 * s, 0), 0.425 * s, 0.41 * s, 0.15 * s, 16, TURQ_LIGHT, false)
-	mb.add_cyl("gold", base + Vector3(0, dome_y + 0.20 * s, 0), 0.43 * s, 0.43 * s, 0.05 * s, 16, GOLD, false)
-	mb.add_dome("glaze", base + Vector3(0, dome_y + 0.25 * s, 0), 0.46 * s, 0.66 * s, TURQ, 16, true)
+	mb.add_cyl("surface", base + Vector3(0, dome_y, 0), 0.44 * s, 0.42 * s, 0.28 * s, 16, MARBLE, true)
+	mb.add_cyl("glaze", base + Vector3(0, dome_y + 0.04 * s, 0), 0.445 * s, 0.43 * s, 0.18 * s, 16, TURQ_LIGHT, false)
+	mb.add_cyl("gold", base + Vector3(0, dome_y + 0.21 * s, 0), 0.45 * s, 0.45 * s, 0.06 * s, 16, GOLD, false)
+	mb.add_dome("enamel", base + Vector3(0, dome_y + 0.27 * s, 0), 0.50 * s, 0.74 * s, COBALT, 16, true)
+	# Secondary turquoise side domes
+	for sd in [Vector3(-0.72, 0, 0.0), Vector3(0.72, 0, 0.0)]:
+		mb.add_cyl("surface", base + sd * s + Vector3(0, 0.22 * s + hall_h - 0.05 * s, 0), 0.22 * s, 0.20 * s, 0.12 * s, 12, MARBLE, true)
+		mb.add_dome("enamel", base + sd * s + Vector3(0, 0.22 * s + hall_h + 0.05 * s, 0), 0.24 * s, 0.34 * s, TURQ, 12, true)
 	# Gold crescent finial
-	mb.add_cyl("gold", base + Vector3(0, dome_y + 0.90 * s, 0), 0.035 * s, 0.012 * s, 0.26 * s, 6, GOLD, true)
-	mb.add_dome("gold", base + Vector3(0, dome_y + 1.05 * s, 0), 0.08 * s, 0.10 * s, GOLD, 8, false)
+	mb.add_cyl("gold", base + Vector3(0, dome_y + 1.00 * s, 0), 0.04 * s, 0.012 * s, 0.30 * s, 6, GOLD, true)
+	mb.add_dome("gold", base + Vector3(0, dome_y + 1.18 * s, 0), 0.10 * s, 0.13 * s, GOLD, 8, false)
 	# Corner towers
 	for cx in [-0.78, 0.78]:
 		for cz in [-0.78, 0.78]:
@@ -173,10 +205,10 @@ static func add_barracks(mb, base: Vector3, s: float) -> void:
 		var x := (-0.50 + float(i) * 0.20) * s
 		mb.add_box("surface", base + Vector3(x, 0.34 * s, 0.44 * s), Vector3(0.07 * s, 0.48 * s, 0.10 * s), MARBLE)
 		if i < 5:
-			mb.add_dome("glaze", base + Vector3(x + 0.10 * s, 0.54 * s, 0.43 * s), 0.075 * s, 0.10 * s, TURQ if i % 2 == 0 else TURQ_LIGHT, 6, false)
+			mb.add_dome("enamel", base + Vector3(x + 0.10 * s, 0.54 * s, 0.43 * s), 0.075 * s, 0.10 * s, TURQ if i % 2 == 0 else TURQ_LIGHT, 6, false)
 	# Side wing + doors/windows
 	mb.add_box("surface", base + Vector3(-0.56 * s, 0.30 * s, -0.42 * s), Vector3(0.34 * s, 0.44 * s, 0.40 * s), STONE)
-	mb.add_dome("glaze", base + Vector3(-0.56 * s, 0.52 * s, -0.42 * s), 0.17 * s, 0.20 * s, TURQ, 8, true)
+	mb.add_dome("enamel", base + Vector3(-0.56 * s, 0.52 * s, -0.42 * s), 0.17 * s, 0.20 * s, TURQ, 8, true)
 	_add_win_x(mb, base + Vector3(0.61 * s, 0.46 * s, -0.12 * s), 0.09 * s, 0.14 * s)
 	_add_win_x(mb, base + Vector3(0.61 * s, 0.46 * s, 0.14 * s), 0.09 * s, 0.14 * s)
 	mb.add_box("surface", base + Vector3(0.0, 0.28 * s, 0.385 * s), Vector3(0.34 * s, 0.36 * s, 0.04 * s), WOOD_DARK)
@@ -206,7 +238,7 @@ static func add_farm(mb, base: Vector3, s: float) -> void:
 	mb.add_box("surface", base + Vector3(0.0, 0.20 * s, 0.195 * s), Vector3(0.16 * s, 0.24 * s, 0.03 * s), WOOD_DARK)
 	# Silo
 	mb.add_cyl("surface", base + Vector3(0.44 * s, 0.0, -0.34 * s), 0.11 * s, 0.09 * s, 0.52 * s, 8, MARBLE, true)
-	mb.add_dome("glaze", base + Vector3(0.44 * s, 0.50 * s, -0.34 * s), 0.11 * s, 0.14 * s, Color(0.70, 0.52, 0.22), 8, true)
+	mb.add_dome("enamel", base + Vector3(0.44 * s, 0.50 * s, -0.34 * s), 0.11 * s, 0.14 * s, Color(0.70, 0.52, 0.22), 8, true)
 	# Haystacks
 	for hp in [Vector3(-0.46, 0.0, -0.42), Vector3(-0.34, 0.0, -0.48)]:
 		mb.add_dome("foliage", base + hp * s, 0.09 * s, 0.13 * s, Color(0.78, 0.64, 0.28), 7, false)
@@ -296,8 +328,16 @@ static func add_market(mb, base: Vector3, s: float) -> void:
 		mb.add_box("wood", p + Vector3(0, 0.12 * s, 0), Vector3(0.40 * s, 0.24 * s, 0.28 * s), WOOD)
 		mb.add_box("wood", p + Vector3(-0.18 * s, 0.30 * s, -0.12 * s), Vector3(0.04 * s, 0.44 * s, 0.04 * s), WOOD_DARK)
 		mb.add_box("wood", p + Vector3(0.18 * s, 0.30 * s, -0.12 * s), Vector3(0.04 * s, 0.44 * s, 0.04 * s), WOOD_DARK)
-		var aw := CRIMSON if i % 2 == 0 else (TURQ if i == 1 else Color(0.72, 0.54, 0.20))
-		mb.add_prism("fabric", p + Vector3(0, 0.46 * s, 0.02 * s), 0.48 * s, 0.38 * s, 0.14 * s, aw, true)
+		var awn := [CRIMSON, TURQ, SAFFRON, COBALT_LIGHT, ROSE, Color(0.92, 0.86, 0.70)]
+		var aw: Color = awn[i % awn.size()]
+		var aw2: Color = awn[(i + 2) % awn.size()]
+		# Striped awning: two alternating cloth bands + gold valance.
+		mb.add_prism("fabric", p + Vector3(-0.11 * s, 0.46 * s, 0.02 * s), 0.25 * s, 0.40 * s, 0.14 * s, aw, true)
+		mb.add_prism("fabric", p + Vector3(0.12 * s, 0.46 * s, 0.02 * s), 0.25 * s, 0.40 * s, 0.14 * s, aw2, true)
+		mb.add_box("gold", p + Vector3(0, 0.40 * s, 0.22 * s), Vector3(0.50 * s, 0.04 * s, 0.04 * s), GOLD)
+		# Hanging lantern
+		mb.add_cyl("gold", p + Vector3(0.0, 0.32 * s, 0.18 * s), 0.018 * s, 0.018 * s, 0.10 * s, 5, GOLD, true)
+		mb.add_dome("emissive", p + Vector3(0.0, 0.30 * s, 0.18 * s), 0.05 * s, 0.08 * s, WINDOW, 6, false)
 		# Goods on counter
 		for g in 3:
 			var pal: Array = [Color(0.82, 0.62, 0.22), Color(0.62, 0.20, 0.16), Color(0.34, 0.52, 0.24)]
@@ -313,45 +353,138 @@ static func add_market(mb, base: Vector3, s: float) -> void:
 	mb.add_cyl("glaze", base + Vector3(-0.10 * s, 0.0, -0.42 * s), 0.07 * s, 0.04 * s, 0.20 * s, 8, TURQ, true)
 
 
+static func add_flag_pole_color(mb, base: Vector3, h: float, bucket: String = "flag_crimson") -> void:
+	mb.add_cyl("gold", base, 0.022 * h, 0.012 * h, h, 5, GOLD, true)
+	var col := CRIMSON if bucket == "flag_crimson" else (TURQ if bucket == "flag_turq" else COBALT)
+	mb.add_flag_mesh(bucket, base + Vector3(0, h - 0.04, 0), 0.04, col, 0.42 * h, 0.26 * h, 0.35, 5)
+
+
 static func add_flag_pole(mb, base: Vector3, h: float, bucket: String = "flag_crimson", dir_angle: float = 0.4) -> void:
-	mb.add_box("surface", base + Vector3(0, 0.06, 0), Vector3(0.12, 0.12, 0.12), STONE_DARK)
-	mb.add_flag_mesh(bucket, base, h, CRIMSON if bucket == "flag_crimson" else NAVY, 0.40 * h, 0.24 * h, dir_angle, 5)
+	mb.add_cyl("gold", base, 0.030, 0.020, h, 6, GOLD, true)
+	mb.add_dome("gold", base + Vector3(0, h, 0), 0.055, 0.10, GOLD, 6, false)
+	var fcol := CRIMSON if bucket == "flag_crimson" else (TURQ if bucket == "flag_turq" else COBALT)
+	mb.add_flag_mesh(bucket, base + Vector3(0, h - 0.04, 0), 0.04, fcol, 0.44 * h, 0.27 * h, dir_angle, 5)
+
+
+static func add_frond(mb, top: Vector3, ang: float, length: float, width: float, droop: float, col: Color, col_tip: Color) -> void:
+	# Curved double-sided palm frond built from two tapered quads.
+	var dir := Vector3(cos(ang), 0, sin(ang))
+	var side := Vector3(-sin(ang), 0, cos(ang))
+	var p_mid := top + dir * (length * 0.52) + Vector3(0, length * 0.16, 0)
+	var p_tip := top + dir * length + Vector3(0, -droop, 0)
+	var w0 := width
+	var w1 := width * 0.78
+	var w2 := width * 0.18
+	mb.add_quad("foliage", top + side * w0, top - side * w0, p_mid - side * w1, p_mid + side * w1, col, col, true)
+	mb.add_quad("foliage", p_mid + side * w1, p_mid - side * w1, p_tip - side * w2, p_tip + side * w2, col, col_tip, true)
+	# central rib
+	mb.add_box("foliage", (top + p_mid) * 0.5 + Vector3(0, 0.01, 0), Vector3(length * 0.34, 0.018 * width * 10.0, 0.03 * width * 4.0), LEAF_DARK, -ang, 1.0, 1.0)
 
 
 static func add_tree(mb, base: Vector3, s: float, kind: String = "oak") -> void:
 	match kind:
 		"cypress":
-			mb.add_cyl("wood", base, 0.05 * s, 0.035 * s, 0.24 * s, 6, WOOD_DARK, false)
-			mb.add_lathe("foliage", base + Vector3(0, 0.16 * s, 0), [Vector2(0.16 * s, 0.0), Vector2(0.20 * s, 0.30 * s), Vector2(0.15 * s, 0.72 * s), Vector2(0.06 * s, 1.05 * s), Vector2(0.01 * s, 1.24 * s)], 7, LEAF_DARK, false)
+			mb.add_cyl("wood", base, 0.055 * s, 0.038 * s, 0.26 * s, 6, WOOD_DARK, false)
+			mb.add_lathe("foliage", base + Vector3(0, 0.16 * s, 0), [Vector2(0.15 * s, 0.0), Vector2(0.22 * s, 0.30 * s), Vector2(0.17 * s, 0.74 * s), Vector2(0.07 * s, 1.10 * s), Vector2(0.01 * s, 1.34 * s)], 8, LEAF_DARK, false)
+			mb.add_lathe("foliage", base + Vector3(0.035 * s, 0.20 * s, 0.03 * s), [Vector2(0.10 * s, 0.0), Vector2(0.15 * s, 0.30 * s), Vector2(0.10 * s, 0.66 * s), Vector2(0.01 * s, 0.96 * s)], 7, LEAF, false)
 		"pine":
-			mb.add_cyl("wood", base, 0.05 * s, 0.035 * s, 0.26 * s, 6, WOOD_DARK, false)
-			mb.add_lathe("foliage", base + Vector3(0, 0.20 * s, 0), [Vector2(0.26 * s, 0.0), Vector2(0.20 * s, 0.30 * s), Vector2(0.10 * s, 0.66 * s), Vector2(0.01 * s, 0.98 * s)], 7, LEAF, false)
-			mb.add_lathe("foliage", base + Vector3(0, 0.48 * s, 0), [Vector2(0.18 * s, 0.0), Vector2(0.12 * s, 0.28 * s), Vector2(0.01 * s, 0.62 * s)], 7, LEAF_LIGHT, false)
+			mb.add_cyl("wood", base, 0.055 * s, 0.038 * s, 0.28 * s, 6, WOOD_DARK, false)
+			mb.add_lathe("foliage", base + Vector3(0, 0.20 * s, 0), [Vector2(0.30 * s, 0.0), Vector2(0.23 * s, 0.30 * s), Vector2(0.12 * s, 0.66 * s), Vector2(0.01 * s, 0.98 * s)], 8, LEAF, false)
+			mb.add_lathe("foliage", base + Vector3(0, 0.48 * s, 0), [Vector2(0.20 * s, 0.0), Vector2(0.13 * s, 0.28 * s), Vector2(0.01 * s, 0.66 * s)], 7, LEAF_LIGHT, false)
 		"palm":
-			mb.add_cyl("wood", base, 0.055 * s, 0.04 * s, 0.72 * s, 6, Color(0.52, 0.38, 0.22), true)
-			var top := base + Vector3(0, 0.72 * s, 0)
-			for i in 7:
-				var a := TAU * float(i) / 7.0 + base.x * 0.3
-				var dir := Vector3(cos(a), 0, sin(a))
-				var mid := top + dir * 0.20 * s + Vector3(0, 0.10 * s, 0)
-				var tip := top + dir * 0.42 * s + Vector3(0, -0.04 * s, 0)
-				mb.add_box("foliage", mid, Vector3(0.38 * s, 0.025 * s, 0.10 * s), PALM, -a, 0.9, 0.9)
-				mb.add_box("foliage", tip, Vector3(0.20 * s, 0.02 * s, 0.08 * s), LEAF_LIGHT, -a, 0.9, 0.9)
-			mb.add_dome("foliage", top + Vector3(0, 0.04 * s, 0), 0.08 * s, 0.08 * s, Color(0.62, 0.48, 0.22), 6, false)
+			# Curved trunk with gold-brown rings, crown of lush drooping fronds + dates.
+			var lean := Vector3(sin(base.x * 2.3) * 0.14, 0, cos(base.z * 1.7) * 0.12) * s
+			var prev := base
+			for ti in 4:
+				var t := float(ti + 1) / 4.0
+				var np := base + Vector3(lean.x * t * t, 0.78 * s * t, lean.z * t * t)
+				var rad := (0.065 - 0.018 * t) * s
+				mb.add_cyl("wood", prev, rad, rad * 0.92, (np - prev).length() + 0.02, 6, Color(0.56, 0.40, 0.20) if ti % 2 == 0 else Color(0.48, 0.33, 0.16), false)
+				prev = np
+			var top := prev
+			for i in 9:
+				var a := TAU * float(i) / 9.0 + base.x * 0.7 + base.z * 0.3
+				var droop := (0.34 + 0.10 * float(i % 2)) * s
+				add_frond(mb, top + Vector3(0, 0.04 * s, 0), a, (0.56 + 0.06 * float(i % 3)) * s, 0.085 * s, droop, PALM if i % 2 == 0 else LEAF, LEAF_LIGHT)
+			# date clusters under the crown
+			for di in 3:
+				var da := TAU * float(di) / 3.0 + 0.5
+				mb.add_dome("foliage", top + Vector3(cos(da) * 0.10 * s, -0.06 * s, sin(da) * 0.10 * s), 0.07 * s, 0.09 * s, Color(0.86, 0.46, 0.12), 6, false)
+		"flower":
+			mb.add_cyl("wood", base, 0.065 * s, 0.042 * s, 0.36 * s, 6, WOOD_DARK, false)
+			mb.add_dome("foliage", base + Vector3(0, 0.30 * s, 0), 0.30 * s, 0.42 * s, LEAF, 8, false)
+			mb.add_dome("foliage", base + Vector3(0.14 * s, 0.34 * s, 0.08 * s), 0.20 * s, 0.28 * s, LEAF_LIGHT, 7, false)
+			for fi in 5:
+				var fa := TAU * float(fi) / 5.0 + base.x
+				mb.add_dome("fabric", base + Vector3(cos(fa) * 0.24 * s, 0.44 * s + 0.05 * float(fi % 2), sin(fa) * 0.24 * s), 0.07 * s, 0.07 * s, ROSE if fi % 2 == 0 else SAFFRON, 5, false)
 		_:
-			mb.add_cyl("wood", base, 0.07 * s, 0.045 * s, 0.38 * s, 6, WOOD_DARK, false)
-			mb.add_dome("foliage", base + Vector3(0, 0.26 * s, 0), 0.30 * s, 0.46 * s, LEAF, 8, false)
-			mb.add_dome("foliage", base + Vector3(0.16 * s, 0.30 * s, 0.10 * s), 0.22 * s, 0.34 * s, LEAF_LIGHT, 7, false)
-			mb.add_dome("foliage", base + Vector3(-0.14 * s, 0.34 * s, -0.08 * s), 0.20 * s, 0.30 * s, LEAF_DARK, 7, false)
+			mb.add_cyl("wood", base, 0.08 * s, 0.05 * s, 0.42 * s, 6, WOOD_DARK, false)
+			mb.add_dome("foliage", base + Vector3(0, 0.28 * s, 0), 0.34 * s, 0.52 * s, LEAF, 9, false)
+			mb.add_dome("foliage", base + Vector3(0.18 * s, 0.33 * s, 0.12 * s), 0.25 * s, 0.38 * s, LEAF_LIGHT, 8, false)
+			mb.add_dome("foliage", base + Vector3(-0.16 * s, 0.38 * s, -0.10 * s), 0.23 * s, 0.34 * s, LEAF_DARK, 8, false)
+			mb.add_dome("foliage", base + Vector3(0.02 * s, 0.52 * s, -0.04 * s), 0.18 * s, 0.26 * s, LEAF_LIGHT, 7, false)
 
 
 static func add_bush(mb, base: Vector3, s: float = 1.0, flower: bool = false) -> void:
-	mb.add_dome("foliage", base, 0.16 * s, 0.13 * s, LEAF_DARK, 6, false)
-	mb.add_dome("foliage", base + Vector3(0.08 * s, 0.02 * s, 0.05 * s), 0.11 * s, 0.10 * s, LEAF, 6, false)
+	mb.add_dome("foliage", base, 0.18 * s, 0.15 * s, LEAF_DARK, 7, false)
+	mb.add_dome("foliage", base + Vector3(0.09 * s, 0.03 * s, 0.05 * s), 0.13 * s, 0.11 * s, LEAF, 7, false)
+	mb.add_dome("foliage", base + Vector3(-0.08 * s, 0.04 * s, -0.03 * s), 0.11 * s, 0.10 * s, LEAF_LIGHT, 6, false)
 	if flower:
-		for i in 3:
-			var a := TAU * float(i) / 3.0 + base.x
-			mb.add_box("fabric", base + Vector3(cos(a) * 0.09 * s, 0.10 * s, sin(a) * 0.09 * s), Vector3(0.04 * s, 0.04 * s, 0.04 * s), Color(0.82, 0.36, 0.34))
+		for i in 5:
+			var a := TAU * float(i) / 5.0 + base.x * 2.0
+			var fc := ROSE if i % 2 == 0 else (SAFFRON if i % 3 == 0 else Color(0.96, 0.86, 0.94))
+			mb.add_dome("fabric", base + Vector3(cos(a) * 0.10 * s, 0.12 * s, sin(a) * 0.10 * s), 0.045 * s, 0.045 * s, fc, 5, false)
+
+
+static func add_fountain(mb, base: Vector3, s: float = 1.0) -> void:
+	# Tiered royal fountain: marble octagon basin, turquoise water, gold finial.
+	mb.add_lathe("surface", base, [Vector2(0.78 * s, 0.0), Vector2(0.74 * s, 0.10 * s), Vector2(0.66 * s, 0.18 * s), Vector2(0.60 * s, 0.18 * s), Vector2(0.56 * s, 0.08 * s)], 12, MARBLE, true, true)
+	mb.add_cyl("gold", base + Vector3(0, 0.17 * s, 0), 0.68 * s, 0.68 * s, 0.05 * s, 12, GOLD, false)
+	mb.add_water_quad("water", base.x - 0.54 * s, base.z - 0.54 * s, base.x + 0.54 * s, base.z + 0.54 * s, 0.14 * s)
+	mb.add_cyl("glaze", base + Vector3(0, 0.10 * s, 0), 0.16 * s, 0.12 * s, 0.34 * s, 10, TURQ_LIGHT, true)
+	mb.add_lathe("glaze", base + Vector3(0, 0.44 * s, 0), [Vector2(0.34 * s, 0.0), Vector2(0.30 * s, 0.08 * s), Vector2(0.20 * s, 0.14 * s)], 10, TURQ, true, true)
+	mb.add_cyl("gold", base + Vector3(0, 0.56 * s, 0), 0.05 * s, 0.03 * s, 0.32 * s, 6, GOLD, true)
+	mb.add_dome("gold", base + Vector3(0, 0.88 * s, 0), 0.10 * s, 0.14 * s, GOLD, 7, false)
+	for i in 4:
+		var a := TAU * float(i) / 4.0 + PI * 0.25
+		mb.add_box("gold", base + Vector3(cos(a) * 0.64 * s, 0.22 * s, sin(a) * 0.64 * s), Vector3(0.10 * s, 0.18 * s, 0.10 * s), GOLD, -a)
+
+
+static func add_flower_bed(mb, base: Vector3, s: float = 1.0) -> void:
+	# Formal parterre: clipped hedge border, lawn, bright flowers.
+	mb.add_box("foliage", base + Vector3(0, 0.035 * s, 0), Vector3(0.86 * s, 0.07 * s, 0.62 * s), LEAF_DARK)
+	mb.add_box("foliage", base + Vector3(0, 0.06 * s, 0), Vector3(0.74 * s, 0.05 * s, 0.50 * s), LEAF)
+	var cols := [ROSE, SAFFRON, TURQ_LIGHT, Color(0.96, 0.88, 0.95), COBALT_LIGHT]
+	for i in 12:
+		var fx := (-0.30 + float(i % 4) * 0.20) * s
+		var fz := (-0.18 + float(i / 4) * 0.18) * s
+		mb.add_dome("fabric", base + Vector3(fx, 0.11 * s, fz), 0.055 * s, 0.06 * s, cols[i % cols.size()], 5, false)
+
+
+static func add_bridge(mb, base: Vector3, s: float, along_x: bool = true) -> void:
+	# Arched marble footbridge over the canal ring (gold rail, glazed posts).
+	if along_x:
+		mb.add_box("surface", base + Vector3(0, 0.30 * s, 0), Vector3(1.7 * s, 0.12 * s, 0.62 * s), MARBLE)
+		for i in 5:
+			var bx := (-0.70 + float(i) * 0.35) * s
+			mb.add_box("surface", base + Vector3(bx, 0.20 * s, 0.30 * s), Vector3(0.26 * s, 0.24 * s, 0.10 * s), STONE_WARM)
+			mb.add_box("surface", base + Vector3(bx, 0.20 * s, -0.30 * s), Vector3(0.26 * s, 0.24 * s, 0.10 * s), STONE_WARM)
+		for rz in [-0.30, 0.30]:
+			mb.add_box("gold", base + Vector3(0, 0.42 * s, rz * s), Vector3(1.7 * s, 0.05 * s, 0.05 * s), GOLD)
+			for px in [-0.78, 0.78]:
+				mb.add_cyl("glaze", base + Vector3(px * s, 0.30 * s, rz * s), 0.07 * s, 0.06 * s, 0.34 * s, 8, TURQ_LIGHT, true)
+				mb.add_dome("gold", base + Vector3(px * s, 0.64 * s, rz * s), 0.07 * s, 0.08 * s, GOLD, 6, false)
+	else:
+		mb.add_box("surface", base + Vector3(0, 0.30 * s, 0), Vector3(0.62 * s, 0.12 * s, 1.7 * s), MARBLE)
+		for i in 5:
+			var bz := (-0.70 + float(i) * 0.35) * s
+			mb.add_box("surface", base + Vector3(0.30 * s, 0.20 * s, bz), Vector3(0.10 * s, 0.24 * s, 0.26 * s), STONE_WARM)
+			mb.add_box("surface", base + Vector3(-0.30 * s, 0.20 * s, bz), Vector3(0.10 * s, 0.24 * s, 0.26 * s), STONE_WARM)
+		for rz in [-0.30, 0.30]:
+			mb.add_box("gold", base + Vector3(rz * s, 0.42 * s, 0), Vector3(0.05 * s, 0.05 * s, 1.7 * s), GOLD)
+			for pz in [-0.78, 0.78]:
+				mb.add_cyl("glaze", base + Vector3(rz * s, 0.30 * s, pz * s), 0.07 * s, 0.06 * s, 0.34 * s, 8, TURQ_LIGHT, true)
+				mb.add_dome("gold", base + Vector3(rz * s, 0.64 * s, pz * s), 0.07 * s, 0.08 * s, GOLD, 6, false)
 
 
 static func add_rock(mb, base: Vector3, s: float = 1.0) -> void:
@@ -366,8 +499,10 @@ static func add_wall_segment(mb, a: Vector3, b: Vector3, h: float, thick: float 
 	var length := d.length()
 	var ang := atan2(d.z, d.x)
 	mb.add_box("surface", Vector3(mid.x, h * 0.5, mid.z), Vector3(length + thick * 0.5, h, thick), STONE_WARM, -ang, 1.04, 0.92)
-	mb.add_box("surface", Vector3(mid.x, 0.10, mid.z), Vector3(length + thick * 0.8, 0.20, thick * 1.25), STONE_DARK, -ang)
-	mb.add_box("gold", Vector3(mid.x, h - 0.02, mid.z), Vector3(length + thick * 0.3, 0.06, thick * 1.05), GOLD_DEEP, -ang)
+	mb.add_box("glaze", Vector3(mid.x, h * 0.46, mid.z), Vector3(length + thick * 0.56, h * 0.26, thick * 1.06), TURQ, -ang, 1.0, 1.0)
+	mb.add_box("gold", Vector3(mid.x, h * 0.68, mid.z), Vector3(length + thick * 0.58, 0.05, thick * 1.08), GOLD, -ang)
+	mb.add_box("surface", Vector3(mid.x, 0.10, mid.z), Vector3(length + thick * 0.8, 0.20, thick * 1.25), Color(0.86, 0.62, 0.38), -ang)
+	mb.add_box("gold", Vector3(mid.x, h - 0.02, mid.z), Vector3(length + thick * 0.3, 0.06, thick * 1.05), GOLD, -ang)
 	var n := int(max(2.0, length / 0.26))
 	for i in n:
 		var t := (float(i) + 0.5) / float(n)
@@ -386,7 +521,7 @@ static func add_gatehouse(mb, base: Vector3, s: float, ang: float = 0.0) -> void
 	mb.add_box("glaze", base + Vector3(0, 0.50 * s, 0), Vector3(0.46 * s, 0.46 * s, 0.36 * s), TURQ, -ang)
 	mb.add_box("surface", base + Vector3(0, 0.26 * s, 0), Vector3(0.26 * s, 0.52 * s, 0.38 * s), WOOD_DARK, -ang)
 	mb.add_box("gold", base + Vector3(0, 0.86 * s, 0), Vector3(0.96 * s, 0.06 * s, 0.40 * s), GOLD, -ang)
-	mb.add_dome("glaze", base + Vector3(0, 0.88 * s, 0), 0.20 * s, 0.24 * s, TURQ_LIGHT, 8, true)
+	mb.add_dome("enamel", base + Vector3(0, 0.88 * s, 0), 0.20 * s, 0.24 * s, TURQ_LIGHT, 8, true)
 	mb.add_flag_mesh("flag_crimson", p1 + Vector3(0, 0.95 * s, 0), 0.55 * s, CRIMSON, 0.32 * s, 0.22 * s, ang + 0.5, 4)
 
 
@@ -468,7 +603,12 @@ static func add_player_city(mb, base: Vector3, s: float, level: int, gen: int, f
 	var w := 0.92 * s
 	var h := 0.30 * s
 	# Plinth / ground apron
-	mb.add_box("surface", base + Vector3(0, 0.035 * s, 0), Vector3(2.15 * s, 0.07 * s, 2.15 * s), Color(0.74, 0.65, 0.48))
+	mb.add_box("glaze", base + Vector3(0, 0.025 * s, 0), Vector3(2.27 * s, 0.05 * s, 2.27 * s), TURQ_LIGHT)
+	mb.add_box("surface", base + Vector3(0, 0.045 * s, 0), Vector3(2.13 * s, 0.06 * s, 2.13 * s), Color(0.94, 0.82, 0.58))
+	mb.add_box("gold", base + Vector3(0, 0.078 * s, 0), Vector3(2.16 * s, 0.03 * s, 0.06 * s), GOLD)
+	mb.add_box("glaze", base + Vector3(0, 0.075 * s, 0), Vector3(0.64 * s, 0.035 * s, 0.64 * s), TURQ_LIGHT)
+	add_flag_pole_color(mb, base + Vector3(-0.86 * s, 0.0, 0.86 * s), 0.7 * s, "flag_turq")
+	add_flag_pole_color(mb, base + Vector3(0.86 * s, 0.0, -0.86 * s), 0.7 * s, "flag_crimson")
 	add_wall_segment(mb, base + Vector3(-w, 0, -w), base + Vector3(w, 0, -w), h)
 	add_wall_segment(mb, base + Vector3(-w, 0, w), base + Vector3(w, 0, w), h)
 	add_wall_segment(mb, base + Vector3(-w, 0, -w), base + Vector3(-w, 0, w), h)
@@ -487,7 +627,7 @@ static func add_player_city(mb, base: Vector3, s: float, level: int, gen: int, f
 		mb.add_box("glaze", base + Vector3(0, 0.40 * cs, -0.04 * s), Vector3(1.13 * cs, 0.22 * cs, 0.95 * cs), TURQ, 0.0, 1.0, 1.0)
 		mb.add_box("gold", base + Vector3(0, 0.66 * cs, -0.04 * s), Vector3(1.14 * cs, 0.06 * cs, 0.96 * cs), GOLD)
 		mb.add_cyl("surface", base + Vector3(0, 0.66 * cs, -0.04 * s), 0.42 * cs, 0.40 * cs, 0.20 * cs, 12, MARBLE, true)
-		mb.add_dome("glaze", base + Vector3(0, 0.86 * cs, -0.04 * s), 0.46 * cs, 0.60 * cs, TURQ, 12, true)
+		mb.add_dome("enamel", base + Vector3(0, 0.86 * cs, -0.04 * s), 0.46 * cs, 0.60 * cs, TURQ, 12, true)
 		mb.add_cyl("gold", base + Vector3(0, 1.42 * cs, -0.04 * s), 0.032 * cs, 0.012 * cs, 0.24 * cs, 5, GOLD, true)
 		for side in 2:
 			var fz := 0.42 * cs if side == 0 else 0.0

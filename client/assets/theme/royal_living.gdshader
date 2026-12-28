@@ -4,6 +4,7 @@ shader_type canvas_item;
 
 uniform float intensity = 1.0;
 uniform int quality = 0;
+uniform float anim_time = -1.0;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -44,7 +45,7 @@ float fbm(vec2 p) {
 
 void fragment() {
     vec2 uv = UV;
-    float t = TIME;
+    float t = anim_time >= 0.0 ? anim_time : TIME;
     vec3 col = vec3(0.0);
     float alpha = 0.0;
 

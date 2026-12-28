@@ -119,14 +119,16 @@ fn demo_is_deterministic_and_shows_lifecycle() {
         .unwrap();
     assert!(keep.upgrading);
     assert_eq!(keep.upgrade_remaining_ticks, 20);
+    // Single build queue: the farm upgrade waits behind the keep.
     let farm = a
         .buildings
         .iter()
         .find(|b| b.kind == BuildingKind::Farm)
         .unwrap();
     assert!(!farm.upgrading);
-    assert_eq!(farm.level, 2);
-    assert_eq!(farm.production_per_tick, 6);
+    assert_eq!(farm.level, 1);
+    assert_eq!(a.build_queue.len(), 1);
+    assert_eq!(a.build_queue[0].building, BuildingKind::Farm);
 }
 
 proptest! {

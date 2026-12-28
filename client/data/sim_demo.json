@@ -6,7 +6,7 @@
   "resources": [
     {
       "kind": "food",
-      "amount": 1200,
+      "amount": 1320,
       "cap": 5000
     },
     {
@@ -29,6 +29,8 @@
     {
       "kind": "keep",
       "level": 1,
+      "pos_x": 6,
+      "pos_y": 5,
       "upgrading": true,
       "upgrade_remaining_ticks": 20,
       "upgrade_total_ticks": 60,
@@ -50,25 +52,29 @@
     },
     {
       "kind": "farm",
-      "level": 2,
+      "level": 1,
+      "pos_x": 3,
+      "pos_y": 3,
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
-      "production_per_tick": 6,
+      "production_per_tick": 3,
       "upgrade_cost": [
         {
           "kind": "wood",
-          "amount": 180
+          "amount": 120
         },
         {
           "kind": "stone",
-          "amount": 90
+          "amount": 60
         }
       ]
     },
     {
       "kind": "lumber_mill",
       "level": 1,
+      "pos_x": 8,
+      "pos_y": 3,
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
@@ -87,6 +93,8 @@
     {
       "kind": "quarry",
       "level": 1,
+      "pos_x": 8,
+      "pos_y": 8,
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
@@ -105,6 +113,8 @@
     {
       "kind": "gold_mine",
       "level": 1,
+      "pos_x": 3,
+      "pos_y": 7,
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
@@ -123,6 +133,8 @@
     {
       "kind": "barracks",
       "level": 1,
+      "pos_x": 5,
+      "pos_y": 8,
       "upgrading": false,
       "upgrade_remaining_ticks": 0,
       "upgrade_total_ticks": 0,
@@ -146,6 +158,7 @@
   "marches": [
     {
       "id": 1,
+      "kind": "patrol",
       "from": {
         "x": 10,
         "y": 12
@@ -158,16 +171,21 @@
       "depart_tick": 0,
       "arrive_tick": 24,
       "progress_milli": 1000,
+      "speed_milli_per_tick": 500,
       "troops": {
         "infantry": 30,
         "archer": 10,
         "cavalry": 5,
         "siege": 0
       },
-      "commander": 1
+      "commander": 1,
+      "node_id": null,
+      "cargo_kind": null,
+      "cargo_amount": 0
     },
     {
       "id": 2,
+      "kind": "patrol",
       "from": {
         "x": 10,
         "y": 12
@@ -180,13 +198,17 @@
       "depart_tick": 0,
       "arrive_tick": 60,
       "progress_milli": 666,
+      "speed_milli_per_tick": 500,
       "troops": {
         "infantry": 20,
         "archer": 15,
         "cavalry": 10,
         "siege": 0
       },
-      "commander": 1
+      "commander": 1,
+      "node_id": null,
+      "cargo_kind": null,
+      "cargo_amount": 0
     }
   ],
   "garrison": {
@@ -261,7 +283,28 @@
       "star_gold_cost": 420,
       "star_required_level": 12,
       "can_star_upgrade": false,
-      "can_train": true
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_cost": [
+        [
+          "wood",
+          240
+        ],
+        [
+          "gold",
+          160
+        ]
+      ]
     },
     {
       "id": 2,
@@ -328,7 +371,28 @@
       "star_gold_cost": 280,
       "star_required_level": 8,
       "can_star_upgrade": false,
-      "can_train": true
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_cost": [
+        [
+          "wood",
+          180
+        ],
+        [
+          "gold",
+          120
+        ]
+      ]
     },
     {
       "id": 3,
@@ -395,7 +459,28 @@
       "star_gold_cost": 140,
       "star_required_level": 4,
       "can_star_upgrade": false,
-      "can_train": true
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_cost": [
+        [
+          "wood",
+          120
+        ],
+        [
+          "gold",
+          80
+        ]
+      ]
     },
     {
       "id": 4,
@@ -462,7 +547,28 @@
       "star_gold_cost": 140,
       "star_required_level": 4,
       "can_star_upgrade": false,
-      "can_train": true
+      "can_train": true,
+      "equipment_levels": [
+        0,
+        0,
+        0
+      ],
+      "equipment_max_level": 5,
+      "equipment_slots": [
+        "weapon",
+        "armor",
+        "trinket"
+      ],
+      "equipment_next_cost": [
+        [
+          "wood",
+          60
+        ],
+        [
+          "gold",
+          40
+        ]
+      ]
     }
   ],
   "active_commander": 1,
@@ -563,7 +669,28 @@
         }
       ],
       "member_count": 4,
-      "total_power": 450900
+      "total_power": 450900,
+      "treasury": 260,
+      "tech_levels": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tech_keys": [
+        "economy",
+        "military",
+        "defense",
+        "gathering"
+      ],
+      "help_requests": [],
+      "flag_count": 2,
+      "contributions": [
+        120,
+        80,
+        60,
+        30
+      ]
     }
   ],
   "chats": [
@@ -596,5 +723,323 @@
     }
   ],
   "my_alliance_id": null,
-  "state_hash": "792031c9b86d1f14"
+  "state_hash": "d926c6b3b2f9742a",
+  "resource_nodes": [
+    {
+      "id": 1,
+      "kind": "food",
+      "x": 24,
+      "y": 18,
+      "level": 2,
+      "remaining": 900,
+      "max": 900
+    },
+    {
+      "id": 2,
+      "kind": "food",
+      "x": 19,
+      "y": 17,
+      "level": 3,
+      "remaining": 1200,
+      "max": 1200
+    },
+    {
+      "id": 3,
+      "kind": "wood",
+      "x": 16,
+      "y": 24,
+      "level": 2,
+      "remaining": 900,
+      "max": 900
+    },
+    {
+      "id": 4,
+      "kind": "wood",
+      "x": 17,
+      "y": 9,
+      "level": 3,
+      "remaining": 1200,
+      "max": 1200
+    },
+    {
+      "id": 5,
+      "kind": "stone",
+      "x": 25,
+      "y": 23,
+      "level": 2,
+      "remaining": 800,
+      "max": 800
+    },
+    {
+      "id": 6,
+      "kind": "stone",
+      "x": 10,
+      "y": 12,
+      "level": 2,
+      "remaining": 800,
+      "max": 800
+    },
+    {
+      "id": 7,
+      "kind": "gold",
+      "x": 22,
+      "y": 26,
+      "level": 2,
+      "remaining": 500,
+      "max": 500
+    },
+    {
+      "id": 8,
+      "kind": "gold",
+      "x": 7,
+      "y": 18,
+      "level": 3,
+      "remaining": 700,
+      "max": 700
+    }
+  ],
+  "build_queue": [
+    {
+      "building": "farm",
+      "target_level": 2
+    }
+  ],
+  "training_queue": [],
+  "quests": [
+    {
+      "id": 1,
+      "title_key": "quest.1.title",
+      "desc_key": "quest.1.desc",
+      "metric": "buildings_upgraded",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 0,
+      "reward_wood": 220,
+      "reward_stone": 160,
+      "reward_gold": 0,
+      "reward_vip": 40
+    },
+    {
+      "id": 2,
+      "title_key": "quest.2.title",
+      "desc_key": "quest.2.desc",
+      "metric": "troops_trained",
+      "progress": 0,
+      "target": 20,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 300,
+      "reward_wood": 0,
+      "reward_stone": 0,
+      "reward_gold": 120,
+      "reward_vip": 40
+    },
+    {
+      "id": 3,
+      "title_key": "quest.3.title",
+      "desc_key": "quest.3.desc",
+      "metric": "resources_gathered",
+      "progress": 0,
+      "target": 150,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 0,
+      "reward_wood": 200,
+      "reward_stone": 0,
+      "reward_gold": 100,
+      "reward_vip": 60
+    },
+    {
+      "id": 4,
+      "title_key": "quest.4.title",
+      "desc_key": "quest.4.desc",
+      "metric": "battles_won",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 0,
+      "reward_wood": 0,
+      "reward_stone": 160,
+      "reward_gold": 240,
+      "reward_vip": 80
+    },
+    {
+      "id": 5,
+      "title_key": "quest.5.title",
+      "desc_key": "quest.5.desc",
+      "metric": "alliance_joined",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 200,
+      "reward_wood": 0,
+      "reward_stone": 0,
+      "reward_gold": 200,
+      "reward_vip": 60
+    },
+    {
+      "id": 6,
+      "title_key": "quest.6.title",
+      "desc_key": "quest.6.desc",
+      "metric": "commanders_trained",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 0,
+      "reward_wood": 0,
+      "reward_stone": 0,
+      "reward_gold": 150,
+      "reward_vip": 40
+    },
+    {
+      "id": 7,
+      "title_key": "quest.7.title",
+      "desc_key": "quest.7.desc",
+      "metric": "techs_upgraded",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false,
+      "reward_food": 150,
+      "reward_wood": 150,
+      "reward_stone": 100,
+      "reward_gold": 120,
+      "reward_vip": 60
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "kind": "golden_gather",
+      "starts_tick": 0,
+      "ends_tick": 500,
+      "active": true,
+      "completed": false,
+      "claimed": false,
+      "remaining_ticks": 460,
+      "reward_food": 300,
+      "reward_gold": 150,
+      "reward_vip": 50
+    },
+    {
+      "id": 2,
+      "kind": "muster",
+      "starts_tick": 500,
+      "ends_tick": 1000,
+      "active": false,
+      "completed": false,
+      "claimed": false,
+      "remaining_ticks": 960,
+      "reward_food": 0,
+      "reward_gold": 220,
+      "reward_vip": 60
+    },
+    {
+      "id": 3,
+      "kind": "royal_fair",
+      "starts_tick": 1000,
+      "ends_tick": 1500,
+      "active": false,
+      "completed": false,
+      "claimed": false,
+      "remaining_ticks": 1460,
+      "reward_food": 250,
+      "reward_gold": 250,
+      "reward_vip": 80
+    }
+  ],
+  "vip": {
+    "points": 0,
+    "level": 0,
+    "max_level": 9,
+    "next_threshold": 100,
+    "production_bonus_pct": 0,
+    "build_speed_pct": 0,
+    "march_speed_pct": 0,
+    "gather_bonus_pct": 0
+  },
+  "notifications": [],
+  "governor_rankings": [
+    {
+      "rank": 1,
+      "name": "npc.arash",
+      "alliance_tag": "SUN",
+      "power": 142000,
+      "is_player": false,
+      "is_npc": true
+    },
+    {
+      "rank": 2,
+      "name": "npc.bardia",
+      "alliance_tag": "SUN",
+      "power": 118000,
+      "is_player": false,
+      "is_npc": true
+    },
+    {
+      "rank": 3,
+      "name": "npc.parviz",
+      "alliance_tag": "SUN",
+      "power": 104500,
+      "is_player": false,
+      "is_npc": true
+    },
+    {
+      "rank": 4,
+      "name": "npc.navid",
+      "alliance_tag": "SUN",
+      "power": 86400,
+      "is_player": false,
+      "is_npc": true
+    },
+    {
+      "rank": 5,
+      "name": "chat.governor",
+      "alliance_tag": "—",
+      "power": 10926,
+      "is_player": true,
+      "is_npc": false
+    }
+  ],
+  "alliance_rankings": [
+    {
+      "rank": 1,
+      "id": 1,
+      "name": "alliance.sun_shield.name",
+      "tag": "SUN",
+      "power": 450900,
+      "member_count": 4
+    }
+  ],
+  "player_city": {
+    "name": "chat.governor",
+    "alliance_tag": "—",
+    "alliance_id": null,
+    "x": 20,
+    "y": 20,
+    "level": 1
+  },
+  "alliance_flags": [
+    {
+      "id": 800001,
+      "alliance_id": 1,
+      "alliance_tag": "SUN",
+      "owner": "npc.arash",
+      "x": 18,
+      "y": 18
+    },
+    {
+      "id": 800002,
+      "alliance_id": 1,
+      "alliance_tag": "SUN",
+      "owner": "npc.bardia",
+      "x": 17,
+      "y": 21
+    }
+  ]
 }

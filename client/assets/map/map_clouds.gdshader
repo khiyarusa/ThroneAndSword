@@ -2,6 +2,7 @@ shader_type canvas_item;
 // Drifting cloud shadows + warm sun shafts over the isometric kingdom map.
 uniform float intensity = 1.0;
 uniform int quality = 0;
+uniform float anim_time = -1.0;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(127.1, 311.7));
@@ -33,7 +34,7 @@ float fbm(vec2 p) {
 
 void fragment() {
     vec2 uv = UV;
-    float t = TIME;
+    float t = anim_time >= 0.0 ? anim_time : TIME;
     vec2 cuv = vec2(uv.x * 2.6 - t * 0.012, uv.y * 1.8 - t * 0.006);
     float cloud = fbm(cuv + vec2(2.0, 7.0));
     float shadow = smoothstep(0.48, 0.72, cloud);

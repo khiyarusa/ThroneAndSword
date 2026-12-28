@@ -162,6 +162,52 @@ pub enum TnsError {
     InvalidAllianceTag,
     #[error("invalid chat message")]
     InvalidChatMessage,
+    #[error("equipment is at maximum tier")]
+    EquipmentMaxLevel,
+    #[error("invalid equipment slot")]
+    InvalidEquipmentSlot,
+    #[error("invalid building placement")]
+    InvalidPlacement,
+    #[error("building placement overlaps another building")]
+    PlacementOccupied,
+    #[error("build queue is full")]
+    BuildQueueFull,
+    #[error("training queue is full")]
+    TrainingQueueFull,
+    #[error("invalid training order")]
+    InvalidTraining,
+    #[error("resource node is depleted")]
+    NodeDepleted,
+    #[error("resource node is already being gathered")]
+    NodeUnderGather,
+    #[error("quest is not complete")]
+    QuestNotComplete,
+    #[error("quest reward already claimed")]
+    QuestAlreadyClaimed,
+    #[error("unknown quest")]
+    UnknownQuest,
+    #[error("event reward is not available yet")]
+    EventNotClaimable,
+    #[error("event reward already claimed")]
+    EventAlreadyClaimed,
+    #[error("unknown event")]
+    UnknownEvent,
+    #[error("help request is not available")]
+    HelpNotAvailable,
+    #[error("you cannot help your own request")]
+    HelpOwnRequest,
+    #[error("alliance tech is at maximum level")]
+    AllianceTechMaxLevel,
+    #[error("alliance treasury does not have enough merit")]
+    InsufficientAllianceTreasury,
+    #[error("invalid alliance technology")]
+    InvalidAllianceTech,
+    #[error("alliance flag limit reached")]
+    AllianceFlagLimit,
+    #[error("alliance flag is too far from your city")]
+    AllianceFlagTooFar,
+    #[error("alliance flag is too close to another flag")]
+    AllianceFlagTooClose,
 }
 
 impl TnsError {
@@ -212,6 +258,29 @@ impl TnsError {
             Self::InvalidAllianceName => "E_INVALID_ALLIANCE_NAME",
             Self::InvalidAllianceTag => "E_INVALID_ALLIANCE_TAG",
             Self::InvalidChatMessage => "E_INVALID_CHAT_MESSAGE",
+            Self::EquipmentMaxLevel => "E_EQUIPMENT_MAX_LEVEL",
+            Self::InvalidEquipmentSlot => "E_INVALID_EQUIPMENT_SLOT",
+            Self::InvalidPlacement => "E_INVALID_PLACEMENT",
+            Self::PlacementOccupied => "E_PLACEMENT_OCCUPIED",
+            Self::BuildQueueFull => "E_BUILD_QUEUE_FULL",
+            Self::TrainingQueueFull => "E_TRAINING_QUEUE_FULL",
+            Self::InvalidTraining => "E_INVALID_TRAINING",
+            Self::NodeDepleted => "E_NODE_DEPLETED",
+            Self::NodeUnderGather => "E_NODE_UNDER_GATHER",
+            Self::QuestNotComplete => "E_QUEST_NOT_COMPLETE",
+            Self::QuestAlreadyClaimed => "E_QUEST_CLAIMED",
+            Self::UnknownQuest => "E_UNKNOWN_QUEST",
+            Self::EventNotClaimable => "E_EVENT_NOT_CLAIMABLE",
+            Self::EventAlreadyClaimed => "E_EVENT_CLAIMED",
+            Self::UnknownEvent => "E_UNKNOWN_EVENT",
+            Self::HelpNotAvailable => "E_HELP_NOT_AVAILABLE",
+            Self::HelpOwnRequest => "E_HELP_OWN_REQUEST",
+            Self::AllianceTechMaxLevel => "E_ALLIANCE_TECH_MAX",
+            Self::InsufficientAllianceTreasury => "E_ALLIANCE_TREASURY",
+            Self::InvalidAllianceTech => "E_INVALID_ALLIANCE_TECH",
+            Self::AllianceFlagLimit => "E_ALLIANCE_FLAG_LIMIT",
+            Self::AllianceFlagTooFar => "E_ALLIANCE_FLAG_FAR",
+            Self::AllianceFlagTooClose => "E_ALLIANCE_FLAG_CLOSE",
         }
     }
 
@@ -392,6 +461,116 @@ impl TnsError {
             }
             (Self::InvalidChatMessage, Locale::En) => {
                 "Message must be 1 to 200 characters without control characters.".to_owned()
+            }
+            (Self::EquipmentMaxLevel, Locale::Fa) => {
+                "این تجهیزات به بالاترین درجه رسیده است.".to_owned()
+            }
+            (Self::EquipmentMaxLevel, Locale::En) => {
+                "This equipment is at its maximum tier.".to_owned()
+            }
+            (Self::InvalidEquipmentSlot, Locale::Fa) => "جایگاه تجهیزات نامعتبر است.".to_owned(),
+            (Self::InvalidEquipmentSlot, Locale::En) => "Invalid equipment slot.".to_owned(),
+            (Self::InvalidPlacement, Locale::Fa) => {
+                "این جایگاه برای ساخت‌وساز درون حصار نیست.".to_owned()
+            }
+            (Self::InvalidPlacement, Locale::En) => {
+                "That tile is outside the buildable city grid.".to_owned()
+            }
+            (Self::PlacementOccupied, Locale::Fa) => {
+                "این جایگاه با ساختمان دیگری فاصلهٔ کافی ندارد.".to_owned()
+            }
+            (Self::PlacementOccupied, Locale::En) => {
+                "That placement is too close to another building.".to_owned()
+            }
+            (Self::BuildQueueFull, Locale::Fa) => {
+                "صف ساخت پر است؛ صبر کنید تا یک ساخت آغاز شود.".to_owned()
+            }
+            (Self::BuildQueueFull, Locale::En) => "The build queue is full.".to_owned(),
+            (Self::TrainingQueueFull, Locale::Fa) => "صف آموزش سرباز پر است.".to_owned(),
+            (Self::TrainingQueueFull, Locale::En) => "The training queue is full.".to_owned(),
+            (Self::InvalidTraining, Locale::Fa) => {
+                "تعداد یا نوع سرباز برای آموزش نامعتبر است.".to_owned()
+            }
+            (Self::InvalidTraining, Locale::En) => {
+                "Invalid troop count or training order.".to_owned()
+            }
+            (Self::NodeDepleted, Locale::Fa) => "این معدن منابع خالی شده است.".to_owned(),
+            (Self::NodeDepleted, Locale::En) => "This resource node is depleted.".to_owned(),
+            (Self::NodeUnderGather, Locale::Fa) => {
+                "هم‌اکنون کاروانی در این معدن گردآوری می‌کند.".to_owned()
+            }
+            (Self::NodeUnderGather, Locale::En) => {
+                "Another march is already gathering at this node.".to_owned()
+            }
+            (Self::QuestNotComplete, Locale::Fa) => {
+                "هدف این مأموریت هنوز کامل نشده است.".to_owned()
+            }
+            (Self::QuestNotComplete, Locale::En) => {
+                "This quest objective is not complete yet.".to_owned()
+            }
+            (Self::QuestAlreadyClaimed, Locale::Fa) => {
+                "پاداش این مأموریت پیش‌تر گرفته شده است.".to_owned()
+            }
+            (Self::QuestAlreadyClaimed, Locale::En) => {
+                "This quest reward was already claimed.".to_owned()
+            }
+            (Self::UnknownQuest, Locale::Fa) => "مأموریت شناخته نشد.".to_owned(),
+            (Self::UnknownQuest, Locale::En) => "Unknown quest.".to_owned(),
+            (Self::EventNotClaimable, Locale::Fa) => {
+                "زمان گرفتن پاداش این رویداد نرسیده است.".to_owned()
+            }
+            (Self::EventNotClaimable, Locale::En) => {
+                "This event reward is not available yet.".to_owned()
+            }
+            (Self::EventAlreadyClaimed, Locale::Fa) => {
+                "پاداش این رویداد پیش‌تر گرفته شده است.".to_owned()
+            }
+            (Self::EventAlreadyClaimed, Locale::En) => {
+                "This event reward was already claimed.".to_owned()
+            }
+            (Self::UnknownEvent, Locale::Fa) => "رویداد شناخته نشد.".to_owned(),
+            (Self::UnknownEvent, Locale::En) => "Unknown event.".to_owned(),
+            (Self::HelpNotAvailable, Locale::Fa) => {
+                "این درخواست کمک دیگر در دسترس نیست.".to_owned()
+            }
+            (Self::HelpNotAvailable, Locale::En) => {
+                "That help request is no longer available.".to_owned()
+            }
+            (Self::HelpOwnRequest, Locale::Fa) => {
+                "نمی‌توانید به درخواست خودتان کمک کنید.".to_owned()
+            }
+            (Self::HelpOwnRequest, Locale::En) => "You cannot help your own request.".to_owned(),
+            (Self::AllianceTechMaxLevel, Locale::Fa) => {
+                "این فناوری اتحاد به بالاترین سطح رسیده است.".to_owned()
+            }
+            (Self::AllianceTechMaxLevel, Locale::En) => {
+                "This alliance technology is at maximum level.".to_owned()
+            }
+            (Self::InsufficientAllianceTreasury, Locale::Fa) => {
+                "خزانهٔ افتخار اتحاد کافی نیست.".to_owned()
+            }
+            (Self::InsufficientAllianceTreasury, Locale::En) => {
+                "The alliance merit treasury is too low.".to_owned()
+            }
+            (Self::InvalidAllianceTech, Locale::Fa) => "فناوری اتحاد شناخته نشد.".to_owned(),
+            (Self::InvalidAllianceTech, Locale::En) => "Invalid alliance technology.".to_owned(),
+            (Self::AllianceFlagLimit, Locale::Fa) => {
+                "اتحاد به سقف تعداد پرچم‌های سرزمین رسیده است.".to_owned()
+            }
+            (Self::AllianceFlagLimit, Locale::En) => {
+                "The alliance has reached its territory flag limit.".to_owned()
+            }
+            (Self::AllianceFlagTooFar, Locale::Fa) => {
+                "پرچم باید نزدیک شهر شما برافراشته شود.".to_owned()
+            }
+            (Self::AllianceFlagTooFar, Locale::En) => {
+                "A territory flag must be planted near your city.".to_owned()
+            }
+            (Self::AllianceFlagTooClose, Locale::Fa) => {
+                "این نقطه برای پرچم به پرچم دیگری نزدیک است.".to_owned()
+            }
+            (Self::AllianceFlagTooClose, Locale::En) => {
+                "That spot is too close to another alliance flag.".to_owned()
             }
         }
     }

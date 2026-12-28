@@ -11,6 +11,10 @@ var strings: Dictionary = {}
 var theme_tokens: Theme = null
 
 var backdrop: ColorRect
+var shell_bg: TextureRect
+var shell_shade: ColorRect
+var shell_stage3d = null
+var shell_bg_ready: bool = false
 var top_bar: HBoxContainer
 var emblem: TextureRect
 var title_label: Label
@@ -220,6 +224,10 @@ const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur"]
 var cmd_stage3d = null
 var cmd_stage_variant: int = -1
 var turntable_active: bool = false
+var _roster3d_cache: Dictionary = {}
+var _roster3d_ready: bool = false
+var _roster3d_busy: bool = false
+var cmd_roster_portraits: Dictionary = {}
 var cmd_particles: CPUParticles2D
 var cmd_name_label: Label
 var cmd_title_label: Label
@@ -290,6 +298,44 @@ var ally_cycle: bool = false
 var ally_cycle_accum: float = 0.0
 
 
+var court_button: Button
+var court_overlay: Control
+var court_title: Label
+var court_subtitle: Label
+var court_close_button: Button
+var court_tabs: Dictionary = {}
+var court_scroll: ScrollContainer
+var court_content: VBoxContainer
+var court_status_label: Label
+var court_tab: String = "quests"
+var court_status_is_error: bool = false
+var court_bg_shader: ShaderMaterial
+var map_node_id: int = 0
+var map_target_kind: String = ""
+var city_move_button: Button
+var city_move_mode: bool = false
+var city_build_queue_label: Label
+var city_training_row: HBoxContainer
+var city_training_title: Label
+var city_train_buttons: Dictionary = {}
+var city_training_queue_label: Label
+var cmd_equip_title: Label
+var cmd_equip_box: HBoxContainer
+var cmd_equip_labels: Dictionary = {}
+var cmd_equip_buttons: Dictionary = {}
+var ally_tech_title: Label
+var ally_tech_box: VBoxContainer
+var ally_tech_labels: Array = []
+var ally_tech_buttons: Array = []
+var ally_help_title: Label
+var ally_help_box: VBoxContainer
+var ally_help_label: Label
+var ally_flag_title: Label
+var ally_flag_button: Button
+var ally_flag_label: Label
+var ally_treasury_label: Label
+var ally_donate_button: Button
+
 func _ready() -> void:
     _load_theme_data()
     _parse_cli()
@@ -325,16 +371,30 @@ func _process(delta: float) -> void:
         opaque_overlay = true
     if alliance_overlay != null and alliance_overlay.visible:
         opaque_overlay = true
+    if sim_overlay != null and sim_overlay.visible:
+        opaque_overlay = true
+    if court_overlay != null and court_overlay.visible:
+        opaque_overlay = true
     for hp in [hud_bar_panel, hud_quest_panel, hud_chat_panel]:
         if hp != null and hp.visible != hud_visible:
             hp.visible = hud_visible
+    if CaptureFreeze.enabled:
+        for m in [living_shader, map_clouds_shader, city_clouds_shader, cmd_bg_shader, ally_bg_shader, court_bg_shader]:
+            if m != null:
+                (m as ShaderMaterial).set_shader_parameter("anim_time", CaptureFreeze.fixed_time)
     for sn in main_shell_nodes:
         if sn != null and is_instance_valid(sn):
             var want_vis := not opaque_overlay
             if sn is CPUParticles2D:
-                (sn as CPUParticles2D).emitting = want_vis
+                (sn as CPUParticles2D).emitting = want_vis and not CaptureFreeze.enabled
+                if CaptureFreeze.enabled:
+                    want_vis = false
             if sn.visible != want_vis:
                 sn.visible = want_vis
+    if shell_stage3d != null:
+        shell_stage3d.set_active(not opaque_overlay)
+        if not opaque_overlay:
+            _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else _motion_time)
     if living_shader != null:
         # Shader uses TIME; quality uniform drives octave count for weak phones.
         living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
@@ -446,11 +506,26 @@ func _handle_cli() -> void:
     var motion_frames := 14
     var turntable_dir := ""
     var turntable_frames := 24
+    var playtest_parity := false
+    var open_court_flag := false
+    var court_tab_arg := "quests"
+    var city_select_arg := ""
+    var map_node_arg := 0
     for arg in OS.get_cmdline_user_args():
         if arg.begins_with("--turntable="):
             turntable_dir = arg.trim_prefix("--turntable=")
         elif arg.begins_with("--turntable-frames="):
             turntable_frames = int(arg.trim_prefix("--turntable-frames="))
+        if arg == "--playtest-parity":
+            playtest_parity = true
+        elif arg == "--screen=court":
+            open_court_flag = true
+        elif arg.begins_with("--court-tab="):
+            court_tab_arg = arg.trim_prefix("--court-tab=")
+        elif arg.begins_with("--city-select="):
+            city_select_arg = arg.trim_prefix("--city-select=")
+        elif arg.begins_with("--map-node="):
+            map_node_arg = int(arg.trim_prefix("--map-node="))
         if arg.begins_with("--shot="):
             shot_path = arg.trim_prefix("--shot=")
         elif arg.begins_with("--perf="):
@@ -544,6 +619,10 @@ func _handle_cli() -> void:
     if open_alliance_flag:
         ally_cycle = ally_cycle_flag
         open_alliance(0.0)
+    if open_court_flag:
+        if sim_data.is_empty():
+            sim_data = _load_sim_data()
+        open_court(court_tab_arg, 0.0)
     if gate_user != "":
         if not open_gate_flag and not open_city_flag and not open_map_flag and not open_commanders_flag and not open_alliance_flag:
             open_gate(0.0)
@@ -556,13 +635,22 @@ func _handle_cli() -> void:
         if gate_order:
             await gate_send_order(false)
             await gate_send_order(true)
-        if _gate_token == "" and (open_city_flag or open_map_flag or open_commanders_flag or open_alliance_flag or gate_order or playtest or playtest_city or playtest_battle or playtest_slice or playtest_commanders or ally_playtest):
+        if _gate_token == "" and (open_city_flag or open_map_flag or open_commanders_flag or open_alliance_flag or open_court_flag or gate_order or playtest or playtest_city or playtest_battle or playtest_slice or playtest_commanders or ally_playtest or playtest_parity):
             printerr("CLI_AUTH_FAILED status=" + gate_status_label.text)
             get_tree().quit(1)
             return
+        if open_court_flag and _gate_token != "":
+            open_court(court_tab_arg, 0.0)
+            await _city_sync_async()
+            _refresh_court_ui()
         if open_city_flag and _gate_token != "":
             open_city(0.0)
             await _city_sync_async()
+            if city_select_arg != "":
+                city_selected_kind = city_select_arg
+                if city_view != null:
+                    city_view.selected_kind = city_select_arg
+                _update_city_selected()
             if city_live_upgrade != "":
                 city_selected_kind = city_live_upgrade
                 city_view.selected_kind = city_live_upgrade
@@ -583,7 +671,25 @@ func _handle_cli() -> void:
                 return
         if open_map_flag and _gate_token != "":
             open_map(0.0)
+            await _render_roster_3d_wait()
+            if map_view != null:
+                map_view.commander_3d_portraits = _roster3d_cache
             await _city_sync_async()
+            if map_node_arg > 0:
+                var nn := _map_node_by_id(map_node_arg)
+                if not nn.is_empty():
+                    var ntile := Vector2i(int(nn.get("x", 0)), int(nn.get("y", 0)))
+                    map_node_id = map_node_arg
+                    map_camp_id = 0
+                    map_target_kind = "node"
+                    map_camp_tile = ntile
+                    if map_view != null:
+                        map_view.selected_tile = ntile
+                        map_view.cam_iso = Vector2((float(ntile.x) - float(ntile.y)) * 64.0, (float(ntile.x) + float(ntile.y) + 1.0) * 32.0)
+                        map_view.cam_iso.y -= 30.0
+                        map_view.zoom = 1.45
+                        map_view.queue_redraw()
+                    _update_map_selection(ntile)
             if map_march != "":
                 var target_id := 1
                 if map_march.is_valid_int():
@@ -628,6 +734,7 @@ func _handle_cli() -> void:
                 return
         if open_commanders_flag and _gate_token != "":
             open_commanders(0.0)
+            await _render_roster_3d_wait()
             await _city_sync_async()
             if cmd_commander != "":
                 _select_commander(cmd_commander)
@@ -650,6 +757,10 @@ func _handle_cli() -> void:
                 await _run_ally_cli_action("kingdom_msg")
                 await _run_ally_cli_action("join")
                 await _run_ally_cli_action("alliance_msg")
+                await _run_ally_cli_action("donate")
+                await _run_ally_cli_action("tech")
+                await _run_ally_cli_action("help")
+                await _run_ally_cli_action("flag")
                 ally_channel = "alliance"
                 _refresh_alliance_ui(true)
             if ally_wait > 0.0:
@@ -660,6 +771,11 @@ func _handle_cli() -> void:
                 print("ALLIANCE_LIVE_PLAYTEST_%s" % ("PASS" if aok else "FAIL"))
                 get_tree().quit(0 if aok else 1)
                 return
+    if playtest_parity and _gate_token != "":
+        var pok: bool = await _run_parity_live_playtest()
+        print("PARITY_LIVE_PLAYTEST_%s" % ("PASS" if pok else "FAIL"))
+        get_tree().quit(0 if pok else 1)
+        return
     if playtest_slice and _gate_token != "":
         open_city(0.0)
         await _city_sync_async()
@@ -686,6 +802,12 @@ func _handle_cli() -> void:
         await _run_perf_report(perf_path)
     elif open_gate_flag and gate_user != "":
         get_tree().quit(0)
+
+
+func _load_sim_data() -> Dictionary:
+    var sim_raw := FileAccess.get_file_as_string("res://data/sim_demo.json")
+    var parsed = JSON.parse_string(sim_raw) if sim_raw != "" else null
+    return parsed if parsed is Dictionary else {}
 
 
 func _percentile(sorted_values: Array, pct: float) -> float:
@@ -969,6 +1091,73 @@ func _build_theme(rtl: bool) -> Theme:
     return th
 
 
+func _setup_shell_bg() -> void:
+    shell_stage3d = Royal3DStage.new()
+    shell_stage3d.name = "ShellRoyalCity3D"
+    add_child(shell_stage3d)
+    shell_stage3d.setup(Vector2i(1280, 720), quality_tier)
+    Royal3DScenes.build_city(shell_stage3d, sim_data)
+    shell_stage3d.set_iso_camera(Vector2(0.0, 340.0), 0.72, 0.0)
+    if shell_bg != null:
+        shell_bg.texture = shell_stage3d.get_texture()
+    _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else 0.0)
+    shell_bg_ready = true
+
+
+func _update_shell_bg(t: float) -> void:
+    if not shell_bg_ready or shell_stage3d == null:
+        return
+    var drift := Vector2(sin(t * 0.07) * 110.0, 336.0 + cos(t * 0.055) * 34.0)
+    shell_stage3d.set_iso_camera(drift, 0.74, 0.0)
+    if shell_stage3d.units != null:
+        var ring: Array = []
+        for i in 6:
+            var a := TAU * float(i) / 6.0
+            ring.append(Vector2(6.95 + cos(a) * 0.86, 6.25 + sin(a) * 0.66))
+        var routes: Array = [
+            ["citizen", ring, 0.07, 0.0], ["citizen_teal", ring, 0.066, 0.35], ["citizen_red", ring, 0.072, 0.65],
+            ["citizen_blue", [Vector2(3.2, 6.9), Vector2(4.9, 6.2), Vector2(4.9, 7.2), Vector2(3.2, 7.6)], 0.06, 0.15],
+            ["citizen", [Vector2(3.2, 6.9), Vector2(4.9, 6.2), Vector2(4.9, 7.2), Vector2(3.2, 7.6)], 0.058, 0.7],
+            ["soldier", [Vector2(4.6, 10.35), Vector2(6.4, 10.35), Vector2(6.4, 9.7), Vector2(4.6, 9.7)], 0.055, 0.1],
+            ["soldier", [Vector2(10.35, 4.6), Vector2(10.35, 6.4), Vector2(9.7, 6.4), Vector2(9.7, 4.6)], 0.052, 0.5],
+            ["camel", [Vector2(4.4, 13.2), Vector2(7.4, 13.2), Vector2(7.4, 13.7), Vector2(4.4, 13.7)], 0.045, 0.2],
+            ["camel", [Vector2(4.55, 10.9), Vector2(4.55, 12.1), Vector2(6.45, 12.1), Vector2(6.45, 10.9)], 0.04, 0.6],
+        ]
+        var lists := {"soldier": [], "archer": [], "citizen": [], "citizen_teal": [], "citizen_red": [], "citizen_blue": [], "camel": []}
+        for ri in routes.size():
+            var r: Array = routes[ri]
+            var route: Array = r[1]
+            var pos := _shell_route_pos(route, t * float(r[2]) + float(r[3]))
+            var pos2 := _shell_route_pos(route, t * float(r[2]) + float(r[3]) + 0.014)
+            var dirv := pos2 - pos
+            if dirv.length_squared() < 0.000001:
+                dirv = Vector2(1, 0)
+            lists[str(r[0])].append({"pos": Vector3(pos.x, 0.0, pos.y), "heading": atan2(dirv.y, dirv.x), "phase": float(ri) * 0.9, "scale": 0.44, "moving": 1.0})
+        for k in lists.keys():
+            shell_stage3d.units.set_instances(k, lists[k])
+    if CaptureFreeze.enabled:
+        shell_stage3d.freeze_at(CaptureFreeze.fixed_time)
+
+
+func _shell_route_pos(route: Array, t: float) -> Vector2:
+    var n := route.size()
+    if n == 0:
+        return Vector2.ZERO
+    var total_len := 0.0
+    for i in n:
+        total_len += (route[i] as Vector2).distance_to(route[(i + 1) % n] as Vector2)
+    var d := fposmod(t, 1.0) * total_len
+    for i in n:
+        var a: Vector2 = route[i]
+        var b: Vector2 = route[(i + 1) % n]
+        var seg := a.distance_to(b)
+        if d <= seg or i == n - 1:
+            var f := 0.0 if seg <= 0.0 else d / seg
+            return a.lerp(b, clampf(f, 0.0, 1.0))
+        d -= seg
+    return route[0]
+
+
 func _build_ui() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -981,6 +1170,25 @@ func _build_ui() -> void:
     backdrop.stretch_mode = TextureRect.STRETCH_SCALE
     backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(backdrop)
+
+    # Living 3D royal city behind the main menu (real geometry, water, flags, people)
+    shell_bg = TextureRect.new()
+    shell_bg.name = "Shell3DBackdrop"
+    shell_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shell_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    shell_bg.stretch_mode = TextureRect.STRETCH_SCALE
+    shell_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(shell_bg)
+    shell_shade = ColorRect.new()
+    shell_shade.name = "Shell3DShade"
+    shell_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shell_shade.color = Color.WHITE
+    var vig := ShaderMaterial.new()
+    vig.shader = load("res://assets/theme/shell_vignette.gdshader")
+    shell_shade.material = vig
+    shell_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(shell_shade)
+    _setup_shell_bg()
 
     var pattern := TextureRect.new()
     pattern.name = "Pattern"
@@ -1172,6 +1380,12 @@ func _build_ui() -> void:
     chronicle_button.pressed.connect(open_chronicle)
     top_bar.add_child(chronicle_button)
 
+    court_button = Button.new()
+    court_button.name = "CourtButton"
+    court_button.focus_mode = Control.FOCUS_NONE
+    court_button.pressed.connect(func() -> void: open_court("quests"))
+    top_bar.add_child(court_button)
+
     language_button_top = Button.new()
     language_button_top.name = "LanguageButtonTop"
     language_button_top.focus_mode = Control.FOCUS_NONE
@@ -1301,7 +1515,8 @@ func _build_ui() -> void:
     _build_city_overlay()
     _build_commanders_overlay()
     _build_alliance_overlay()
-    main_shell_nodes = [backdrop, pattern, living_layer, emblem_glow, dust, banner_left, banner_right, torch_left, torch_right, caravan_a, caravan_b, top_margin, center, bottom_margin]
+    _build_court_overlay()
+    main_shell_nodes = [backdrop, shell_bg, shell_shade, pattern, living_layer, emblem_glow, dust, banner_left, banner_right, torch_left, torch_right, caravan_a, caravan_b, top_margin, center, bottom_margin]
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -1337,7 +1552,7 @@ func _build_hud() -> void:
     hrow.add_child(hud_avatar_frame)
     var pcol := VBoxContainer.new()
     pcol.add_theme_constant_override("separation", 0)
-    pcol.custom_minimum_size = Vector2(262, 0)
+    pcol.custom_minimum_size = Vector2(330, 0)
     pcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hrow.add_child(pcol)
     hud_player_name = Label.new()
@@ -1415,7 +1630,8 @@ func _build_hud() -> void:
     hud_quest_panel.offset_top = 304
     hud_quest_panel.offset_bottom = 486
     hud_quest_panel.add_theme_stylebox_override("panel", _map_hud_style())
-    hud_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hud_quest_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+    hud_quest_panel.gui_input.connect(_on_hud_quest_input)
     add_child(hud_quest_panel)
     var qcol := VBoxContainer.new()
     qcol.add_theme_constant_override("separation", 4)
@@ -1509,22 +1725,71 @@ func _build_hud() -> void:
     ccol.add_child(hud_chat_preview2)
 
 
+func _on_hud_quest_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+        open_court("quests")
+
+
 func _update_hud_copy() -> void:
     if hud_player_name == null:
         return
-    hud_player_name.text = t("hud.player_name")
-    hud_power_label.text = "%s %s" % [t("hud.power"), _fmt_int(1944)]
-    hud_vip_label.text = t("hud.vip")
+    var live := sim_data is Dictionary and not sim_data.is_empty()
+    var pc: Dictionary = sim_data.get("player_city", {}) if live else {}
+    var pname := str(pc.get("name", t("hud.player_name")))
+    if pname == "chat.governor" or pname == "":
+        pname = t("hud.player_name")
+    hud_player_name.text = pname
+    var power := 1944
+    for r in sim_data.get("governor_rankings", []) if live else []:
+        if r is Dictionary and bool(r.get("is_player", false)):
+            power = int(r.get("power", power))
+            break
+    hud_power_label.text = "%s %s" % [t("hud.power"), _fmt_int(power)]
+    var vip: Dictionary = sim_data.get("vip", {}) if live else {}
+    if not vip.is_empty():
+        hud_vip_label.text = "%s %s • %s" % [t("hud.vip"), _fmt_int(int(vip.get("level", 0))), _fmt_int(int(vip.get("points", 0)))]
+        hud_vip_label.tooltip_text = "%s %s: %s" % [t("court.vip.level"), _fmt_int(int(vip.get("level", 0))), _fmt_int(int(vip.get("points", 0)))]
+    else:
+        hud_vip_label.text = t("hud.vip")
     hud_quest_title.text = t("hud.missions")
-    for i in hud_quest_lines.size():
-        hud_quest_lines[i].text = t("hud.mission_%d" % (i + 1))
-    hud_quest_reward.text = t("hud.mission_reward")
+    var quests: Array = sim_data.get("quests", []) if live else []
+    if not quests.is_empty():
+        var picked: Array = []
+        for q in quests:
+            if q is Dictionary and not bool(q.get("claimed", false)):
+                picked.append(q)
+        picked.sort_custom(func(a, b): return bool(a.get("completed", false)) and not bool(b.get("completed", false)))
+        for i in hud_quest_lines.size():
+            if i < picked.size():
+                var q: Dictionary = picked[i]
+                hud_quest_lines[i].text = "%s (%s/%s)" % [
+                    t(str(q.get("title_key", ""))),
+                    _fmt_int(int(q.get("progress", 0))),
+                    _fmt_int(int(q.get("target", 1)))
+                ]
+            else:
+                hud_quest_lines[i].text = t("hud.no_missions") if i == picked.size() else "—"
+        if not picked.is_empty():
+            var q0: Dictionary = picked[0]
+            hud_quest_bar.value = clampf(float(q0.get("progress", 0)) / maxf(1.0, float(q0.get("target", 1))), 0.0, 1.0) * 100.0
+            var rparts: Array[String] = []
+            for rk in ["food", "wood", "stone", "gold"]:
+                var ra := int(q0.get("reward_" + rk, 0))
+                if ra > 0:
+                    rparts.append("%s %s" % [_fmt_int(ra), t("sim.resource_" + rk)])
+            if int(q0.get("reward_vip", 0)) > 0:
+                rparts.append("VIP +%s" % _fmt_int(int(q0.get("reward_vip", 0))))
+            hud_quest_reward.text = "%s: %s" % [t("court.reward"), " • ".join(rparts)]
+    else:
+        for i in hud_quest_lines.size():
+            hud_quest_lines[i].text = t("hud.mission_%d" % (i + 1))
+        hud_quest_reward.text = t("hud.mission_reward")
     hud_chat_title.text = t("hud.chat_title")
     hud_chat_online.text = t("hud.chat_online")
     hud_chat_preview.text = t("hud.chat_preview")
     hud_chat_preview2.text = t("hud.chat_preview_2")
     hud_gem_amount.text = _fmt_int(1200)
-    var resources: Array = sim_data.get("resources", []) if sim_data is Dictionary else []
+    var resources: Array = sim_data.get("resources", []) if live else []
     for kind in ["food", "wood", "stone", "gold"]:
         var amt := 0
         var entry := _find_entry(resources, "kind", kind)
@@ -2346,15 +2611,28 @@ func _update_map_selection(tile: Vector2i) -> void:
     map_selected_label.text = " • ".join(parts)
     var camp_id := 0
     var camp_tile := Vector2i(-1, -1)
-    if info.has("feature"):
-        var tf: Dictionary = info["feature"]
-        if str(tf.get("kind", "")) == "barbarian_camp":
+    var node_id := 0
+    for n in sim_data.get("resource_nodes", []):
+        if n is Dictionary and int(n.get("x", -1)) == tile.x and int(n.get("y", -1)) == tile.y:
+            node_id = int(n.get("id", 0))
             camp_tile = tile
-            for c in sim_data.get("camps", []):
-                if c is Dictionary and int(c.get("x", -1)) == tile.x and int(c.get("y", -1)) == tile.y:
-                    camp_id = int(c.get("id", 0))
-                    break
+            break
+    if node_id > 0:
+        map_target_kind = "node"
+        parts.append("%s %s" % [t("map.resource_node"), t("sim.resource_" + str(_map_node_by_id(node_id).get("kind", "food")))])
+        map_selected_label.text = " • ".join(parts)
+    else:
+        if info.has("feature"):
+            var tf: Dictionary = info["feature"]
+            if str(tf.get("kind", "")) == "barbarian_camp":
+                camp_tile = tile
+                for c in sim_data.get("camps", []):
+                    if c is Dictionary and int(c.get("x", -1)) == tile.x and int(c.get("y", -1)) == tile.y:
+                        camp_id = int(c.get("id", 0))
+                        break
+        map_target_kind = "camp" if camp_id > 0 else ""
     map_camp_id = camp_id
+    map_node_id = node_id
     map_camp_tile = camp_tile
     _update_map_march_panel()
 
@@ -2392,12 +2670,21 @@ func _map_camp_by_id(camp_id: int) -> Dictionary:
     return {}
 
 
+func _map_node_by_id(node_id: int) -> Dictionary:
+    for n in sim_data.get("resource_nodes", []):
+        if n is Dictionary and int(n.get("id", 0)) == node_id:
+            return n
+    return {}
+
+
 func _select_map_camp_by_id(camp_id: int) -> bool:
     var c := _map_camp_by_id(camp_id)
     if c.is_empty():
         return false
     var tile := Vector2i(int(c.get("x", 0)), int(c.get("y", 0)))
     map_camp_id = camp_id
+    map_node_id = 0
+    map_target_kind = "camp"
     map_camp_tile = tile
     if map_view != null:
         map_view.selected_tile = tile
@@ -2420,10 +2707,30 @@ func _update_map_march_panel() -> void:
         var lbl: Label = map_troop_labels[kind]
         lbl.text = _fmt_int(int(map_troop_sel.get(kind, 0)))
     var camp: Dictionary = _map_camp_by_id(map_camp_id) if map_camp_id > 0 else {}
+    if camp.is_empty() and map_node_id > 0:
+        var node := _map_node_by_id(map_node_id)
+        if not node.is_empty():
+            var nkind := str(node.get("kind", "food"))
+            var remaining := int(node.get("remaining", 0))
+            var under_gather := false
+            for m in sim_data.get("marches", []):
+                if m is Dictionary and int(m.get("node_id", 0) if m.get("node_id", null) != null else 0) == map_node_id and str(m.get("state", "")) in ["outbound", "gathering"]:
+                    under_gather = true
+                    break
+            map_march_label.text = t("map.node_title") % [t("sim.resource_" + nkind), _fmt_int(int(node.get("level", 1))), _fmt_int(remaining)]
+            map_send_button.text = t("map.gather_button")
+            var can_g := remaining > 0 and not under_gather and _gate_token != ""
+            var total_sel_n := int(map_troop_sel["infantry"]) + int(map_troop_sel["archer"]) + int(map_troop_sel["cavalry"])
+            if total_sel_n <= 0:
+                can_g = false
+            map_send_button.disabled = not can_g
+            return
     if camp.is_empty():
         map_march_label.text = t("map.no_camp")
+        map_send_button.text = t("map.send_march")
         map_send_button.disabled = true
         return
+    map_send_button.text = t("map.send_march")
     var defeated := bool(camp.get("defeated", false))
     var under_attack := _map_camp_battle_active(map_camp_id)
     var defenders := int(camp.get("total_troops", 0))
@@ -2486,11 +2793,13 @@ func _map_send_intent(intent: Dictionary) -> Dictionary:
 
 
 func _send_map_march_selected() -> bool:
-    if map_camp_id <= 0:
+    var target: Dictionary = {}
+    if map_camp_id > 0:
+        target = _map_camp_by_id(map_camp_id)
+    elif map_node_id > 0:
+        target = _map_node_by_id(map_node_id)
+    if target.is_empty():
         _set_map_status(t("map.no_camp"), true)
-        return false
-    var camp := _map_camp_by_id(map_camp_id)
-    if camp.is_empty():
         return false
     var garrison: Dictionary = sim_data.get("garrison", {})
     for kind in ["infantry", "archer", "cavalry"]:
@@ -2506,7 +2815,7 @@ func _send_map_march_selected() -> bool:
     var intent := {
         "type": "start_march",
         "from": {"x": int(map_data.get("city_x", 20)), "y": int(map_data.get("city_y", 20))},
-        "to": {"x": int(camp.get("x", 0)), "y": int(camp.get("y", 0))},
+        "to": {"x": int(target.get("x", 0)), "y": int(target.get("y", 0))},
         "troops": troops,
     }
     var resp: Dictionary = await _map_send_intent(intent)
@@ -2613,6 +2922,8 @@ func _run_battle_live_playtest() -> bool:
 
 
 func open_map(duration: float = 0.22) -> void:
+    if not _roster3d_ready and not _roster3d_busy:
+        _render_roster_3d()
     if map_view == null:
         return
     map_overlay.visible = true
@@ -2678,6 +2989,7 @@ func _build_city_overlay() -> void:
     city_overlay.add_child(city_view)
     city_view.setup(sim_data, strings, _font("fa_ui" if _is_rtl() else "en_ui"), _font("fa_ui_semibold" if _is_rtl() else "en_ui"), _is_rtl())
     city_view.building_selected.connect(_on_city_building_selected)
+    city_view.place_requested.connect(_on_city_place_requested)
 
     city_clouds = ColorRect.new()
     city_clouds.name = "CityClouds"
@@ -2789,7 +3101,7 @@ func _build_city_overlay() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -128
+    bottom_margin.offset_top = -216
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     bottom_margin.add_theme_constant_override("margin_left", 24)
     bottom_margin.add_theme_constant_override("margin_right", 24)
@@ -2832,6 +3144,35 @@ func _build_city_overlay() -> void:
     city_sel_bar = _make_progress_bar(_color("gold_500"))
     city_sel_bar.custom_minimum_size = Vector2(0, 10)
     sel_col.add_child(city_sel_bar)
+    city_build_queue_label = Label.new()
+    city_build_queue_label.name = "CityBuildQueueLabel"
+    city_build_queue_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    city_build_queue_label.add_theme_font_size_override("font_size", 11)
+    city_build_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    sel_col.add_child(city_build_queue_label)
+    city_training_title = Label.new()
+    city_training_title.add_theme_color_override("font_color", _color("gold_500"))
+    city_training_title.add_theme_font_size_override("font_size", 12)
+    city_training_title.visible = false
+    sel_col.add_child(city_training_title)
+    city_training_row = HBoxContainer.new()
+    city_training_row.add_theme_constant_override("separation", 5)
+    city_training_row.visible = false
+    sel_col.add_child(city_training_row)
+    for arm in ["infantry", "archer", "cavalry", "siege"]:
+        var tb := Button.new()
+        tb.custom_minimum_size = Vector2(92, 28)
+        tb.focus_mode = Control.FOCUS_NONE
+        tb.add_theme_font_size_override("font_size", 11)
+        tb.pressed.connect(_on_city_train_pressed.bind(arm))
+        city_training_row.add_child(tb)
+        city_train_buttons[arm] = tb
+    city_training_queue_label = Label.new()
+    city_training_queue_label.add_theme_color_override("font_color", _color("text_muted"))
+    city_training_queue_label.add_theme_font_size_override("font_size", 11)
+    city_training_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    city_training_queue_label.visible = false
+    sel_col.add_child(city_training_queue_label)
     var action_col := VBoxContainer.new()
     action_col.name = "CityActionCol"
     action_col.custom_minimum_size = Vector2(190, 0)
@@ -2843,6 +3184,13 @@ func _build_city_overlay() -> void:
     city_upgrade_button.focus_mode = Control.FOCUS_NONE
     city_upgrade_button.pressed.connect(_on_city_upgrade_pressed)
     action_col.add_child(city_upgrade_button)
+    city_move_button = Button.new()
+    city_move_button.name = "CityMoveButton"
+    city_move_button.custom_minimum_size = Vector2(180, 32)
+    city_move_button.focus_mode = Control.FOCUS_NONE
+    city_move_button.add_theme_font_size_override("font_size", 12)
+    city_move_button.pressed.connect(_on_city_move_pressed)
+    action_col.add_child(city_move_button)
     city_status_label = Label.new()
     city_status_label.name = "CityStatusLabel"
     city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2910,8 +3258,84 @@ func _update_city_selected() -> void:
         city_sel_bar.value = frac
     else:
         city_sel_bar.visible = false
+    # Build queue (authoritative)
+    if city_build_queue_label != null:
+        var bq: Array = sim_data.get("build_queue", []) if sim_data is Dictionary else []
+        if bq.is_empty():
+            city_build_queue_label.text = "%s: %s" % [t("city.build_queue"), t("city.queue_empty")]
+        else:
+            var parts: Array[String] = []
+            for q in bq:
+                if q is Dictionary:
+                    parts.append(t("city.queue_item") % [t("sim.building_" + str(q.get("building", ""))), _fmt_int(int(q.get("target_level", 2)))])
+            city_build_queue_label.text = "%s: %s" % [t("city.build_queue"), " | ".join(parts)]
+    # Barracks training controls
+    var is_barracks := kind == "barracks"
+    if city_training_title != null:
+        city_training_title.visible = is_barracks
+        city_training_title.text = t("city.training_title")
+    if city_training_row != null:
+        city_training_row.visible = is_barracks
+        for arm in city_train_buttons.keys():
+            var tb: Button = city_train_buttons[arm]
+            tb.text = t("city.train_btn") % t("arm." + str(arm))
+            tb.disabled = not city_live_connected or _gate_token == ""
+    if city_training_queue_label != null:
+        city_training_queue_label.visible = is_barracks
+        if is_barracks:
+            var tq: Array = sim_data.get("training_queue", []) if sim_data is Dictionary else []
+            if tq.is_empty():
+                city_training_queue_label.text = "%s: %s" % [t("city.training_queue"), t("city.training_empty")]
+            else:
+                var tparts: Array[String] = []
+                for item in tq:
+                    if item is Dictionary:
+                        var secs := int(ceil(float(int(item.get("remaining_ticks", 0))) * 0.25))
+                        tparts.append(t("city.training_item") % [t("arm." + str(item.get("arm", ""))), _fmt_int(int(item.get("count", 0))), _fmt_int(secs)])
+                city_training_queue_label.text = "%s: %s" % [t("city.training_queue"), " | ".join(tparts)]
+    if city_move_button != null:
+        city_move_button.text = t("city.move_button")
+        city_move_button.disabled = not city_live_connected or _gate_token == "" or upgrading
     if city_status_label != null and city_status_label.text == "":
         _update_city_connection_label()
+
+
+func _on_city_move_pressed() -> void:
+    if city_view == null:
+        return
+    city_move_mode = true
+    city_view.place_mode_kind = city_selected_kind
+    _set_city_status(t("city.place_mode"), false)
+
+
+func _on_city_place_requested(tile: Vector2i) -> void:
+    if city_view == null:
+        return
+    city_view.place_mode_kind = ""
+    city_move_mode = false
+    if tile.x < 2 or tile.x > 9 or tile.y < 2 or tile.y > 9:
+        _set_city_status(_resp_error_text({"error": {"fa": "این جایگاه برای ساخت‌وساز درون حصار نیست.", "en": "That tile is outside the buildable city grid."}}), true)
+        return
+    var resp: Dictionary = await _send_intent_generic({
+        "type": "place_building", "building": city_selected_kind, "pos_x": tile.x, "pos_y": tile.y
+    })
+    if bool(resp.get("ok", false)):
+        _set_city_status(t("city.placed"), false)
+        if city_view != null:
+            city_view.update_snapshot(sim_data)
+            city_view.rebuild_3d()
+        _update_city_selected()
+    else:
+        _set_city_status(_resp_error_text(resp), true)
+
+
+func _on_city_train_pressed(arm: String) -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "train_troops", "arm": arm, "count": 20})
+    if bool(resp.get("ok", false)):
+        _set_city_status(t("city.train_sent"), false)
+    else:
+        _set_city_status(_resp_error_text(resp), true)
+    _update_city_selected()
 
 
 func _update_city_connection_label() -> void:
@@ -2941,19 +3365,53 @@ func _apply_city_snapshot(snapshot: Dictionary) -> void:
         city_view.update_snapshot(snapshot)
     _update_city_counters(false)
     _update_city_selected()
+    _update_hud_copy()
+    if court_overlay != null and court_overlay.visible:
+        _refresh_court_ui()
     city_live_connected = true
     if map_view != null:
         map_view.update_world_state(snapshot)
         _check_map_reports()
         if not snapshot.get("battles", []).is_empty() and not map_status_is_error and map_overlay != null and map_overlay.visible:
             _set_map_status(t("map.battle_active"), false)
-        if map_camp_id > 0:
+        if map_camp_id > 0 or map_node_id > 0:
             _update_map_march_panel()
     if cmd_detail_col != null:
         _refresh_commanders_ui()
         _update_commander_detail(false)
     if ally_messages_box != null:
         _refresh_alliance_ui(false)
+
+
+func _send_intent_generic(intent: Dictionary) -> Dictionary:
+    if _gate_token == "":
+        return {"ok": false, "error": {"fa": t("city.login_required"), "en": t("city.login_required")}}
+    if not await _tcp_lock_acquire(15000):
+        return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
+    var req_id := "ui_%d_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec()), randi() % 997]
+    var msg := {
+        "type": "intent",
+        "token": _gate_token,
+        "protocol_version": 1,
+        "request_id": req_id,
+        "intent": intent,
+    }
+    if not _tcp_send(msg):
+        _tcp_lock_release()
+        return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
+    var reply: Dictionary = await _await_reply(15000)
+    _tcp_lock_release()
+    if not reply.has("response"):
+        return {"ok": false, "error": {"fa": t("gate.failed"), "en": t("gate.failed")}}
+    var resp: Dictionary = reply["response"]
+    if bool(resp.get("ok", false)) and resp.get("snapshot") is Dictionary:
+        _apply_city_snapshot(resp["snapshot"])
+    return resp
+
+
+func _resp_error_text(resp: Dictionary) -> String:
+    var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+    return str(err.get("fa" if _is_rtl() else "en", t("gate.failed")))
 
 
 func _city_sync_async() -> void:
@@ -3436,6 +3894,37 @@ func _build_commanders_overlay() -> void:
     cmd_star_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     star_col.add_child(cmd_star_cost_label)
 
+    cmd_equip_title = Label.new()
+    cmd_equip_title.add_theme_color_override("font_color", _color("gold_500"))
+    cmd_equip_title.add_theme_font_size_override("font_size", 15)
+    cmd_detail_col.add_child(cmd_equip_title)
+    cmd_equip_box = HBoxContainer.new()
+    cmd_equip_box.add_theme_constant_override("separation", 6)
+    cmd_detail_col.add_child(cmd_equip_box)
+    for slot in 3:
+        var epanel := PanelContainer.new()
+        epanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        epanel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        cmd_equip_box.add_child(epanel)
+        var ecol := VBoxContainer.new()
+        ecol.add_theme_constant_override("separation", 2)
+        epanel.add_child(ecol)
+        var elbl := Label.new()
+        elbl.add_theme_color_override("font_color", _color("parchment_200"))
+        elbl.add_theme_font_size_override("font_size", 12)
+        elbl.clip_text = true
+        elbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        ecol.add_child(elbl)
+        var ebtn := Button.new()
+        ebtn.custom_minimum_size = Vector2(0, 30)
+        ebtn.focus_mode = Control.FOCUS_NONE
+        ebtn.add_theme_font_size_override("font_size", 10)
+        ebtn.clip_text = true
+        ebtn.pressed.connect(_on_cmd_equip_pressed.bind(slot))
+        ecol.add_child(ebtn)
+        cmd_equip_labels[slot] = elbl
+        cmd_equip_buttons[slot] = ebtn
+
     cmd_skills_title = Label.new()
     cmd_skills_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_skills_title.add_theme_font_size_override("font_size", 15)
@@ -3491,11 +3980,52 @@ func _ensure_cmd_stage3d(template: String) -> void:
 func _update_cmd_stage_camera(t: float, force_az: bool = false, az_deg: float = 0.0) -> void:
     if cmd_stage3d == null:
         return
-    var az := az_deg if force_az else (58.0 + sin(t * 0.45) * 16.0)
-    cmd_stage3d.orbit_camera(Vector3(0.0, 1.86, 0.0), az, 12.0, 24.0, 4.65)
+    var az := az_deg if force_az else (10.0 + sin(t * 0.45) * 13.0)
+    cmd_stage3d.orbit_camera(Vector3(0.0, 2.08, 0.0), az, 5.0, 26.0, 4.75)
+
+
+func _render_roster_3d_wait() -> void:
+    if not _roster3d_ready and not _roster3d_busy:
+        await _render_roster_3d()
+    for _i in 180:
+        if _roster3d_ready:
+            return
+        await get_tree().process_frame
+
+
+func _render_roster_3d() -> void:
+    if _roster3d_ready or _roster3d_busy:
+        return
+    _roster3d_busy = true
+    var stage = Royal3DStage.new()
+    stage.name = "Roster3DRender"
+    add_child(stage)
+    stage.setup(Vector2i(256, 256), quality_tier)
+    for i in CMD_TEMPLATES.size():
+        var template: String = CMD_TEMPLATES[i]
+        stage.set_active(true)
+        Royal3DScenes.build_commander_bust(stage, i)
+        stage.freeze_at(CaptureFreeze.fixed_time)
+        stage.orbit_camera(Vector3(0.0, 2.08, 0.0), 8.0, 5.0, 26.0, 4.75)
+        for _w in 2:
+            await get_tree().process_frame
+        await RenderingServer.frame_post_draw
+        var img: Image = stage.viewport.get_texture().get_image()
+        if img != null:
+            _roster3d_cache[template] = ImageTexture.create_from_image(img)
+            if cmd_roster_portraits.has(template) and is_instance_valid(cmd_roster_portraits[template]):
+                (cmd_roster_portraits[template] as TextureRect).texture = _roster3d_cache[template]
+    stage.queue_free()
+    await get_tree().process_frame
+    _roster3d_ready = true
+    _roster3d_busy = false
+    if map_view != null:
+        map_view.commander_3d_portraits = _roster3d_cache
 
 
 func _portrait_tex(template: String) -> Texture2D:
+    if _roster3d_cache.has(template):
+        return _roster3d_cache[template]
     if _portrait_cache.has(template):
         return _portrait_cache[template]
     var path := "res://assets/commanders/%s.png" % template
@@ -3523,6 +4053,7 @@ func _refresh_commanders_ui() -> void:
     # Roster cards
     _clear_container(cmd_roster_box)
     cmd_roster_buttons.clear()
+    cmd_roster_portraits.clear()
     for template in CMD_ORDER:
         var c: Dictionary = _cmd_by_template(template)
         if c.is_empty():
@@ -3764,6 +4295,29 @@ func _update_commander_detail(animate_stats: bool = true) -> void:
         _fmt_int(int(cur.get("star_gold_cost", 0))), t("sim.resource_gold"),
         t("cmd.need_level"), _fmt_int(int(cur.get("star_required_level", 1)))
     ]
+    # Equipment slots
+    var eq_levels: Array = cur.get("equipment_levels", [])
+    var eq_max := int(cur.get("equipment_max_level", 5))
+    var eq_costs: Array = cur.get("equipment_next_costs", [])
+    var slot_names := ["weapon", "armor", "trinket"]
+    for slot in 3:
+        var lvl := int(eq_levels[slot]) if slot < eq_levels.size() else 0
+        var lbl: Label = cmd_equip_labels.get(slot, null)
+        if lbl != null:
+            lbl.text = "%s • %s" % [t("cmd.equip." + slot_names[slot]), t("cmd.equip_level") % [_fmt_int(lvl), _fmt_int(eq_max)]]
+        var eb: Button = cmd_equip_buttons.get(slot, null)
+        if eb != null:
+            if lvl >= eq_max:
+                eb.text = t("cmd.equip_max")
+                eb.disabled = true
+            else:
+                var cp: Array = eq_costs[slot] if slot < eq_costs.size() and eq_costs[slot] is Array else []
+                var parts_e: Array[String] = []
+                for c in cp:
+                    if c is Array and c.size() >= 2:
+                        parts_e.append("%s %s" % [_fmt_int(int(c[1])), t("sim.resource_" + str(c[0]))])
+                eb.text = "%s: %s" % [t("cmd.forge"), " + ".join(parts_e)]
+                eb.disabled = cmd_busy
     # stats with animated counter
     for stat_key in CMD_STAT_KEYS:
         var target := int(cur.get(stat_key, 0))
@@ -3802,6 +4356,8 @@ func _apply_commanders_copy() -> void:
     cmd_subtitle.text = t("cmd.subtitle")
     cmd_close_button.text = t("shell.close")
     cmd_roster_title.text = t("cmd.roster")
+    if cmd_equip_title != null:
+        cmd_equip_title.text = t("cmd.equipment")
     cmd_stats_title.text = t("cmd.stats_title")
     cmd_actions_title.text = t("cmd.actions_title")
     cmd_skills_title.text = t("cmd.skills_title")
@@ -3827,6 +4383,8 @@ func _apply_commanders_copy() -> void:
 
 
 func open_commanders(duration: float = 0.22) -> void:
+    if not _roster3d_ready and not _roster3d_busy:
+        _render_roster_3d()
     if commanders_overlay == null:
         return
     commanders_overlay.visible = true
@@ -3969,6 +4527,20 @@ func _on_cmd_talent_pressed(idx: int) -> void:
     cmd_busy = false
     _refresh_commanders_ui()
     _update_commander_detail(true)
+
+
+func _on_cmd_equip_pressed(slot: int) -> void:
+    var cid := _commander_selected_id()
+    if cid <= 0 or cmd_busy:
+        return
+    var resp: Dictionary = await _send_intent_generic({"type": "forge_equipment", "commander": cid, "slot": slot})
+    if bool(resp.get("ok", false)):
+        _set_cmd_status(t("cmd.forged"), false)
+    else:
+        _set_cmd_status(_resp_error_text(resp), true)
+    cmd_busy = false
+    _refresh_commanders_ui()
+    _update_commander_detail(false)
 
 
 func _run_cmd_cli_action(action: String) -> void:
@@ -4225,6 +4797,75 @@ func _build_alliance_overlay() -> void:
     ally_leave_button.pressed.connect(_on_ally_leave_pressed)
     lcol.add_child(ally_leave_button)
 
+    # Alliance management column (tech / help / territory)
+    var mid_panel := PanelContainer.new()
+    mid_panel.custom_minimum_size = Vector2(292, 0)
+    mid_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(mid_panel)
+    var mcol := VBoxContainer.new()
+    mcol.add_theme_constant_override("separation", 5)
+    mid_panel.add_child(mcol)
+    ally_treasury_label = Label.new()
+    ally_treasury_label.add_theme_color_override("font_color", _color("gold_400"))
+    ally_treasury_label.add_theme_font_size_override("font_size", 13)
+    ally_treasury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mcol.add_child(ally_treasury_label)
+    ally_donate_button = Button.new()
+    ally_donate_button.custom_minimum_size = Vector2(0, 32)
+    ally_donate_button.focus_mode = Control.FOCUS_NONE
+    ally_donate_button.add_theme_font_size_override("font_size", 12)
+    ally_donate_button.pressed.connect(_on_ally_donate_pressed)
+    mcol.add_child(ally_donate_button)
+    ally_tech_title = Label.new()
+    ally_tech_title.add_theme_color_override("font_color", _color("gold_500"))
+    ally_tech_title.add_theme_font_size_override("font_size", 14)
+    mcol.add_child(ally_tech_title)
+    ally_tech_box = VBoxContainer.new()
+    ally_tech_box.add_theme_constant_override("separation", 4)
+    mcol.add_child(ally_tech_box)
+    for idx in 4:
+        var trow := PanelContainer.new()
+        trow.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        ally_tech_box.add_child(trow)
+        var th := HBoxContainer.new()
+        th.add_theme_constant_override("separation", 6)
+        trow.add_child(th)
+        var tl := Label.new()
+        tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        tl.add_theme_color_override("font_color", _color("parchment_200"))
+        tl.add_theme_font_size_override("font_size", 12)
+        th.add_child(tl)
+        var tbtn := Button.new()
+        tbtn.custom_minimum_size = Vector2(96, 28)
+        tbtn.focus_mode = Control.FOCUS_NONE
+        tbtn.add_theme_font_size_override("font_size", 10)
+        tbtn.pressed.connect(_on_ally_tech_pressed.bind(idx))
+        th.add_child(tbtn)
+        ally_tech_labels.append(tl)
+        ally_tech_buttons.append(tbtn)
+    ally_help_title = Label.new()
+    ally_help_title.add_theme_color_override("font_color", _color("gold_500"))
+    ally_help_title.add_theme_font_size_override("font_size", 14)
+    mcol.add_child(ally_help_title)
+    ally_help_box = VBoxContainer.new()
+    ally_help_box.add_theme_constant_override("separation", 4)
+    mcol.add_child(ally_help_box)
+    ally_flag_title = Label.new()
+    ally_flag_title.add_theme_color_override("font_color", _color("gold_500"))
+    ally_flag_title.add_theme_font_size_override("font_size", 14)
+    mcol.add_child(ally_flag_title)
+    ally_flag_label = Label.new()
+    ally_flag_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    ally_flag_label.add_theme_font_size_override("font_size", 12)
+    ally_flag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mcol.add_child(ally_flag_label)
+    ally_flag_button = Button.new()
+    ally_flag_button.custom_minimum_size = Vector2(0, 34)
+    ally_flag_button.focus_mode = Control.FOCUS_NONE
+    ally_flag_button.add_theme_font_size_override("font_size", 12)
+    ally_flag_button.pressed.connect(_on_ally_flag_pressed)
+    mcol.add_child(ally_flag_button)
+
     var right_panel := PanelContainer.new()
     right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     right_panel.add_theme_stylebox_override("panel", _map_hud_style())
@@ -4431,6 +5072,149 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
                 mc.add_child(tl)
         _apply_direction(ally_messages_box)
         call_deferred("_scroll_ally_bottom")
+    _refresh_ally_management()
+
+
+func _refresh_ally_management() -> void:
+    if ally_tech_title == null:
+        return
+    var mine := _my_alliance()
+    var joined := not mine.is_empty()
+    var treasury := int(mine.get("treasury", 0))
+    var tech_levels: Array = mine.get("tech_levels", [])
+    var contrib_list: Array = mine.get("contributions", [])
+    var my_contrib := 0
+    var pid := int(_gate_player_id)
+    var members: Array = mine.get("members", [])
+    for i in members.size():
+        if members[i] is Dictionary and int(members[i].get("player_id", 0)) == pid and i < contrib_list.size():
+            my_contrib = int(contrib_list[i])
+            break
+    ally_treasury_label.text = "%s: %s • %s: %s" % [t("ally.treasury"), _fmt_int(treasury), t("ally.contribution"), _fmt_int(my_contrib)]
+    ally_donate_button.text = t("ally.donate")
+    ally_donate_button.disabled = not joined or _gate_token == ""
+    ally_tech_title.text = t("ally.tech_title")
+    var keys := ["economy", "military", "defense", "gathering"]
+    for idx in 4:
+        var lvl := int(tech_levels[idx]) if idx < tech_levels.size() else 0
+        var lbl: Label = ally_tech_labels[idx]
+        var btn: Button = ally_tech_buttons[idx]
+        lbl.text = "%s • %s %s/%s" % [t("ally.tech." + keys[idx]), t("sim.level"), _fmt_int(lvl), _fmt_int(5)]
+        if lvl >= 5:
+            btn.text = t("cmd.maxed")
+            btn.disabled = true
+        else:
+            btn.text = "%s • %s" % [t("ally.tech_upgrade"), _fmt_int((lvl + 1) * 100)]
+            btn.disabled = not joined or _gate_token == "" or treasury < (lvl + 1) * 100
+    ally_help_title.text = t("ally.help_title")
+    _clear_container(ally_help_box)
+    var reqs: Array = mine.get("help_requests", []) if joined else []
+    if not joined:
+        var hint := Label.new()
+        hint.text = t("ally.join_hint")
+        hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        hint.add_theme_color_override("font_color", _color("text_muted"))
+        hint.add_theme_font_size_override("font_size", 11)
+        ally_help_box.add_child(hint)
+    elif reqs.is_empty():
+        var empty_lbl := Label.new()
+        empty_lbl.text = t("ally.help_empty")
+        empty_lbl.add_theme_color_override("font_color", _color("text_muted"))
+        empty_lbl.add_theme_font_size_override("font_size", 11)
+        ally_help_box.add_child(empty_lbl)
+    else:
+        for req in reqs:
+            if not req is Dictionary:
+                continue
+            var row := PanelContainer.new()
+            row.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+            ally_help_box.add_child(row)
+            var hl := HBoxContainer.new()
+            hl.add_theme_constant_override("separation", 6)
+            row.add_child(hl)
+            var rl := Label.new()
+            rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            rl.add_theme_color_override("font_color", _color("parchment_200"))
+            rl.add_theme_font_size_override("font_size", 11)
+            rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            var kk := str(req.get("kind", "build"))
+            rl.text = "%s • %s • %s/%s" % [
+                _loc_text(str(req.get("player_name", ""))),
+                t("ally.help_kind." + kk) if kk in ["build", "training"] else kk,
+                _fmt_int(int(req.get("helpers", 0))),
+                _fmt_int(int(req.get("max_helpers", 3)))
+            ]
+            hl.add_child(rl)
+            var rid := int(req.get("id", 0))
+            var own_req := int(req.get("player_id", 0)) == pid
+            var hb := Button.new()
+            hb.custom_minimum_size = Vector2(72, 28)
+            hb.focus_mode = Control.FOCUS_NONE
+            hb.add_theme_font_size_override("font_size", 10)
+            hb.text = t("ally.help_btn")
+            hb.disabled = own_req or _gate_token == ""
+            hb.pressed.connect(_on_ally_help_pressed.bind(rid))
+            hl.add_child(hb)
+    ally_flag_title.text = t("ally.flag_title")
+    ally_flag_label.text = "%s: %s / %s" % [t("ally.flags_count"), _fmt_int(int(mine.get("flag_count", 0)) if joined else 0), _fmt_int(6)]
+    ally_flag_button.text = t("ally.flag_plant")
+    ally_flag_button.disabled = not joined or _gate_token == ""
+    for tb in ally_tech_buttons:
+        var btn2: Button = tb
+        btn2.text = btn2.text
+
+
+func _on_ally_donate_pressed() -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "donate_alliance", "resource": "gold", "amount": 100})
+    if bool(resp.get("ok", false)):
+        _set_ally_status(t("ally.donated"), false)
+    else:
+        _set_ally_status(_resp_error_text(resp), true)
+
+
+func _on_ally_tech_pressed(idx: int) -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "upgrade_alliance_tech", "tech": idx})
+    if bool(resp.get("ok", false)):
+        _set_ally_status(t("ally.tech_done"), false)
+    else:
+        _set_ally_status(_resp_error_text(resp), true)
+
+
+func _on_ally_help_pressed(request_id: int) -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "help_alliance", "request": request_id})
+    if bool(resp.get("ok", false)):
+        _set_ally_status(t("ally.helped"), false)
+    else:
+        _set_ally_status(_resp_error_text(resp), true)
+
+
+func _on_ally_flag_pressed() -> void:
+    # Pick the nearest valid free tile around the player's city (server validates).
+    var candidates := [
+        Vector2i(21, 20), Vector2i(20, 21), Vector2i(19, 20), Vector2i(20, 19),
+        Vector2i(22, 21), Vector2i(18, 19), Vector2i(22, 18), Vector2i(18, 22),
+        Vector2i(23, 20), Vector2i(17, 20), Vector2i(20, 23), Vector2i(20, 17)
+    ]
+    var existing: Array = sim_data.get("alliance_flags", [])
+    var my_tag := str(sim_data.get("player_city", {}).get("alliance_tag", "")) if sim_data.get("player_city") is Dictionary else ""
+    var pick := Vector2i(21, 20)
+    for cand in candidates:
+        var ok := true
+        for f in existing:
+            if f is Dictionary and str(f.get("alliance_tag", "")) == my_tag:
+                var dx := float(cand.x - int(f.get("x", 0)))
+                var dy := float(cand.y - int(f.get("y", 0)))
+                if dx * dx + dy * dy < 4.0:
+                    ok = false
+                    break
+        if ok:
+            pick = cand
+            break
+    var resp: Dictionary = await _send_intent_generic({"type": "plant_alliance_flag", "pos": {"x": pick.x, "y": pick.y}})
+    if bool(resp.get("ok", false)):
+        _set_ally_status(t("ally.flag_planted"), false)
+    else:
+        _set_ally_status(_resp_error_text(resp), true)
 
 
 func _scroll_ally_bottom() -> void:
@@ -4565,6 +5349,14 @@ func _run_ally_cli_action(action: String) -> void:
                 await _ally_send_intent({"type": "join_alliance", "alliance_id": int(other.get("id", 0))})
         "alliance_msg":
             await _ally_send_intent({"type": "send_chat", "channel": "alliance", "text": t("ally.demo_alliance_message")})
+        "donate":
+            await _send_intent_generic({"type": "donate_alliance", "resource": "gold", "amount": 100})
+        "tech":
+            await _send_intent_generic({"type": "upgrade_alliance_tech", "tech": 0})
+        "help":
+            await _send_intent_generic({"type": "help_alliance", "request": 900001})
+        "flag":
+            await _send_intent_generic({"type": "plant_alliance_flag", "pos": {"x": 21, "y": 21}})
     _refresh_alliance_ui(true)
 
 
@@ -5195,6 +5987,214 @@ func _run_slice_live_playtest() -> bool:
     return true
 
 
+func _sync_until(pred: Callable, max_ms: int = 8000) -> bool:
+    var deadline := Time.get_ticks_msec() + max_ms
+    while Time.get_ticks_msec() < deadline:
+        await get_tree().create_timer(0.05).timeout
+        await _city_sync_async()
+        if pred.call():
+            return true
+    return false
+
+
+func _intent_send(intent: Dictionary) -> Dictionary:
+    return await _send_intent_generic(intent)
+
+
+func _parity_find_building(kind: String) -> Dictionary:
+    return _find_entry(sim_data.get("buildings", []), "kind", kind)
+
+
+func _run_parity_live_playtest() -> bool:
+    if _gate_token == "":
+        return false
+    await _city_sync_async()
+    if sim_data.is_empty():
+        return false
+    var fail_detail := ""
+    # 1. Building placement
+    var r1: Dictionary = await _intent_send({"type": "place_building", "building": "farm", "pos_x": 5, "pos_y": 2})
+    if not bool(r1.get("ok", false)):
+        fail_detail = "place_valid"
+    var r1b: Dictionary = await _intent_send({"type": "place_building", "building": "farm", "pos_x": 1, "pos_y": 1})
+    if fail_detail == "" and bool(r1b.get("ok", true)):
+        fail_detail = "place_invalid_accepted"
+    await _intent_send({"type": "place_building", "building": "farm", "pos_x": 3, "pos_y": 3})
+    # 2. Build queue + timers
+    var rk: Dictionary = await _intent_send({"type": "start_upgrade", "building": "keep"})
+    if fail_detail == "" and not bool(rk.get("ok", false)):
+        fail_detail = "upgrade_keep"
+    var rf: Dictionary = await _intent_send({"type": "start_upgrade", "building": "farm"})
+    if fail_detail == "" and not bool(rf.get("ok", false)):
+        fail_detail = "upgrade_farm_queue"
+    if fail_detail == "" and (sim_data.get("build_queue", []) as Array).size() != 1:
+        fail_detail = "build_queue_len"
+    var rbusy: Dictionary = await _intent_send({"type": "start_upgrade", "building": "farm"})
+    if fail_detail == "" and bool(rbusy.get("ok", true)):
+        fail_detail = "busy_error_missing"
+    var queue_ok: bool = await _sync_until(func() -> bool:
+        return int(_parity_find_building("keep").get("level", 1)) >= 2 and int(_parity_find_building("farm").get("level", 1)) >= 2, 9000)
+    if fail_detail == "" and not queue_ok:
+        fail_detail = "queue_completion"
+    # 3. Troop training queue
+    var inf_before := int(sim_data.get("garrison", {}).get("infantry", 0))
+    var rt: Dictionary = await _intent_send({"type": "train_troops", "arm": "infantry", "count": 20})
+    if fail_detail == "" and (not bool(rt.get("ok", false)) or (sim_data.get("training_queue", []) as Array).is_empty()):
+        fail_detail = "train_queue"
+    var train_ok: bool = await _sync_until(func() -> bool:
+        return int(sim_data.get("garrison", {}).get("infantry", 0)) >= inf_before + 20, 5000)
+    if fail_detail == "" and not train_ok:
+        fail_detail = "train_complete"
+    # 4. Gather march to resource node 1 (24,18) and return
+    var node_before := {}
+    for n in sim_data.get("resource_nodes", []):
+        if n is Dictionary and int(n.get("id", 0)) == 1:
+            node_before = n
+            break
+    var rg: Dictionary = await _intent_send({
+        "type": "start_march", "from": {"x": 20, "y": 20}, "to": {"x": 24, "y": 18},
+        "troops": {"infantry": 20, "archer": 0, "cavalry": 0, "siege": 0}
+    })
+    if fail_detail == "" and not bool(rg.get("ok", false)):
+        fail_detail = "gather_march_send"
+    var gather_ok: bool = await _sync_until(func() -> bool:
+        var rem := -1
+        for n in sim_data.get("resource_nodes", []):
+            if n is Dictionary and int(n.get("id", 0)) == 1:
+                rem = int(n.get("remaining", 0))
+        var delivered := false
+        for nt in sim_data.get("notifications", []):
+            if nt is Dictionary and str(nt.get("text_key", "")) == "notify.gather_done":
+                delivered = true
+        return rem >= 0 and rem < int(node_before.get("max", 0)) and delivered, 9000)
+    if fail_detail == "" and not gather_ok:
+        fail_detail = "gather_return"
+    # 5. Commander equipment real effect
+    var cid := 0
+    var atk_before := 0
+    for c in sim_data.get("commanders", []):
+        if c is Dictionary and str(c.get("template", "")) == "ardeshir":
+            cid = int(c.get("id", 0))
+            atk_before = int(c.get("attack", 0))
+            break
+    var re: Dictionary = await _intent_send({"type": "forge_equipment", "commander": cid, "slot": 0})
+    if fail_detail == "" and not bool(re.get("ok", false)):
+        fail_detail = "forge_equipment"
+    var atk_after := 0
+    for c in sim_data.get("commanders", []):
+        if c is Dictionary and int(c.get("id", 0)) == cid:
+            atk_after = int(c.get("attack", 0))
+            if (c.get("equipment_levels", []) as Array).size() > 0 and int(c["equipment_levels"][0]) != 1:
+                if fail_detail == "":
+                    fail_detail = "equip_level"
+    if fail_detail == "" and atk_after <= atk_before:
+        fail_detail = "equip_no_stat"
+    var rtc: Dictionary = await _intent_send({"type": "train_commander", "commander": cid})
+    if fail_detail == "" and not bool(rtc.get("ok", false)):
+        fail_detail = "train_commander"
+    # 6. Real-time battle vs camp 1 (25,17)
+    var rb: Dictionary = await _intent_send({
+        "type": "start_march", "from": {"x": 20, "y": 20}, "to": {"x": 25, "y": 17},
+        "troops": {"infantry": 90, "archer": 60, "cavalry": 35, "siege": 5}
+    })
+    if fail_detail == "" and not bool(rb.get("ok", false)):
+        fail_detail = "battle_march_send"
+    var battle_ok: bool = await _sync_until(func() -> bool:
+        for r in sim_data.get("battle_reports", []):
+            if r is Dictionary and bool(r.get("victory", false)):
+                return true
+        return false, 9000)
+    if fail_detail == "" and not battle_ok:
+        fail_detail = "battle_victory"
+    # 7. Quests + VIP + events
+    var q1: Dictionary = await _intent_send({"type": "claim_quest", "quest": 1})
+    if fail_detail == "" and not bool(q1.get("ok", false)):
+        fail_detail = "claim_quest_1"
+    var q1b: Dictionary = await _intent_send({"type": "claim_quest", "quest": 1})
+    if fail_detail == "" and bool(q1b.get("ok", true)):
+        fail_detail = "quest_double_claim"
+    for qid in [2, 3, 4, 6]:
+        var rq: Dictionary = await _intent_send({"type": "claim_quest", "quest": qid})
+        if fail_detail == "" and not bool(rq.get("ok", false)):
+            fail_detail = "claim_quest_%d" % qid
+    var vip_level := int(sim_data.get("vip", {}).get("level", 0))
+    if fail_detail == "" and vip_level < 1:
+        fail_detail = "vip_level"
+    var tick_ok: bool = await _sync_until(func() -> bool: return int(sim_data.get("tick", 0)) >= 505, 9000)
+    if fail_detail == "" and not tick_ok:
+        fail_detail = "event_tick"
+    var re1: Dictionary = await _intent_send({"type": "claim_event", "event": 1})
+    if fail_detail == "" and not bool(re1.get("ok", false)):
+        fail_detail = "claim_event"
+    var re1b: Dictionary = await _intent_send({"type": "claim_event", "event": 1})
+    if fail_detail == "" and bool(re1b.get("ok", true)):
+        fail_detail = "event_double_claim"
+    # 8. Alliance join, donate, tech, help, flags, chat
+    var rj: Dictionary = await _intent_send({"type": "join_alliance", "alliance_id": 1})
+    if fail_detail == "" and not bool(rj.get("ok", false)):
+        fail_detail = "join_alliance"
+    var rq5: Dictionary = await _intent_send({"type": "claim_quest", "quest": 5})
+    if fail_detail == "" and not bool(rq5.get("ok", false)):
+        fail_detail = "claim_quest_5"
+    var treasury_before := 0
+    for a in sim_data.get("alliances", []):
+        if a is Dictionary and int(a.get("id", 0)) == 1:
+            treasury_before = int(a.get("treasury", 0))
+    var rd: Dictionary = await _intent_send({"type": "donate_alliance", "resource": "gold", "amount": 100})
+    if fail_detail == "" and not bool(rd.get("ok", false)):
+        fail_detail = "donate"
+    var rtech: Dictionary = await _intent_send({"type": "upgrade_alliance_tech", "tech": 0})
+    if fail_detail == "" and not bool(rtech.get("ok", false)):
+        fail_detail = "alliance_tech"
+    var rh: Dictionary = await _intent_send({"type": "help_alliance", "request": 900001})
+    if fail_detail == "" and not bool(rh.get("ok", false)):
+        fail_detail = "help"
+    var rq7: Dictionary = await _intent_send({"type": "claim_quest", "quest": 7})
+    if fail_detail == "" and not bool(rq7.get("ok", false)):
+        fail_detail = "claim_quest_7"
+    var rmine: Dictionary = await _intent_send({"type": "start_upgrade", "building": "gold_mine"})
+    if fail_detail == "" and not bool(rmine.get("ok", false)):
+        fail_detail = "upgrade_gold_mine"
+    var own_help_ok: bool = await _sync_until(func() -> bool:
+        for a in sim_data.get("alliances", []):
+            if a is Dictionary and int(a.get("id", 0)) == 1:
+                for req in a.get("help_requests", []):
+                    if req is Dictionary and int(req.get("player_id", 0)) == int(_gate_player_id) and int(req.get("helpers", 0)) > 0:
+                        return true
+        return false, 5000)
+    if fail_detail == "" and not own_help_ok:
+        fail_detail = "own_help_autoclose"
+    var rflag: Dictionary = await _intent_send({"type": "plant_alliance_flag", "pos": {"x": 21, "y": 21}})
+    if fail_detail == "" and not bool(rflag.get("ok", false)):
+        fail_detail = "plant_flag"
+    var rfar: Dictionary = await _intent_send({"type": "plant_alliance_flag", "pos": {"x": 40, "y": 40}})
+    if fail_detail == "" and bool(rfar.get("ok", true)):
+        fail_detail = "flag_far_accepted"
+    var rchat: Dictionary = await _intent_send({"type": "send_chat", "channel": "kingdom", "text": "Parity caravan ready"})
+    if fail_detail == "" and not bool(rchat.get("ok", false)):
+        fail_detail = "chat"
+    if fail_detail == "" and int(sim_data.get("alliance_flags", []).size()) < 3:
+        fail_detail = "alliance_flags_snapshot"
+    if fail_detail == "" and (sim_data.get("governor_rankings", []) as Array).is_empty():
+        fail_detail = "rankings"
+    if fail_detail == "" and (sim_data.get("notifications", []) as Array).is_empty():
+        fail_detail = "notifications"
+    var hist_count := (sim_data.get("battle_reports", []) as Array).size()
+    if fail_detail == "" and hist_count == 0:
+        fail_detail = "battle_reports"
+    var note_count := (sim_data.get("notifications", []) as Array).size()
+    var flag_count := (sim_data.get("alliance_flags", []) as Array).size()
+    var vip_pts := int(sim_data.get("vip", {}).get("points", 0))
+    print("PARITY_LIVE_PLAYTEST_DETAIL tick=%d vip_lv=%d vip_pts=%d flags=%d reports=%d notifications=%d treasury=%d->%d" % [
+        int(sim_data.get("tick", 0)), vip_level, vip_pts, flag_count, hist_count, note_count,
+        treasury_before, treasury_before + 50 - 100
+    ])
+    if fail_detail != "":
+        print("PARITY_LIVE_PLAYTEST_FAIL %s" % fail_detail)
+        return false
+    return true
+
+
 func _to_fa_digits(text: String) -> String:
     if not _is_rtl():
         return text
@@ -5566,6 +6566,7 @@ func _apply_copy() -> void:
     _apply_city_copy()
     _apply_commanders_copy()
     _apply_alliance_copy()
+    _apply_court_copy()
 
 
 func _toggle_language() -> void:
@@ -5604,3 +6605,319 @@ func open_settings(duration: float = 0.2) -> void:
 
 func close_settings() -> void:
     settings_overlay.visible = false
+
+func _build_court_overlay() -> void:
+    court_overlay = Control.new()
+    court_overlay.name = "CourtOverlay"
+    court_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    court_overlay.visible = false
+    court_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+    add_child(court_overlay)
+    var solid := ColorRect.new()
+    solid.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    solid.color = Color(0.022, 0.04, 0.065, 0.965)
+    solid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    court_overlay.add_child(solid)
+    var cbg := ColorRect.new()
+    cbg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    cbg.color = Color.WHITE
+    cbg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    court_bg_shader = ShaderMaterial.new()
+    court_bg_shader.shader = load("res://assets/theme/royal_living.gdshader")
+    court_bg_shader.set_shader_parameter("quality", 0)
+    court_bg_shader.set_shader_parameter("intensity", 0.9)
+    cbg.material = court_bg_shader
+    court_overlay.add_child(cbg)
+    var top_margin := MarginContainer.new()
+    top_margin.anchor_right = 1.0
+    top_margin.offset_bottom = 86
+    top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    top_margin.add_theme_constant_override("margin_left", 24)
+    top_margin.add_theme_constant_override("margin_right", 24)
+    top_margin.add_theme_constant_override("margin_top", 12)
+    court_overlay.add_child(top_margin)
+    var top_row := HBoxContainer.new()
+    top_row.add_theme_constant_override("separation", 12)
+    top_margin.add_child(top_row)
+    var title_panel := PanelContainer.new()
+    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(title_panel)
+    var tcol := VBoxContainer.new()
+    tcol.add_theme_constant_override("separation", 0)
+    title_panel.add_child(tcol)
+    court_title = Label.new()
+    court_title.add_theme_color_override("font_color", _color("gold_400"))
+    court_title.add_theme_font_size_override("font_size", 23)
+    tcol.add_child(court_title)
+    court_subtitle = Label.new()
+    court_subtitle.add_theme_color_override("font_color", _color("text_muted"))
+    court_subtitle.add_theme_font_size_override("font_size", 12)
+    tcol.add_child(court_subtitle)
+    var spacer := Control.new()
+    spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    top_row.add_child(spacer)
+    var cp := PanelContainer.new()
+    cp.add_theme_stylebox_override("panel", _map_hud_style())
+    top_row.add_child(cp)
+    court_close_button = Button.new()
+    court_close_button.custom_minimum_size = Vector2(72, 40)
+    court_close_button.focus_mode = Control.FOCUS_NONE
+    court_close_button.pressed.connect(close_court)
+    cp.add_child(court_close_button)
+
+    var body_margin := MarginContainer.new()
+    body_margin.anchor_right = 1.0
+    body_margin.anchor_bottom = 1.0
+    body_margin.offset_top = 92
+    body_margin.offset_bottom = -16
+    body_margin.add_theme_constant_override("margin_left", 24)
+    body_margin.add_theme_constant_override("margin_right", 24)
+    court_overlay.add_child(body_margin)
+    var body := VBoxContainer.new()
+    body.add_theme_constant_override("separation", 8)
+    body_margin.add_child(body)
+    var tabs := HBoxContainer.new()
+    tabs.add_theme_constant_override("separation", 8)
+    body.add_child(tabs)
+    for tab in ["quests", "events", "rankings", "reports", "notifications", "vip"]:
+        var b := Button.new()
+        b.custom_minimum_size = Vector2(150, 38)
+        b.focus_mode = Control.FOCUS_NONE
+        b.pressed.connect(_on_court_tab.bind(tab))
+        tabs.add_child(b)
+        court_tabs[tab] = b
+    var panel := PanelContainer.new()
+    panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    panel.add_theme_stylebox_override("panel", _map_hud_style())
+    body.add_child(panel)
+    var pcol := VBoxContainer.new()
+    pcol.add_theme_constant_override("separation", 6)
+    panel.add_child(pcol)
+    court_scroll = ScrollContainer.new()
+    court_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    court_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    pcol.add_child(court_scroll)
+    court_content = VBoxContainer.new()
+    court_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    court_content.add_theme_constant_override("separation", 8)
+    court_scroll.add_child(court_content)
+    court_status_label = Label.new()
+    court_status_label.add_theme_color_override("font_color", _color("gold_500"))
+    court_status_label.add_theme_font_size_override("font_size", 12)
+    pcol.add_child(court_status_label)
+    _wire_button_motion(court_overlay)
+
+
+func _set_court_status(text: String, is_error: bool = false) -> void:
+    if court_status_label == null:
+        return
+    court_status_is_error = is_error
+    court_status_label.text = text
+    court_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _on_court_tab(tab: String) -> void:
+    court_tab = tab
+    _refresh_court_ui()
+
+
+func _apply_court_copy() -> void:
+    if court_overlay == null:
+        return
+    if court_button != null:
+        court_button.text = t("nav.court")
+    court_title.text = t("court.title")
+    court_subtitle.text = t("court.subtitle")
+    court_close_button.text = t("court.close")
+    for tab in court_tabs.keys():
+        court_tabs[tab].text = t("court.tab." + str(tab))
+    _apply_direction(court_overlay)
+    _paint_court_tabs()
+    if court_overlay.visible:
+        _refresh_court_ui()
+
+
+func _paint_court_tabs() -> void:
+    for tab in court_tabs.keys():
+        var b: Button = court_tabs[tab]
+        if b != null:
+            _paint_chip(b, str(tab) == court_tab)
+
+
+func open_court(tab: String = "quests", duration: float = 0.2) -> void:
+    if court_overlay == null:
+        return
+    court_tab = tab
+    _apply_court_copy()
+    court_overlay.visible = true
+    _set_court_status("")
+    _refresh_court_ui()
+    court_overlay.modulate.a = 0.0
+    if duration <= 0.0 or not is_inside_tree():
+        court_overlay.modulate.a = 1.0
+    else:
+        var tw := create_tween()
+        tw.tween_property(court_overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func close_court() -> void:
+    if court_overlay != null:
+        court_overlay.visible = false
+
+
+func _court_add_row(parts: Array, with_button: bool = false, btn_text: String = "", btn_disabled: bool = false, cb: Callable = Callable()) -> void:
+    var row_panel := PanelContainer.new()
+    row_panel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+    court_content.add_child(row_panel)
+    var row := HBoxContainer.new()
+    row.add_theme_constant_override("separation", 10)
+    row_panel.add_child(row)
+    var lbl := Label.new()
+    lbl.text = "  •  ".join(parts)
+    lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    lbl.add_theme_color_override("font_color", _color("parchment_200"))
+    lbl.add_theme_font_size_override("font_size", 13)
+    row.add_child(lbl)
+    if with_button:
+        var b := Button.new()
+        b.text = btn_text
+        b.custom_minimum_size = Vector2(150, 34)
+        b.focus_mode = Control.FOCUS_NONE
+        b.disabled = btn_disabled
+        if cb.is_valid():
+            b.pressed.connect(cb)
+        row.add_child(b)
+
+
+func _refresh_court_ui() -> void:
+    if court_content == null:
+        return
+    _paint_court_tabs()
+    _clear_container(court_content)
+    var live := sim_data is Dictionary and not sim_data.is_empty()
+    match court_tab:
+        "quests":
+            var quests: Array = sim_data.get("quests", []) if live else []
+            if quests.is_empty():
+                _court_add_row([t("court.empty")])
+                return
+            for q in quests:
+                if not q is Dictionary:
+                    continue
+                var id := int(q.get("id", 0))
+                var done := bool(q.get("completed", false))
+                var claimed := bool(q.get("claimed", false))
+                var state_txt := t("court.claimed") if claimed else (t("court.complete") if done else t("court.in_progress"))
+                var parts := [
+                    t(str(q.get("title_key", ""))),
+                    t(str(q.get("desc_key", ""))),
+                    "%s/%s" % [_fmt_int(int(q.get("progress", 0))), _fmt_int(int(q.get("target", 1)))],
+                    state_txt,
+                    "%s %s" % [t("court.reward"), _fmt_int(int(q.get("reward_gold", 0)))]
+                ]
+                var cb := _on_court_claim_quest.bind(id)
+                _court_add_row(parts, not claimed, t("court.claim"), not done or claimed, cb)
+        "events":
+            var events: Array = sim_data.get("events", []) if live else []
+            if events.is_empty():
+                _court_add_row([t("court.empty")])
+                return
+            for ev in events:
+                if not ev is Dictionary:
+                    continue
+                var id := int(ev.get("id", 0))
+                var kind := str(ev.get("kind", ""))
+                var active := bool(ev.get("active", false))
+                var completed := bool(ev.get("completed", false))
+                var claimed := bool(ev.get("claimed", false))
+                var st := t("court.events.active") if active else (t("court.events.completed") if completed else t("court.events.upcoming"))
+                var boost_key := "court.events.boost_gather"
+                if kind == "muster":
+                    boost_key = "court.events.boost_train"
+                elif kind == "royal_fair":
+                    boost_key = "court.events.boost_loot"
+                var parts := [
+                    t("event.%s.name" % kind),
+                    t("event.%s.desc" % kind),
+                    t(boost_key),
+                    st,
+                    "%s %s" % [t("court.reward"), _fmt_int(int(ev.get("reward_gold", 0)))]
+                ]
+                var cb := _on_court_claim_event.bind(id)
+                _court_add_row(parts, completed and not claimed, t("court.claim"), not completed or claimed, cb)
+        "rankings":
+            var gov: Array = sim_data.get("governor_rankings", []) if live else []
+            _court_add_row([t("court.rank.governors") + ":", t("court.rank.rank"), t("court.rank.name"), t("court.rank.alliance"), t("court.rank.power")])
+            for row in gov:
+                if not row is Dictionary:
+                    continue
+                var nm := _loc_text(str(row.get("name", "")))
+                _court_add_row([_fmt_int(int(row.get("rank", 0))), nm, "[" + str(row.get("alliance_tag", "")) + "]", _fmt_int(int(row.get("power", 0)))])
+            var ally_rows: Array = sim_data.get("alliance_rankings", []) if live else []
+            _court_add_row([t("court.rank.alliances") + ":", t("court.rank.rank"), t("court.rank.name"), t("court.rank.members"), t("court.rank.power")])
+            for row in ally_rows:
+                if not row is Dictionary:
+                    continue
+                var an := str(row.get("name", ""))
+                if an.begins_with("alliance."):
+                    an = t(an)
+                _court_add_row([_fmt_int(int(row.get("rank", 0))), "%s [%s]" % [an, str(row.get("tag", ""))], _fmt_int(int(row.get("member_count", 0))), _fmt_int(int(row.get("power", 0)))])
+        "reports":
+            var reports: Array = sim_data.get("battle_reports", []) if live else []
+            if reports.is_empty():
+                _court_add_row([t("court.empty")])
+                return
+            for idx in range(reports.size() - 1, -1, -1):
+                var r: Dictionary = reports[idx]
+                if not r is Dictionary:
+                    continue
+                var win := bool(r.get("victory", false))
+                _court_add_row([
+                    t("court.report.victory") if win else t("court.report.defeat"),
+                    "%s %s %s" % [t("court.report.rounds"), _fmt_int(int(r.get("rounds", 0))), ""],
+                    "%s %s/%s" % [t("court.report.losses"), _fmt_int(int(r.get("attacker_losses", 0))), _fmt_int(int(r.get("defender_losses", 0)))],
+                    "%s %s %s + %s %s" % [t("court.report.loot"), _fmt_int(int(r.get("loot_food", 0))), t("sim.resource_food"), _fmt_int(int(r.get("loot_gold", 0))), t("sim.resource_gold")]
+                ])
+        "notifications":
+            var notes: Array = sim_data.get("notifications", []) if live else []
+            if notes.is_empty():
+                _court_add_row([t("court.empty")])
+                return
+            for n in notes:
+                if not n is Dictionary:
+                    continue
+                var key := str(n.get("text_key", ""))
+                var txt := t(key)
+                if txt.contains("%s"):
+                    txt = txt % _fmt_int(int(n.get("arg", 0)))
+                _court_add_row(["%s  •  %s" % [txt, t(str(n.get("kind", "")))]])
+        "vip":
+            var vip: Dictionary = sim_data.get("vip", {}) if live else {}
+            if vip.is_empty():
+                _court_add_row([t("court.empty")])
+                return
+            _court_add_row([
+                "%s %s" % [t("court.vip.level"), _fmt_int(int(vip.get("level", 0)))],
+                "%s %s" % [t("court.vip.points"), _fmt_int(int(vip.get("points", 0)))],
+                "%s %s" % [t("court.vip.next"), _fmt_int(int(vip.get("next_threshold", 0)))]
+            ])
+            for pk in ["priv_prod", "priv_build", "priv_march", "priv_gather"]:
+                _court_add_row([t("court.vip." + pk), t("court.vip." + pk)])
+            _court_add_row(["+" + _fmt_int(int(vip.get("production_bonus_pct", 0))) + "% " + t("court.vip.priv_prod").split(" ")[0], "+" + _fmt_int(int(vip.get("build_speed_pct", 0))) + "%", "+" + _fmt_int(int(vip.get("march_speed_pct", 0))) + "%", "+" + _fmt_int(int(vip.get("gather_bonus_pct", 0))) + "%"])
+
+
+func _on_court_claim_quest(id: int) -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "claim_quest", "quest": id})
+    if bool(resp.get("ok", false)):
+        _set_court_status(t("notify.quest_claimed"), false)
+    else:
+        _set_court_status(_resp_error_text(resp), true)
+
+
+func _on_court_claim_event(id: int) -> void:
+    var resp: Dictionary = await _send_intent_generic({"type": "claim_event", "event": id})
+    if bool(resp.get("ok", false)):
+        _set_court_status(t("notify.event_claimed"), false)
+    else:
+        _set_court_status(_resp_error_text(resp), true)
