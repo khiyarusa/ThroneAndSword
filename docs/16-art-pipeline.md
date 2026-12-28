@@ -167,3 +167,55 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
   - Vignette alpha cut to a light edge/top/bottom frame plus localized title seat (base 0.02 vs 0.16) and pattern overlay 0.07 so the live 3D royal city stays visible; shell camera zoomed in (0.88 vs 0.72).
   - New painted 512x512 original crest `client/assets/theme/emblem_royal.png` (double antique-gold bead rim, deep navy enamel, engraved girih star lattice, crimson banner ribbon, upright curved shamshir with turquoise jewel guard/pommel, soft metal bevel + grain), replacing the flat cartoon crown SVG.
 - **Evidence**: refreshed `screenshots/stage-00..09` fa/en pack + goldens, `screenshots/art-pass-06/` (fa/en shell/map/city/commanders/battle + `turntable_city.gif` + README), refreshed motion GIFs, weak perf `docs/perf/art-pass-06-*.json` / `art-pass-06-weak.md`, provenance/SHA-256 in `SOURCES.md`. Honest status: real visual progress (commanders now read as stern armoured commanders; city/map natural and readable; shell opens onto the live city), but still procedural stylised 3D and NOT self-approved — Amin's visual judgment remains the gate; no stage 10+.
+
+## Khiyar graphics pack integration — pipeline and rules (2026-12-28, pre-approval)
+- **Source of truth**: `assets/khiyar/` (84 Khiyar-authored files + `MANIFEST.md`), tracked and
+  copied as-is. The agent does not paint replacement art: every missing image/menu/UI is logged in
+  the **KHIYAR ASSET REQUESTS** section of `PROGRESS.md` (name, size, transparency, use, reference)
+  and only the closest delivered asset is used meanwhile.
+- **Build step (`scripts/prepare_khiyar.py`, run locally and in CI before `--import`)**:
+  - `client/assets/khiyar/<name>` — originals copied byte-for-byte (gitignored, regenerated).
+  - `client/assets/khiyar/weak/<name>` — weak-tier variants: sprites scaled to max 256 px,
+    commander portraits 512x640; originals untouched (balanced/ultra tiers read the originals).
+  - `client/assets/khiyar/atlas/khiyar_atlas.png` (4096²) and `khiyar_atlas_weak.png` (2048²) —
+    shelf-packed regions for map features, unit frames, march columns and FX so live scenes stay
+    one batched draw per sprite region; `khiyar_assets.json` records size, weak size, atlas rect,
+    SHA-256 per file; `client/assets/khiyar/SHA256SUMS` + `SOURCES.md` row per file (idempotent).
+- **Runtime API (`client/scripts/khiyar_assets.gd`)**: `available()` (pack present),
+  `weak_for_tier(tier)` (weak unless `balanced`/`ultra`), `natural_size(name, weak)`,
+  `region_exact(name, weak)`, `atlas_tex(weak)`, `has_atlas_sprite(name)`, `texture(name, weak)`,
+  `style()`, `draw_sprite(canvas, sprite, pos, width_px, weak, flip, tint, anchor=(0.5,1.0))`
+  (single texture or batched atlas region; flip via local draw transform, reset to identity),
+  `commander_portrait_name(template)` → `commander_1..4`,
+  `commander_march_name(template)` → `commander_march_1..4`, `building_sprite(kind)`.
+- **Integration points (Khiyar mode, all gated on `available()`)**:
+  - `shell_plate.gd` — shell/chronicle/gate backdrop from `city_large`, far `mountain`/`watchtower`/
+    `oasis`/`trees`, `fx_fire` at gate + brazier, embers; `shell_vignette.gdshader` river/sconce
+    terms zeroed so the painted plate is not double-lit.
+  - `city_view.gd` — `use_3d=false` (2D iso), delivered building set (keep, farm, lumber, quarry,
+    gold mine, barracks, market, hospital, temple, warehouse, gate, 7 wall towers) depth-sorted on
+    a warm-graded ground; Khiyar banners, `fx_fire` torches, sparkles, smoke.
+  - `world_map_view.gd` — `use_3d=false`: `KHIYAR_FEATURES` map (royal city `city_large`, governor
+    cities by level, `barbarian_camp`, `node_food/wood/stone/gold`, `oasis`, `watchtower`,
+    `merchant_village`, `scout_camp`), `mountain` peaks, `trees` groves, city `banner`, Khiyar
+    commander portrait badges, mounted patrol columns, **march formation** (mounted commander big
+    at the FRONT from `commander_march_1..4`, rows behind ordered cavalry → archers → infantry →
+    siege, 600 ms two-frame march loop, banner + `fx_march_dust`), **battle** (royal left facing
+    right, warband right facing left, mounted commanders in front, 500 ms strike frames
+    `infantry_attack`/`cavalry_attack`/`archers_shoot`, `spearmen_defend` static, `fx_battle_impact`,
+    `fx_arrow_rain`, `fx_golden_lightning`, `fx_victory`).
+  - `main_menu.gd` — roster/hero portraits from the pack (`_portrait_tex` prefers Khiyar when
+    available), Khiyar HUD icons (`icon_food/wood/stone/gold`, `crown`, `banner`, `trophy`,
+    `alliance_emblem`, `commander_star`, `fx_fire`).
+- **Quality tiers**: `set_quality(tier)` propagates to `shell_plate.setup`, `city_view.set_quality_tier`
+  and `map_view.set_quality_tier` so weak tier reads `weak/` assets + weak atlas everywhere.
+- **Capture/determinism**: golden screenshots and motion GIFs are produced by the normal capture
+  scripts with the pack present; `--map-focus=city|mid` is a capture-only CLI aid framing the
+  departing march column. `scripts/verify_screenshots.py` goldens were refreshed after the
+  integration (commit `55c50a4`).
+- **Known pack gaps** (logged as KHIYAR ASSET REQUESTS in `PROGRESS.md`, not painted by the agent):
+  barbarian/enemy unit frames (warband currently uses darkened royal frames), 2:1-grid terrain tiles
+  (delivered `tile_*.png` are 432x627 3D blocks that do not fit the 128x64 iso grid), city life
+  sprites, extra commander portraits + mounted counterparts, extra buildings, skill/equipment icons,
+  9-slice UI frame/button pieces (delivered `panel_frame.png` / `button.png` are single large images),
+  FX/map extras, title lockup.
