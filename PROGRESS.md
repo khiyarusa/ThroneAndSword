@@ -294,6 +294,6 @@ Pack: `assets/khiyar/` pass-02 commit `5dbc0d4` — 40 new PNGs (8 `tile2_*` 512
 | weak perf (numeric) | `docs/perf/khiyar-pass-02-weak.md`, `docs/perf/khiyar-02-*.json` |
 | tests | `SHELL_TEST_PASS`, locale parity 464 keys, playtests 02/05/06/07/08/09 + parity PASS (local); CI Rust + Godot jobs |
 | docs | `docs/16-art-pipeline.md` pass-02 section; this checkpoint; KHIYAR ASSET REQUESTS updated (items 3, 7 delivered; 1, 2 partial; 4, 5, 6, 8, 9, 10 open) |
-| commit / CI | see commit log (`feat(khiyar): pass 02 …`) and CI run linked in the report |
+| commit / CI | commit `757cecf`; CI run 52369900787 **green** (Rust + Godot jobs: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52369900787) |
 
 Weak perf summary (1280x720, quality=weak, fa, llvmpipe software floor — not a GPU number): draw calls shell 80, chronicle 72, gate 80, map 124, city 130, city live 130, commanders 110, map march 122, battle 102, alliance 72 (all <= 150); static RAM ~77-78 MB (<= 600); texture memory ~139-143 MB (<= 256); raw client assets 107.26 MB (target <= 150, cap 250). 2 GB Android 60 fps / cold-start gates still pending device hardware (honest).
