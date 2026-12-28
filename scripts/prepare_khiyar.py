@@ -64,6 +64,17 @@ ATLAS_WEAK_ONLY = [
     # pass 04 pack: mounted riders for commanders 5-8 + new map/city scenery
     "commander_march_5", "commander_march_6", "commander_march_7", "commander_march_8",
     "barbarian_camp_ruins", "forest_edge", "rocky_ridge", "oasis_large",
+    # pass 05 pack: 12 extra city buildings, 12 skill/equipment icons, 8 battle
+    # sprites/FX, 8 map extras — all static weak-tier set dressing.
+    "academy", "stable", "forge", "archer_tower", "treasury", "alliance_hall",
+    "bathhouse", "library", "mint", "harbor", "horse_farm", "moat_wall",
+    "skill_sword", "skill_shield", "skill_bow", "skill_spear",
+    "equip_helmet", "equip_armor", "equip_boots", "equip_gloves",
+    "equip_necklace", "equip_ring", "skill_book", "potion",
+    "fx_arrow_volley", "fx_shield_wall", "fx_smoke_fire", "fx_banner_break",
+    "barbarian_cavalry", "archers_release", "spearmen_charge", "infantry_column",
+    "walled_pass", "great_bridge", "ford", "road_segment",
+    "alliance_banner_structure", "lighthouse", "abandoned_mine", "caravan_camp",
 ]
 
 ATLAS_NAMES = [

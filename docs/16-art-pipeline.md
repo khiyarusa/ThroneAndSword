@@ -418,3 +418,49 @@ delivered with `forest_edge` / `rocky_ridge` / `oasis_large` / `barbarian_camp_r
   measured 168 draws (> 150). Fixed on the render side (heading merges, shared cards, PipsBar,
   slim buttons) → 146; map 123, battle 99 after the atlas/formation changes. See
   `docs/perf/khiyar-pass-05-weak.md`.
+
+## Pass 06 — art iteration (AGENT-SIGNAL v3: large readable battle, natural territory + map extras, dense city districts, filled commander panel, living motion)
+
+Pack: `assets/khiyar/` pass-05 commit `876447d` — 40 new PNGs (12 extra buildings, 12 skill/
+equipment icons, 8 battle assets, 8 map extras) + updated `MANIFEST.md`; pack now 194 PNG
+sprites. `prepare_khiyar.py` lists the 40 new sprites in `ATLAS_WEAK_ONLY` (full atlas stays
+4096x4096; weak atlas 2048x4096); `KHIYAR_PREPARE_OK files=194 ... weak_bytes=24225447
+atlas_full_bytes=22800926 atlas_weak_bytes=13527301`.
+
+- **Battle (`world_map_view.gd` `_khiyar_battle_items`, `_draw_khiyar_battles`)**:
+  `_khiyar_battle_squad_w` widened (royal 74/86/68/70/78, barb 64-70); `_khiyar_troop_rows`
+  second squads use `infantry_column` (royal infantry), `archers_release` (royal archers),
+  `spearmen_charge` (barb infantry); `_khiyar_barb_frame` cavalry → `barbarian_cavalry`;
+  `_khiyar_unit_frame` archer strike → `archers_release`; row step 86 → 52 units, squad
+  column start 150 → 112, second-squad step w+12; royal commander at side·62·bu (w 88·bu),
+  barbarian chief at side·68·bu (w 66·bu); `bu = clampf(zoom, 1.08, 1.50)` then clamped to
+  screen box (`top_unit = (rows-1)*26+100`, `bot_unit = (rows-1)*26+14`, `half_unit = 238`,
+  margins 8/112/136); battle centre offset `+(84, 54)·zoom`; a warm trampled-earth field
+  (4×2 blended `dust` + `scorch` blobs) under both armies; warm backlights, dust trail,
+  `ring_gold` pulse in the gap, `fx_smoke_fire` at the warband, banners ±252·bu,
+  `fx_banner_break` on odd rounds, `fx_shield_wall` at the royal front, `fx_arrow_volley`
+  arcing onto the defender, `fx_battle_impact` clash bursts, `fx_golden_lightning` + ring on
+  skill rounds. Only the royal `ring_gold` selection pulse on the selected tile.
+- **World map (`scripts/gen_territory_overlay.py`, `world_map_view.gd`)**: fill alpha lowered
+  to `0.19 + 0.05 * grain` (terrain reads through the royal wash; the tileable frontier band
+  carries the border); overlay regenerated (2253x1155, 477 owned tiles, 41 border props).
+  `_draw_khiyar_ring_scenery` places the 8 new map extras (`walled_pass`, `great_bridge`,
+  `ford`, `road_segment` only on road tiles, `alliance_banner_structure`, `lighthouse`,
+  `abandoned_mine`, `caravan_camp`) on the explored land with contact shadows.
+- **City (`city_view.gd`)**: `districts` array places the 12 new buildings around the keep on
+  the quilted ground with contact shadows — academy, stable, forge, archer tower, treasury,
+  alliance hall, bathhouse, library, mint, harbor, horse farm, moat wall — joining the 6 core
+  buildings, 32 city-life props and the 12-piece outer ring.
+- **Commanders (`main_menu.gd`)**: `_khiyar_icon(name, px)` helper for the new icons — skill
+  cards (`skill_sword/shield/bow/spear` 26 px), skills header (`skill_book` 22 px), talent
+  cards (`equip_helmet/armor/boots` + `potion` 18 px with 11 px name), equipment rows
+  (`equip_gloves/necklace/ring` 22 px, button height 28); `StarRow` draws the 5 hero stars as
+  one canvas item (was 5 TextureRects); roster cards drop the title label (btn 220×50,
+  portrait 42×46, one meta line); left column spacers distribute sections to the panel foot,
+  divider removed, portrait glow hidden in Khiyar mode; compact panel pad 14 → 9.
+- **Tests/perf**: `client/tests/shell_test.gd` star check now asserts `cmd_star_row != null
+  and total == 5 and tex != null and stars >= 1` (same behaviour via StarRow). Final weak
+  draws: shell 80, chronicle 72, gate 80, map 130, city 139, city live 139, commanders 146,
+  march 130, battle 111, alliance 75 (all <= 150). Asset footprint 161.38 MB (above the
+  150 MB target, under the 250 MB cap; per-tier download split queued). See
+  `docs/perf/khiyar-pass-06-weak.md`.

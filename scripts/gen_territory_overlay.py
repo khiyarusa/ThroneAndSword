@@ -288,9 +288,9 @@ def main():
         tint = np.array(ALLIANCE_TINT.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
         fill_rgb[mask] = sample[mask] * tint
         # heraldic fill: the delivered damask tiled inside the territory, kept
-        # translucent (terrain still reads through) with a soft inward fade
-        # towards the frontier so the border band blends into it.
-        fill_a[mask] = (0.40 + 0.09 * grain[mask])
+        # deliberately subtle (pass 06: ~0.2 alpha so living terrain reads
+        # through; the painted border band carries the realm, not a flat wash).
+        fill_a[mask] = (0.19 + 0.05 * grain[mask])
     # inward fade over the 6 tiles nearest the frontier
     pad_own = np.pad(owner_tile, 1, mode="constant", constant_values=-1)
     edge_t = np.zeros((out_h, out_w), dtype=np.float32)

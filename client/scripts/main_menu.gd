@@ -238,7 +238,7 @@ var cmd_name_label: Label
 var cmd_title_label: Label
 var cmd_meta_label: Label
 var cmd_stars_row: HBoxContainer
-var cmd_star_icons: Array = []
+var cmd_star_row = null
 var cmd_xp_bar: ProgressBar
 var cmd_xp_label: Label
 var cmd_points_label: Label
@@ -1086,6 +1086,24 @@ func _khiyar_tex(name: String, fallback_path: String = "") -> Texture2D:
     if fallback_path != "" and ResourceLoader.exists(fallback_path):
         return load(fallback_path)
     return null
+
+
+func _khiyar_icon(name: String, px: float) -> TextureRect:
+    # Delivered Khiyar skill/equipment icon as a small texture rect (null when
+    # the pack is absent so the text-only fallback still renders).
+    if not _khiyar_mode:
+        return null
+    var tex := KhiyarAssets.texture(name, KhiyarAssets.weak_for_tier(quality_tier))
+    if tex == null:
+        return null
+    var tr := TextureRect.new()
+    tr.texture = tex
+    tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    tr.custom_minimum_size = Vector2(px, px)
+    tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return tr
 
 
 func _icon_tex(icon_name: String) -> Texture2D:
@@ -2020,12 +2038,9 @@ func _animate_motion(_delta: float) -> void:
                 cmd_stage3d.freeze_at(CaptureFreeze.fixed_time)
         var cur_cmd: Dictionary = _cmd_current()
         if not cur_cmd.is_empty():
-            var st_count := int(cur_cmd.get("stars", 0))
-            for i in cmd_star_icons.size():
-                var si: TextureRect = cmd_star_icons[i]
-                if i < st_count:
-                    var tw := 0.85 + 0.15 * sin(t * 2.6 + float(i) * 0.7)
-                    si.modulate = Color(1.0, tw, tw * 0.85, 1.0)
+            if cmd_star_row != null:
+                cmd_star_row.t_ms = t
+                cmd_star_row.queue_redraw()
     if gate_overlay != null and gate_overlay.visible and gate_session_panel != null:
         # Gentle pulse on an open live session panel.
         gate_session_panel.modulate = Color(1, 1, 1, 0.94 + 0.06 * sin(t * 2.4))
@@ -2065,6 +2080,37 @@ class PipsBar extends Control:
     func _draw() -> void:
         for i in total:
             draw_rect(Rect2(float(i) * 12.0, 1.0, 10.0, 6.0), fill_color if i < filled else empty_color)
+
+
+class StarRow extends Control:
+    var stars: int = 0
+    var total: int = 5
+    var tex: Texture2D = null
+    var region: Rect2
+    var use_region: bool = false
+    var t_ms: float = 0.0
+
+    func configure(star_tex: Texture2D, reg: Rect2, use_reg: bool) -> void:
+        tex = star_tex
+        region = reg
+        use_region = use_reg
+        custom_minimum_size = Vector2(float(total) * 30.0, 28.0)
+        mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+    func _draw() -> void:
+        if tex == null:
+            return
+        for i in total:
+            var pos := Vector2(float(i) * 30.0, 0.0)
+            var sz := Vector2(28.0, 28.0)
+            var col := Color(0.24, 0.23, 0.21, 0.55)
+            if i < stars:
+                var tw := 0.85 + 0.15 * sin(t_ms * 2.6 + float(i) * 0.7)
+                col = Color(1.0, tw, tw * 0.85, 1.0)
+            if use_region:
+                draw_texture_rect_region(tex, Rect2(pos, sz), region, col)
+            else:
+                draw_texture_rect(tex, Rect2(pos, sz), false, col)
 
 
 func _wire_button_motion(node: Node) -> void:
@@ -2344,7 +2390,7 @@ func _compact_button_style(btn: Button) -> void:
 func _compact_panel_style(border: Color) -> StyleBox:
     if _menu_ui9_ok("panel_card"):
         # Tighter padding than _small_panel_style so commander grids fit 720p.
-        var sb := KhiyarAssets.ui9_style("panel_card", 24, 24, 16, 16, 14, 3)
+        var sb := KhiyarAssets.ui9_style("panel_card", 24, 24, 16, 16, 9, 3)
         sb.modulate_color = Color(1.08, 1.03, 0.95) if border == _color("gold_400") else Color(0.84, 0.84, 0.86)
         return sb
     var box := StyleBoxFlat.new()
@@ -4055,6 +4101,7 @@ func _build_commanders_overlay() -> void:
     var glow_mat := CanvasItemMaterial.new()
     glow_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
     cmd_portrait_glow.material = glow_mat
+    cmd_portrait_glow.visible = not _khiyar_mode
     portrait_holder.add_child(cmd_portrait_glow)
     cmd_portrait = TextureRect.new()
     cmd_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4113,14 +4160,10 @@ func _build_commanders_overlay() -> void:
     cmd_stars_row.add_theme_constant_override("separation", 4)
     hero_col.add_child(cmd_stars_row)
     var star_tex: Texture2D = _khiyar_tex("commander_star", "res://assets/theme/star.svg")
-    for i in 5:
-        var st := TextureRect.new()
-        st.texture = star_tex
-        st.custom_minimum_size = Vector2(28, 28)
-        st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-        st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-        cmd_stars_row.add_child(st)
-        cmd_star_icons.append(st)
+    cmd_star_row = StarRow.new()
+    var star_reg := KhiyarAssets.region_exact("commander_star", KhiyarAssets.weak_for_tier(quality_tier)) if (_khiyar_mode and star_tex != null) else Rect2()
+    cmd_star_row.configure(star_tex, star_reg, star_reg.size.x > 0.0)
+    cmd_stars_row.add_child(cmd_star_row)
     var xp_row := HBoxContainer.new()
     xp_row.add_theme_constant_override("separation", 10)
     hero_col.add_child(xp_row)
@@ -4205,10 +4248,10 @@ func _build_commanders_overlay() -> void:
     stats_panel.add_child(stats_col)
     var stats_names := VBoxContainer.new()
     stats_names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    stats_names.add_theme_constant_override("separation", 2)
+    stats_names.add_theme_constant_override("separation", 4)
     stats_col.add_child(stats_names)
     var stats_values := VBoxContainer.new()
-    stats_values.add_theme_constant_override("separation", 2)
+    stats_values.add_theme_constant_override("separation", 4)
     stats_col.add_child(stats_values)
     for stat_key in CMD_STAT_KEYS:
         var sl := Label.new()
@@ -4227,6 +4270,10 @@ func _build_commanders_overlay() -> void:
         cmd_stat_name_labels[stat_key] = sl
         cmd_stat_value[stat_key] = sv
 
+    var left_gap_a := Control.new()
+    left_gap_a.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    left_gap_a.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    left_col.add_child(left_gap_a)
     # Training & ascension: title row carries the compact active-commander
     # toggle; Train and Star action sit side by side with their costs below.
     var actions_head := HBoxContainer.new()
@@ -4283,6 +4330,10 @@ func _build_commanders_overlay() -> void:
     cmd_star_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     star_col.add_child(cmd_star_cost_label)
 
+    var left_gap_b := Control.new()
+    left_gap_b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    left_gap_b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    left_col.add_child(left_gap_b)
     cmd_equip_title = Label.new()
     cmd_equip_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_equip_title.add_theme_font_size_override("font_size", 15)
@@ -4303,6 +4354,10 @@ func _build_commanders_overlay() -> void:
         var ecol := HBoxContainer.new()
         ecol.add_theme_constant_override("separation", 6)
         equip_rows.add_child(ecol)
+        var equip_icon_names: Array = ["equip_gloves", "equip_necklace", "equip_ring"]
+        var eicon := _khiyar_icon(str(equip_icon_names[slot]), 22.0)
+        if eicon != null:
+            ecol.add_child(eicon)
         var elbl := Label.new()
         elbl.add_theme_color_override("font_color", _color("parchment_200"))
         elbl.add_theme_font_size_override("font_size", 11)
@@ -4311,7 +4366,7 @@ func _build_commanders_overlay() -> void:
         elbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         ecol.add_child(elbl)
         var ebtn := Button.new()
-        ebtn.custom_minimum_size = Vector2(0, 24)
+        ebtn.custom_minimum_size = Vector2(0, 28)
         ebtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         ebtn.focus_mode = Control.FOCUS_NONE
         ebtn.add_theme_font_size_override("font_size", 10)
@@ -4320,28 +4375,26 @@ func _build_commanders_overlay() -> void:
         ecol.add_child(ebtn)
         cmd_equip_labels[slot] = elbl
         cmd_equip_buttons[slot] = ebtn
-    # Decorative divider fills the column foot so the panel has no dark void.
-    var left_fill := CenterContainer.new()
-    left_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    left_col.add_child(left_fill)
-    if _khiyar_mode:
-        var ldiv := KhiyarAssets.texture("divider", KhiyarAssets.weak_for_tier(quality_tier))
-        if ldiv != null:
-            var ldr := TextureRect.new()
-            ldr.texture = ldiv
-            ldr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            ldr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            ldr.custom_minimum_size = Vector2(210, 44)
-            ldr.modulate = Color(1.0, 0.95, 0.86, 0.78)
-            ldr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            left_fill.add_child(ldr)
+    # Left column fills the panel with attributes, actions and equipment; three
+    # absorb-and-distribute gaps spread the sections to the panel foot so there
+    # is no dark void (and no divider draw call on the weak tier).
+    var left_gap_c := Control.new()
+    left_gap_c.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    left_gap_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    left_col.add_child(left_gap_c)
 
     # Right column: skills (stacked cards get the full description width),
     # then the four talent cards.
+    var skills_head := HBoxContainer.new()
+    skills_head.add_theme_constant_override("separation", 6)
+    right_col.add_child(skills_head)
+    var skills_icon := _khiyar_icon("skill_book", 22.0)
+    if skills_icon != null:
+        skills_head.add_child(skills_icon)
     cmd_skills_title = Label.new()
     cmd_skills_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_skills_title.add_theme_font_size_override("font_size", 15)
-    right_col.add_child(cmd_skills_title)
+    skills_head.add_child(cmd_skills_title)
     cmd_skills_box = GridContainer.new()
     cmd_skills_box.columns = 1
     cmd_skills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4490,7 +4543,7 @@ func _refresh_commanders_ui() -> void:
             continue
         var selected: bool = str(template) == cmd_selected_template
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(220, 59)
+        btn.custom_minimum_size = Vector2(220, 50)
         btn.focus_mode = Control.FOCUS_NONE
         var bg := Color(0.12, 0.10, 0.055, 0.95) if selected else Color(0.045, 0.085, 0.13, 0.85)
         var border := _color("gold_400") if selected else _color("gold_700")
@@ -4514,7 +4567,7 @@ func _refresh_commanders_ui() -> void:
         margin.add_child(row)
         var ptex := TextureRect.new()
         ptex.texture = _portrait_tex(template)
-        ptex.custom_minimum_size = Vector2(48, 54)
+        ptex.custom_minimum_size = Vector2(42, 46)
         ptex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         ptex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
         ptex.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4532,14 +4585,6 @@ func _refresh_commanders_ui() -> void:
         nl.clip_text = true
         nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         col.add_child(nl)
-        var tl := Label.new()
-        tl.text = t("cmd.%s.title" % template)
-        tl.add_theme_color_override("font_color", _color("text_muted"))
-        tl.add_theme_font_size_override("font_size", 10)
-        tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        tl.clip_text = true
-        tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-        col.add_child(tl)
         var stars := int(c.get("stars", 0))
         # Stars + level share one line and one label (fewer canvas items on the
         # weak tier while staying readable at a glance).
@@ -4572,6 +4617,11 @@ func _refresh_commanders_ui() -> void:
         var head := HBoxContainer.new()
         head.add_theme_constant_override("separation", 6)
         info.add_child(head)
+        # Delivered skill icon per slot: sword / shield / bow / spear.
+        var skill_icon_names: Array = ["skill_sword", "skill_shield", "skill_bow", "skill_spear"]
+        var sicon := _khiyar_icon(str(skill_icon_names[idx]), 26.0)
+        if sicon != null:
+            head.add_child(sicon)
         var nm := Label.new()
         nm.text = "%s  —  %s %s/%s" % [t("cmd.skill.%s.%d.name" % [template_sel, idx]), t("cmd.level_short"), _fmt_int(lvl), _fmt_int(int(cur.get("skill_max_level", 5)))]
         nm.add_theme_color_override("font_color", _color("parchment_200"))
@@ -4634,13 +4684,21 @@ func _refresh_commanders_ui() -> void:
         var col := VBoxContainer.new()
         col.add_theme_constant_override("separation", 2)
         card.add_child(col)
+        var talent_head := HBoxContainer.new()
+        talent_head.add_theme_constant_override("separation", 4)
+        col.add_child(talent_head)
+        var talent_icon_names: Array = ["equip_helmet", "equip_armor", "potion", "equip_boots"]
+        var ticon := _khiyar_icon(str(talent_icon_names[idx]), 18.0)
+        if ticon != null:
+            talent_head.add_child(ticon)
         var nm := Label.new()
         nm.text = t("cmd.talent.%d.name" % idx)
         nm.add_theme_color_override("font_color", _color("gold_400") if unlocked else _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 12)
+        nm.add_theme_font_size_override("font_size", 11)
         nm.clip_text = true
         nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-        col.add_child(nm)
+        nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        talent_head.add_child(nm)
         var desc := Label.new()
         desc.text = t("cmd.talent.%d.desc" % idx)
         desc.add_theme_color_override("font_color", _color("text_muted"))
@@ -4691,9 +4749,9 @@ func _update_commander_detail(animate_stats: bool = true) -> void:
     if not _khiyar_mode:
         _ensure_cmd_stage3d(template)
     var stars := int(cur.get("stars", 0))
-    for i in cmd_star_icons.size():
-        var si: TextureRect = cmd_star_icons[i]
-        si.modulate = Color(1, 1, 1, 1) if i < stars else Color(0.24, 0.23, 0.21, 0.55)
+    if cmd_star_row != null:
+        cmd_star_row.stars = stars
+        cmd_star_row.queue_redraw()
     cmd_level_label_text(cur)
     var xp := int(cur.get("xp", 0))
     var xp_need := maxi(1, int(cur.get("xp_needed", 1)))

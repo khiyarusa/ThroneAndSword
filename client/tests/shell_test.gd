@@ -210,7 +210,7 @@ func _initialize() -> void:
     check(menu.commanders_button.text == "فرماندهان", "fa commanders top button")
     check(menu.cmd_data.size() == 8, "eight commanders from Rust snapshot")
     check(menu.cmd_name_label.text == "اردشیر", "fa ardeshir selected by default")
-    check(menu.cmd_star_icons.size() == 5, "five star slots rendered")
+    check(menu.cmd_star_row != null and menu.cmd_star_row.total == 5 and menu.cmd_star_row.tex != null and menu.cmd_star_row.stars >= 1, "five star slots rendered")
     check(menu.cmd_skills_box.get_child_count() == 4, "four skills rendered")
     check(menu.cmd_talents_grid.get_child_count() == 4, "four talents rendered")
     check(menu.cmd_stat_shown.get("attack", 0) > 0, "commander stats populated")

@@ -619,6 +619,26 @@ func _build_khiyar_layout() -> void:
     var wf := _add_obj("wall_f", "wall_tower", "khiyar", 9.95, 5.30, 0.36, false, false)
     wf["flip"] = true
     _add_obj("wall_g", "wall_tower", "khiyar", 1.20, 7.25, 0.38, false, false)
+    # Pass 06: the 12 delivered district buildings (pass-05 pack) fill the band
+    # between the royal core and the outer ring so the city reads as one dense,
+    # grounded capital on streets/plazas (contact shadow drawn per object).
+    var districts: Array = [
+        ["district_academy", "academy", 6.90, 0.00, 0.36],
+        ["district_stable", "stable", 0.80, 3.60, 0.36],
+        ["district_forge", "forge", 10.80, 0.40, 0.36],
+        ["district_archery", "archer_tower", 10.90, 3.30, 0.34],
+        ["district_treasury", "treasury", -0.40, 4.60, 0.36],
+        ["district_alliance", "alliance_hall", 11.30, 5.40, 0.38],
+        ["district_bath", "bathhouse", 0.30, 9.80, 0.36],
+        ["district_library", "library", 6.20, 12.60, 0.36],
+        ["district_mint", "mint", 9.90, 12.30, 0.36],
+        ["district_harbor", "harbor", 1.30, 12.40, 0.38],
+        ["district_horses", "horse_farm", 11.60, 11.80, 0.38],
+        ["district_moat", "moat_wall", 12.60, 0.40, 0.40],
+    ]
+    for di in districts:
+        var dobj := _add_obj(str(di[0]), str(di[1]), "khiyar", float(di[2]), float(di[3]), float(di[4]), false, false)
+        dobj["district"] = true
     # City life (delivered pass-02 sprites): fountain, statues, lamps, palms,
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
     var life_list: Array = [
