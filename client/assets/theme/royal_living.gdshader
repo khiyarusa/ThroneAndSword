@@ -5,6 +5,8 @@ shader_type canvas_item;
 uniform float intensity = 1.0;
 uniform int quality = 0;
 uniform float anim_time = -1.0;
+uniform float river_amount = 1.0;
+uniform float sconce_amount = 1.0;
 
 float hash21(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -65,8 +67,8 @@ void fragment() {
     float glint = smoothstep(0.78, 0.98, flow * ripple);
     vec3 water = mix(vec3(0.03, 0.13, 0.19), vec3(0.16, 0.42, 0.48), ripple * 0.55);
     water += vec3(0.95, 0.85, 0.55) * glint * 0.55;
-    col = mix(col, water, river * 0.82);
-    alpha = max(alpha, river * 0.62);
+    col = mix(col, water, river * 0.82 * river_amount);
+    alpha = max(alpha, river * 0.62 * river_amount);
 
     // Pulsing torch glow at left and right wall sconces.
     float flick_l = 0.72 + 0.28 * sin(t * 7.3 + sin(t * 13.1) * 1.4);
@@ -74,8 +76,8 @@ void fragment() {
     float gl = exp(-length((uv - vec2(0.075, 0.60)) * vec2(1.0, 1.65)) * 9.5) * flick_l;
     float gr = exp(-length((uv - vec2(0.925, 0.60)) * vec2(1.0, 1.65)) * 9.5) * flick_r;
     vec3 torch_col = vec3(1.0, 0.52, 0.16);
-    col += torch_col * (gl + gr) * 0.42;
-    alpha = max(alpha, clamp((gl + gr) * 0.24, 0.0, 0.38));
+    col += torch_col * (gl + gr) * 0.42 * sconce_amount;
+    alpha = max(alpha, clamp((gl + gr) * 0.24 * sconce_amount, 0.0, 0.38));
 
     // Slow golden dust streaks catching the light.
     float dust_n = vnoise(vec2(uv.x * 34.0 + t * 0.11, uv.y * 26.0 - t * 0.33));

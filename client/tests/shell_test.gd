@@ -162,7 +162,11 @@ func _initialize() -> void:
     check(menu.city_button.text == "شهر", "fa city top button")
     check(menu.city_view.building_states.size() == 6, "six authoritative buildings loaded")
     check(menu.city_view.building_objects.size() == 6, "six city buildings placed")
-    check(menu.city_view.objects.size() >= 25, "city structures and walls placed")
+    if menu.city_view._khiyar_mode:
+        check(menu.city_view.objects.size() >= 16, "city structures and walls placed (Khiyar royal city set)")
+        check(menu.city_view.objects.filter(func(o): return str(o.get("source", "")) == "khiyar").size() == menu.city_view.objects.size(), "every city object uses the Khiyar pack")
+    else:
+        check(menu.city_view.objects.size() >= 25, "city structures and walls placed")
     check(menu.city_res_amount["food"].text == "۱۳۲۰", "fa city food from Rust snapshot")
     check(menu.city_sel_name.text == "کاخ شاهی", "fa keep selected by default")
     check(menu.city_sel_bar.visible, "fa keep upgrade progress bar visible")

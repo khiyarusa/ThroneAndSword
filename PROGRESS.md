@@ -204,3 +204,14 @@ All stages 00-09 have pushed commits, green CI runs and PROGRESS evidence. Stage
 | Living map player cities + alliance tags | partial | own city dynamic plate + flags + NPC governor cities; other real players not yet drawn live |
 | Motion everywhere | done | live 3D shell/city/map/battle/commanders + overlay motion, GIFs refreshed, turntable GIF |
 | Graphics match Amin references | awaiting Amin | Art Pass 5 royal lush overhaul; NOT self-approved, HARD screenshot stop for Amin; no stage 10+ |
+
+## Khiyar graphics pack integration (pre-approval, graphics only — stage 10+ still frozen)
+Pack: `assets/khiyar/` (84 files, Khiyar-authored, copied as-is). Pipeline: `scripts/prepare_khiyar.py` → `client/assets/khiyar/` (untracked, regenerated locally + in CI) with weak-tier 256px variants (portraits 512x640), shelf atlases `atlas/khiyar_atlas.png` (4096² full) / `khiyar_atlas_weak.png` (2048² weak), `khiyar_assets.json`, SHA-256 + `SOURCES.md` provenance.
+
+### Checkpoint 1 — loader, shell plate, commander portraits, royal city, HUD icons
+- `khiyar_assets.gd`: `available()`, `weak_for_tier()`, `natural_size()`, `region_exact()`, `draw_sprite()` (atlas region or single texture, flip, tint, anchor); portraits map commander templates → `commander_1..4`.
+- `shell_plate.gd`: Khiyar `city_large` hero plate (slow drift), tinted far mountains/watchtower/oasis/trees, `fx_fire` at gate + brazier, ember motion; used as shell backdrop whenever the pack is present; legacy 3D busts/caravans/torch SVGs disabled in this mode; living shader river/sconce terms zeroed via new uniforms; vignette strength 0.52.
+- HUD/overlays: Khiyar `banner`, `alliance_emblem`, `commander_star`, `fx_fire`, `icon_food/wood/stone/gold`, `crown` (VIP), `banner` (quests), `trophy` (power).
+- `city_view.gd`: Khiyar mode (`use_3d=false`, zoom 0.68) places the delivered building set (keep, farm, lumber, quarry, gold_mine, barracks + market, hospital, temple, warehouse, gate, 7 wall towers) as depth-sorted atlas sprites; warm dusk ground grading; Khiyar banners at keep/temple/gate/market, `fx_fire` torches at gate/keep, gold/farm/stone sparkles, smoke pools; labels lift above sprites with Khiyar candidate offsets; click/hover hit-testing + authoritative states unchanged.
+- CI: client job installs Pillow and runs `scripts/prepare_khiyar.py` before `--import`; `/client/assets/khiyar/` gitignored.
+- Verification (local, Moz3): `SHELL_TEST_PASS` (fa RTL/en shell, city, commanders, gate, map), screenshots `fa/en` shell + `fa/en` city reviewed.

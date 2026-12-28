@@ -220,7 +220,11 @@ var cmd_portrait_glow: TextureRect
 const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
 const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
 const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
+const KhiyarAssets = preload("res://scripts/khiyar_assets.gd")
+const ShellPlate = preload("res://scripts/shell_plate.gd")
 const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur"]
+var _khiyar_mode: bool = false
+var shell_plate = null
 var cmd_stage3d = null
 var cmd_stage_variant: int = -1
 var turntable_active: bool = false
@@ -393,8 +397,8 @@ func _process(delta: float) -> void:
                 sn.visible = want_vis
     if shell_stage3d != null:
         shell_stage3d.set_active(not opaque_overlay)
-        if not opaque_overlay:
-            _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else _motion_time)
+    if not opaque_overlay:
+        _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else _motion_time)
     if living_shader != null:
         # Shader uses TIME; quality uniform drives octave count for weak phones.
         living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
@@ -1031,9 +1035,42 @@ func _tex(path: String) -> Texture2D:
     return null
 
 
+func _khiyar_tex(name: String, fallback_path: String = "") -> Texture2D:
+    if _khiyar_mode:
+        var kt := KhiyarAssets.texture(name, KhiyarAssets.weak_for_tier(quality_tier))
+        if kt != null:
+            return kt
+    if fallback_path != "" and ResourceLoader.exists(fallback_path):
+        return load(fallback_path)
+    return null
+
+
 func _icon_tex(icon_name: String) -> Texture2D:
     if _icon_cache.has(icon_name):
         return _icon_cache[icon_name]
+    if _khiyar_mode:
+        # Khiyar royal UI icons replace the generated chrome where delivered.
+        var khiyar_icon := ""
+        match icon_name:
+            "icon_food":
+                khiyar_icon = "icon_food"
+            "icon_wood":
+                khiyar_icon = "icon_wood"
+            "icon_stone":
+                khiyar_icon = "icon_stone"
+            "icon_gold":
+                khiyar_icon = "icon_gold"
+            "icon_vip":
+                khiyar_icon = "crown"
+            "icon_quest":
+                khiyar_icon = "banner"
+            "icon_power":
+                khiyar_icon = "trophy"
+        if khiyar_icon != "":
+            var ki := KhiyarAssets.texture(khiyar_icon, KhiyarAssets.weak_for_tier(quality_tier))
+            if ki != null:
+                _icon_cache[icon_name] = ki
+                return ki
     if _icons_atlas == null and ResourceLoader.exists("res://assets/theme/icons_atlas.png"):
         _icons_atlas = load("res://assets/theme/icons_atlas.png")
         var parsed = JSON.parse_string(FileAccess.get_file_as_string("res://assets/theme/icons_atlas.json"))
@@ -1092,6 +1129,17 @@ func _build_theme(rtl: bool) -> Theme:
 
 
 func _setup_shell_bg() -> void:
+    _khiyar_mode = KhiyarAssets.available()
+    if _khiyar_mode:
+        # Khiyar royal artwork plate (delivered pack as-is) behind the shell.
+        shell_plate = ShellPlate.new()
+        shell_plate.name = "ShellKhiyarPlate"
+        shell_bg.add_child(shell_plate)
+        shell_plate.setup(quality_tier)
+        _update_shell_bg(CaptureFreeze.fixed_time if CaptureFreeze.enabled else 0.0)
+        shell_bg_ready = true
+        shell_stage3d = null
+        return
     shell_stage3d = Royal3DStage.new()
     shell_stage3d.name = "ShellRoyalCity3D"
     add_child(shell_stage3d)
@@ -1105,7 +1153,12 @@ func _setup_shell_bg() -> void:
 
 
 func _update_shell_bg(t: float) -> void:
-    if not shell_bg_ready or shell_stage3d == null:
+    if not shell_bg_ready:
+        return
+    if shell_plate != null:
+        shell_plate.set_time(t)
+        return
+    if shell_stage3d == null:
         return
     var drift := Vector2(40.0 + sin(t * 0.07) * 92.0, 352.0 + cos(t * 0.055) * 26.0)
     shell_stage3d.set_iso_camera(drift, 0.88, 0.0)
@@ -1160,6 +1213,7 @@ func _shell_route_pos(route: Array, t: float) -> Vector2:
 
 func _build_ui() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _khiyar_mode = KhiyarAssets.available()
 
     # Pre-rasterised royal backdrop (single quad, weak-phone friendly)
     var backdrop := TextureRect.new()
@@ -1185,6 +1239,8 @@ func _build_ui() -> void:
     shell_shade.color = Color.WHITE
     var vig := ShaderMaterial.new()
     vig.shader = load("res://assets/theme/shell_vignette.gdshader")
+    if _khiyar_mode:
+        vig.set_shader_parameter("strength", 0.52)
     shell_shade.material = vig
     shell_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(shell_shade)
@@ -1210,6 +1266,11 @@ func _build_ui() -> void:
     living_shader.shader = load("res://assets/theme/royal_living.gdshader")
     living_shader.set_shader_parameter("quality", {"weak": 0, "balanced": 1, "ultra": 2}.get(quality_tier, 0))
     living_shader.set_shader_parameter("intensity", 1.0)
+    if _khiyar_mode:
+        # Khiyar plate paints its own city water and fx_fire torches; keep the
+        # shader's drifting cloud shadows and gold dust only.
+        living_shader.set_shader_parameter("river_amount", 0.0)
+        living_shader.set_shader_parameter("sconce_amount", 0.0)
     living_layer.material = living_shader
     add_child(living_layer)
 
@@ -1255,7 +1316,7 @@ func _build_ui() -> void:
     # Royal banners in the wind (sway + cloth flutter tween)
     banner_left = TextureRect.new()
     banner_left.name = "BannerLeft"
-    banner_left.texture = load("res://assets/theme/banner.svg")
+    banner_left.texture = _khiyar_tex("banner", "res://assets/theme/banner.svg")
     banner_left.position = Vector2(20, 116)
     banner_left.size = Vector2(104, 178)
     banner_left.pivot_offset = Vector2(56, 8)
@@ -1266,7 +1327,7 @@ func _build_ui() -> void:
 
     banner_right = TextureRect.new()
     banner_right.name = "BannerRight"
-    banner_right.texture = load("res://assets/theme/banner.svg")
+    banner_right.texture = _khiyar_tex("banner", "res://assets/theme/banner.svg")
     banner_right.position = Vector2(1156, 116)
     banner_right.size = Vector2(104, 178)
     banner_right.pivot_offset = Vector2(56, 8)
@@ -1279,7 +1340,7 @@ func _build_ui() -> void:
     # Wall torches flanking the composition (flicker + glow)
     torch_left = TextureRect.new()
     torch_left.name = "TorchLeft"
-    torch_left.texture = load("res://assets/theme/torch.svg")
+    torch_left.texture = _khiyar_tex("fx_fire", "res://assets/theme/torch.svg")
     torch_left.position = Vector2(20, 520)
     torch_left.size = Vector2(76, 132)
     torch_left.pivot_offset = Vector2(42, 118)
@@ -1290,7 +1351,7 @@ func _build_ui() -> void:
 
     torch_right = TextureRect.new()
     torch_right.name = "TorchRight"
-    torch_right.texture = load("res://assets/theme/torch.svg")
+    torch_right.texture = _khiyar_tex("fx_fire", "res://assets/theme/torch.svg")
     torch_right.position = Vector2(1184, 520)
     torch_right.size = Vector2(76, 132)
     torch_right.pivot_offset = Vector2(42, 118)
@@ -1302,7 +1363,7 @@ func _build_ui() -> void:
     # Marching royal column along the river road (loop, background layer)
     caravan_a = TextureRect.new()
     caravan_a.name = "CaravanA"
-    caravan_a.texture = load("res://assets/theme/caravan.svg")
+    caravan_a.texture = null if _khiyar_mode else load("res://assets/theme/caravan.svg")
     caravan_a.position = Vector2(180, 574)
     caravan_a.size = Vector2(260, 78)
     caravan_a.modulate = Color(1, 1, 1, 0.82)
@@ -1313,7 +1374,7 @@ func _build_ui() -> void:
 
     caravan_b = TextureRect.new()
     caravan_b.name = "CaravanB"
-    caravan_b.texture = load("res://assets/theme/caravan.svg")
+    caravan_b.texture = null if _khiyar_mode else load("res://assets/theme/caravan.svg")
     caravan_b.position = Vector2(920, 600)
     caravan_b.size = Vector2(180, 54)
     caravan_b.modulate = Color(0.85, 0.9, 1.0, 0.55)
@@ -1417,7 +1478,7 @@ func _build_ui() -> void:
 
     emblem = TextureRect.new()
     emblem.name = "Emblem"
-    emblem.texture = load("res://assets/theme/emblem_royal.png")
+    emblem.texture = _khiyar_tex("alliance_emblem", "res://assets/theme/emblem_royal.png")
     emblem.custom_minimum_size = Vector2(190, 190)
     emblem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     emblem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1833,7 +1894,7 @@ func _animate_motion(_delta: float) -> void:
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_portrait_glow != null:
             cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
-        if cmd_stage3d != null:
+        if cmd_stage3d != null and not _khiyar_mode:
             cmd_stage3d.set_active(true)
             if not turntable_active:
                 _update_cmd_stage_camera(t, false)
@@ -3775,7 +3836,7 @@ func _build_commanders_overlay() -> void:
     cmd_stars_row = HBoxContainer.new()
     cmd_stars_row.add_theme_constant_override("separation", 4)
     hero_col.add_child(cmd_stars_row)
-    var star_tex: Texture2D = load("res://assets/theme/star.svg")
+    var star_tex: Texture2D = _khiyar_tex("commander_star", "res://assets/theme/star.svg")
     for i in 5:
         var st := TextureRect.new()
         st.texture = star_tex
@@ -4004,6 +4065,17 @@ func _render_roster_3d_wait() -> void:
 func _render_roster_3d() -> void:
     if _roster3d_ready or _roster3d_busy:
         return
+    if _khiyar_mode:
+        # Khiyar commander portraits (delivered pack, as-is): roster, hero and
+        # map medallions all share the same portraits; no 3D bust rendering.
+        for template in CMD_TEMPLATES:
+            var ktex := KhiyarAssets.texture(KhiyarAssets.commander_portrait_name(template), KhiyarAssets.weak_for_tier(quality_tier))
+            if ktex != null:
+                _roster3d_cache[template] = ktex
+        _roster3d_ready = true
+        if map_view != null:
+            map_view.commander_3d_portraits = _roster3d_cache
+        return
     _roster3d_busy = true
     var stage = Royal3DStage.new()
     stage.name = "Roster3DRender"
@@ -4036,6 +4108,11 @@ func _portrait_tex(template: String) -> Texture2D:
         return _roster3d_cache[template]
     if _portrait_cache.has(template):
         return _portrait_cache[template]
+    if _khiyar_mode:
+        var ktex := KhiyarAssets.texture(KhiyarAssets.commander_portrait_name(template), KhiyarAssets.weak_for_tier(quality_tier))
+        if ktex != null:
+            _portrait_cache[template] = ktex
+            return ktex
     var path := "res://assets/commanders/%s.png" % template
     if ResourceLoader.exists(path):
         var tex: Texture2D = load(path)
@@ -4273,7 +4350,8 @@ func _update_commander_detail(animate_stats: bool = true) -> void:
     var ptex := _portrait_tex(template)
     if ptex != null:
         cmd_portrait.texture = ptex
-    _ensure_cmd_stage3d(template)
+    if not _khiyar_mode:
+        _ensure_cmd_stage3d(template)
     var stars := int(cur.get("stars", 0))
     for i in cmd_star_icons.size():
         var si: TextureRect = cmd_star_icons[i]

@@ -12,12 +12,16 @@ signal place_requested(tile: Vector2i)
 const GROUND_ATLAS := "res://assets/city/city_ground_atlas.png"
 const Royal3DStage = preload("res://scripts/royal3d_stage.gd")
 const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
+const KhiyarAssets = preload("res://scripts/khiyar_assets.gd")
 
 var stage3d = null
 var place_mode_kind: String = ""
 var _pos_signature: String = ""
 var use_3d: bool = true
 var _3d_ready: bool = false
+var _khiyar_mode: bool = false
+var _khiyar_weak: bool = true
+var quality_tier: String = "weak"
 const GROUND_META := "res://assets/city/city_ground_atlas.json"
 const CITY_ATLAS := "res://assets/city/city_sprites_atlas.png"
 const CITY_META := "res://assets/city/city_sprites_atlas.json"
@@ -93,6 +97,12 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
     rtl = is_rtl
     mouse_filter = Control.MOUSE_FILTER_STOP
     clip_contents = true
+    _khiyar_mode = KhiyarAssets.available()
+    _khiyar_weak = KhiyarAssets.weak_for_tier(quality_tier)
+    if _khiyar_mode:
+        use_3d = false
+        zoom = 0.68
+        cam_iso = Vector2(0.0, 440.0)
     ground_tex = load(GROUND_ATLAS)
     city_tex = load(CITY_ATLAS)
     var gm = JSON.parse_string(FileAccess.get_file_as_string(GROUND_META))
@@ -334,6 +344,9 @@ func _add_obj(kind: String, sprite: String, source: String, x: float, y: float, 
 func _build_city_layout() -> void:
     objects.clear()
     building_objects.clear()
+    if _khiyar_mode:
+        _build_khiyar_layout()
+        return
     # Main buildings from the authoritative snapshot; layout is fixed visually.
     _add_obj("keep", "keep", "city", 5.55, 4.65, 1.22, true, true)
     _add_obj("farm", "farm_estate", "city", 2.65, 3.05, 0.88, true, true)
@@ -422,6 +435,9 @@ func _build_city_layout() -> void:
 
 func _build_motion_pools() -> void:
     _walkers.clear()
+    if _khiyar_mode:
+        _khiyar_motion_pools()
+        return
     var guard_route := [Vector2(4.2, 3.9), Vector2(7.1, 3.9), Vector2(7.1, 6.3), Vector2(4.2, 6.3)]
     _walkers.append({"sprite": "guard", "route": guard_route, "speed": 0.045, "phase": 0.0, "reverse": false})
     _walkers.append({"sprite": "guard", "route": guard_route, "speed": 0.045, "phase": 0.0, "reverse": true})
@@ -506,11 +522,98 @@ func iso_to_screen_city(iso: Vector2) -> Vector2:
 func _draw_object_dest(obj: Dictionary) -> Rect2:
     var center := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
     var eff: float = float(obj["scale"]) * zoom * (1.035 if str(obj["kind"]) == hover_kind else 1.0)
+    if str(obj.get("source", "city")) == "khiyar":
+        var ns := KhiyarAssets.natural_size(str(obj["sprite"]), false)
+        if ns.x <= 0.0:
+            ns = Vector2(400, 440)
+        var sz := ns * eff
+        return Rect2(center + Vector2(0.0, 10.0 * zoom) - Vector2(sz.x * 0.5, sz.y), sz)
     var src := _sprite_rect(str(obj["source"]), str(obj["sprite"]))
     var is_prop := str(obj["source"]) == "props"
     var sz := Vector2(src.size.x, src.size.y) * eff
     var anchor := (props_anchor if is_prop else sprite_anchor) * eff
     return Rect2(center - anchor, sz)
+
+
+func _khiyar_motion_pools() -> void:
+    # City life anchored to the Khiyar city layout: braziers (fx_fire), banners,
+    # chimney smoke, sparkles, birds and dust motes. People/camel walkers await
+    # Khiyar citizen sprites (see PROGRESS KHIYAR ASSET REQUESTS).
+    _walkers.clear()
+    _lanterns.clear()
+    _motes.clear()
+    for i in 18:
+        _motes.append({"phase": float(i) * 0.37, "x": 0.08 + float((i * 37) % 84) / 100.0, "y": 0.22 + float((i * 53) % 55) / 100.0, "speed": 0.018 + float(i % 5) * 0.004, "size": 1.6 + float(i % 3) * 0.6})
+    _smokes.clear()
+    _smokes.append({"pos": Vector2(5.50, 4.45), "h": 1.35, "phase": 0.2, "size": 1.0})
+    _smokes.append({"pos": Vector2(7.90, 5.65), "h": 0.75, "phase": 1.4, "size": 0.8})
+    _smokes.append({"pos": Vector2(8.10, 2.40), "h": 0.85, "phase": 2.1, "size": 0.85})
+    _torches.clear()
+    _torches.append({"pos": Vector2(9.15, 9.30), "scale": 0.95, "phase": 0.0})
+    _torches.append({"pos": Vector2(10.00, 9.30), "scale": 0.95, "phase": 1.3})
+    _torches.append({"pos": Vector2(5.35, 4.15), "scale": 0.9, "phase": 1.7})
+    _banners.clear()
+    _banners.append({"pos": Vector2(5.50, 4.60), "h": 1.90, "size": 1.15, "phase": 0.0})
+    _banners.append({"pos": Vector2(8.10, 2.60), "h": 1.10, "size": 0.72, "phase": 1.8})
+    _banners.append({"pos": Vector2(9.60, 9.60), "h": 1.15, "size": 0.85, "phase": 0.4})
+    _banners.append({"pos": Vector2(3.00, 10.00), "h": 1.00, "size": 0.70, "phase": 2.2})
+    _birds.clear()
+    for i in 3:
+        _birds.append({"phase": float(i) * 2.2, "speed": 0.05 + float(i) * 0.013, "yoff": 0.16 + float(i) * 0.08, "amp": 0.05})
+    _sparkles.clear()
+    _sparkles.append({"pos": Vector2(4.10, 8.10), "kind": "gold", "phase": 1.1})
+    _sparkles.append({"pos": Vector2(2.40, 5.20), "kind": "farm", "phase": 2.0})
+    _sparkles.append({"pos": Vector2(9.20, 7.60), "kind": "stone", "phase": 0.8})
+
+
+func set_quality_tier(tier: String) -> void:
+    quality_tier = tier
+    _khiyar_weak = KhiyarAssets.weak_for_tier(tier)
+    queue_redraw()
+
+
+func _build_khiyar_layout() -> void:
+    # Khiyar royal city set (delivered pack, as-is) on the isometric diamond grid.
+    # Interactive authoritative buildings first.
+    _add_obj("keep", "keep", "khiyar", 5.50, 4.60, 0.70, true, true)
+    _add_obj("farm", "farm", "khiyar", 2.40, 5.20, 0.55, true, true)
+    _add_obj("lumber_mill", "lumber", "khiyar", 5.20, 2.40, 0.55, true, true)
+    _add_obj("quarry", "quarry", "khiyar", 9.20, 7.60, 0.50, true, true)
+    _add_obj("gold_mine", "gold_mine", "khiyar", 4.10, 8.10, 0.55, true, true)
+    _add_obj("barracks", "barracks", "khiyar", 7.90, 5.90, 0.52, true, true)
+    # Royal quarter: temple, warehouse, market, hospital, front gate, wall towers.
+    _add_obj("market", "market", "khiyar", 3.00, 10.10, 0.42, false, false)
+    _add_obj("hospital", "hospital", "khiyar", 6.90, 7.50, 0.42, false, false)
+    _add_obj("temple", "temple", "khiyar", 8.10, 2.60, 0.46, false, false)
+    _add_obj("warehouse", "warehouse", "khiyar", 2.60, 8.00, 0.44, false, false)
+    _add_obj("gate", "gate", "khiyar", 9.60, 9.60, 0.52, false, false)
+    _add_obj("wall_a", "wall_tower", "khiyar", 1.30, 9.30, 0.42, false, false)
+    var wl := _add_obj("wall_b", "wall_tower", "khiyar", 9.80, 1.20, 0.42, false, false)
+    wl["flip"] = true
+    # Royal wall ring: perimeter towers framing the city from the back and sides.
+    _add_obj("wall_c", "wall_tower", "khiyar", 1.25, 1.10, 0.38, false, false)
+    var wd := _add_obj("wall_d", "wall_tower", "khiyar", 5.30, 1.05, 0.34, false, false)
+    wd["flip"] = true
+    _add_obj("wall_e", "wall_tower", "khiyar", 1.15, 5.00, 0.36, false, false)
+    var wf := _add_obj("wall_f", "wall_tower", "khiyar", 9.95, 5.30, 0.36, false, false)
+    wf["flip"] = true
+    _add_obj("wall_g", "wall_tower", "khiyar", 1.20, 7.25, 0.38, false, false)
+    _apply_building_positions()
+    objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if absf(float(a["depth"]) - float(b["depth"])) < 0.001:
+            return false
+        return float(a["depth"]) < float(b["depth"])
+    )
+
+
+func _draw_khiyar_obj(obj: Dictionary, center: Vector2) -> void:
+    var sprite := str(obj["sprite"])
+    var eff: float = float(obj["scale"]) * zoom * (1.035 if str(obj["kind"]) == hover_kind else 1.0)
+    var ns := KhiyarAssets.natural_size(sprite, false)
+    if ns.x <= 0.0:
+        return
+    var flip := bool(obj.get("flip", false))
+    KhiyarAssets.draw_sprite(self, sprite, center + Vector2(0.0, 10.0 * zoom), ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -632,7 +735,7 @@ func _draw() -> void:
     if _3d_ready and stage3d != null and stage3d.get_texture() != null:
         _draw_3d_frame()
         return
-    if ground_tex == null or city_tex == null:
+    if ground_tex == null or (city_tex == null and not _khiyar_mode):
         return
     draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.07, 0.075), true)
     var vp := size
@@ -644,10 +747,26 @@ func _draw() -> void:
         # One painted continuous ground image: blended paving/gardens/canal (no grid).
         var g_tl := iso_to_screen_city(ground_iso_min)
         var g_size := ground_iso_size * zoom
-        draw_texture_rect(ground_world_tex, Rect2(g_tl, g_size), false)
+        if _khiyar_mode:
+            # Warm dusk palette for the Khiyar royal city: tint the legacy garden ground
+            # and lay a soft sand plateau so the old canal motif recedes behind the pack art.
+            draw_texture_rect(ground_world_tex, Rect2(g_tl, g_size), false, Color(1.10, 0.82, 0.58, 1.0))
+            var p_t := iso_to_screen_city(Vector2(-1.6, -1.6))
+            var p_r := iso_to_screen_city(Vector2(12.6, -1.6))
+            var p_b := iso_to_screen_city(Vector2(12.6, 12.6))
+            var p_l := iso_to_screen_city(Vector2(-1.6, 12.6))
+            draw_colored_polygon(PackedVector2Array([p_t, p_r, p_b, p_l]), Color(0.36, 0.27, 0.17, 0.25))
+            var q_t := iso_to_screen_city(Vector2(0.2, 0.2))
+            var q_r := iso_to_screen_city(Vector2(10.8, 0.2))
+            var q_b := iso_to_screen_city(Vector2(10.8, 10.8))
+            var q_l := iso_to_screen_city(Vector2(0.2, 10.8))
+            draw_colored_polygon(PackedVector2Array([q_t, q_r, q_b, q_l]), Color(0.70, 0.58, 0.42, 0.30))
+            draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.03, 0.05, 0.10), true)
+        else:
+            draw_texture_rect(ground_world_tex, Rect2(g_tl, g_size), false)
+            # Soft darkening under the outer wall ring for grounding/shadow depth.
+            draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.04, 0.06, 0.05), true)
         ground_draws = GRID * GRID
-        # Soft darkening under the outer wall ring for grounding/shadow depth.
-        draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.04, 0.06, 0.05), true)
     else:
         # Fallback tile atlas in back-to-front order.
         for oi in draw_order.size():
@@ -690,15 +809,19 @@ func _draw() -> void:
         var dest := _draw_object_dest(obj)
         if dest.end.x < -20.0 or dest.position.x > vp.x + 20.0 or dest.end.y < -20.0 or dest.position.y > vp.y + 20.0:
             continue
-        var is_prop_obj := str(obj.get("source", "city")) == "props"
-        var tex: Texture2D = props_tex if is_prop_obj else city_tex
-        if tex == null:
-            continue
-        var src := _sprite_rect("props" if is_prop_obj else "city", str(obj["sprite"]))
-        draw_texture_rect_region(tex, dest, src)
-        sprite_draws += 1
-        if is_prop_obj:
-            prop_draws += 1
+        if str(obj.get("source", "city")) == "khiyar":
+            _draw_khiyar_obj(obj, center)
+            sprite_draws += 1
+        else:
+            var is_prop_obj := str(obj.get("source", "city")) == "props"
+            var tex: Texture2D = props_tex if is_prop_obj else city_tex
+            if tex == null:
+                continue
+            var src := _sprite_rect("props" if is_prop_obj else "city", str(obj["sprite"]))
+            draw_texture_rect_region(tex, dest, src)
+            sprite_draws += 1
+            if is_prop_obj:
+                prop_draws += 1
         var kind := str(obj["kind"])
         if building_states.has(kind):
             _draw_building_state(kind, center)
@@ -790,9 +913,14 @@ func _layout_labels() -> void:
             continue
         var obj: Dictionary = building_objects[kind]
         var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        if str(obj.get("source", "")) == "khiyar":
+            var keff: float = float(obj["scale"]) * zoom
+            var kns := KhiyarAssets.natural_size(str(obj["sprite"]), false)
+            c.y -= kns.y * keff * 0.80
         var label := _label_text(str(kind))
         var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(92.0, tw + 20.0)})
+        var ys := str(obj.get("source", "")) == "khiyar"
+        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(92.0, tw + 20.0), "above": ys})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -801,11 +929,13 @@ func _layout_labels() -> void:
         return float(a["c"].y) < float(b["c"].y))
     var placed: Array = []
     var cands: Array = [-96.0, -68.0, -128.0, 16.0, -44.0]
+    var khiyar_cands: Array = [-6.0, -26.0, 12.0, -48.0]
     for it in items:
         var c: Vector2 = it["c"]
         var w: float = float(it["w"])
         var ph := 21.0
-        for off in cands:
+        var use_cands: Array = khiyar_cands if bool(it.get("above", false)) else cands
+        for off in use_cands:
             var plate_y := c.y + float(off) * zoom
             var rect := Rect2(c.x - w * 0.5, plate_y - 14.0, w, ph)
             if rect.position.x < 4.0 or rect.end.x > 1276.0 or rect.position.y < 4.0 or rect.end.y > 650.0:
@@ -906,6 +1036,8 @@ func _draw_torches() -> void:
         var flick := 0.75 + 0.25 * sin(elapsed * 9.0 + phase) + 0.12 * sin(elapsed * 17.0 + phase * 2.0)
         var sc: float = float(tr["scale"]) * zoom
         var p := base + Vector2(10.0, -38.0) * zoom
+        if _khiyar_mode and KhiyarAssets.draw_sprite(self, "fx_fire", p + Vector2(0, 4.0 * zoom), 34.0 * sc * (0.86 + 0.14 * flick), _khiyar_weak, false, Color(1.0, 0.95, 0.86, 0.95), Vector2(0.5, 0.9)):
+            continue
         draw_circle(p, 13.0 * sc * (0.9 + 0.15 * flick), Color(1.0, 0.50, 0.15, 0.16 + 0.06 * flick))
         draw_circle(p + Vector2(0, -3.0 * sc * flick), 4.2 * sc, Color(1.0, 0.82, 0.40, 0.95))
 
@@ -918,6 +1050,8 @@ func _draw_banners() -> void:
         var phase: float = float(bn["phase"])
         var pole_base := base + Vector2(34.0, -h * 86.0) * zoom
         var pole_h := 40.0 * sz * zoom
+        if _khiyar_mode and KhiyarAssets.draw_sprite(self, "banner", pole_base + Vector2(0, -pole_h - 14.0 * zoom), 46.0 * sz * zoom * (1.0 + 0.03 * sin(elapsed * 3.0 + phase)), _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0)):
+            continue
         draw_line(pole_base, pole_base + Vector2(0, -pole_h), Color(0.72, 0.55, 0.20, 0.95), maxf(1.2, 1.6 * zoom))
         draw_circle(pole_base + Vector2(0, -pole_h - 2.0 * zoom), 2.0 * sz * zoom, Color(0.95, 0.80, 0.36, 0.95))
         var wave := sin(elapsed * 3.2 + phase) * 0.32

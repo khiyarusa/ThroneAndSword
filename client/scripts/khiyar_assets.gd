@@ -22,6 +22,40 @@ static func _ensure_meta() -> void:
 		if parsed is Dictionary:
 			_meta = parsed
 
+static func available() -> bool:
+	return FileAccess.file_exists(ATLAS_META) or ResourceLoader.exists(DIR + "khiyar_assets.json")
+
+## Weak phones keep the 256px variants; balanced/ultra use Khiyar's originals.
+static func weak_for_tier(tier: String) -> bool:
+	return tier != "balanced" and tier != "ultra"
+
+static func _files_meta() -> Dictionary:
+	_ensure_meta()
+	var f = _meta.get("files", {}) if _meta is Dictionary else {}
+	return f if f is Dictionary else {}
+
+static func natural_size(name: String, weak: bool = true) -> Vector2:
+	var r := region_exact(name, weak)
+	if r.size.x > 0.0 and r.size.y > 0.0:
+		return r.size
+	var files := _files_meta()
+	if files.has(name):
+		var arr = files[name].get("weak_size" if weak else "size", files[name].get("size", [0, 0]))
+		if arr is Array and arr.size() >= 2:
+			return Vector2(float(arr[0]), float(arr[1]))
+	var tx := texture(name, weak)
+	if tx != null:
+		return tx.get_size()
+	return Vector2.ZERO
+
+## Exact region in the requested tier's atlas (no cross-tier fallback).
+static func region_exact(sprite_name: String, weak: bool = true) -> Rect2:
+	var sp: Dictionary = _tier(weak).get("sprites", {})
+	if not sp.has(sprite_name):
+		return Rect2(0, 0, 0, 0)
+	var r: Array = sp[sprite_name]
+	return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+
 static func atlas_tex(weak: bool = true) -> Texture2D:
 	var key := "weak" if weak else "full"
 	if _atlas_tex.has(key):
@@ -94,6 +128,34 @@ static func style(name: String, margin: int, pad_h: int, pad_v: int) -> StyleBox
 	sb.content_margin_top = pad_v
 	sb.content_margin_bottom = pad_v
 	return sb
+
+## Draw one Khiyar sprite onto any CanvasItem in batched atlas form.
+## pos is the anchor point (default bottom-centre, as delivered), width_px the
+## on-screen width. Uses the tier atlas when the sprite is packed there, else
+## the individual weak/original texture. Returns true when drawn.
+static func draw_sprite(canvas: CanvasItem, sprite_name: String, pos: Vector2, width_px: float, weak: bool = true, flip: bool = false, tint: Color = Color(1, 1, 1, 1), anchor: Vector2 = Vector2(0.5, 1.0)) -> bool:
+	if width_px <= 0.0:
+		return false
+	var tex: Texture2D = null
+	var src := Rect2(0, 0, 0, 0)
+	if has_atlas_sprite(sprite_name, weak):
+		tex = atlas_tex(weak)
+		src = region_exact(sprite_name, weak)
+	else:
+		tex = texture(sprite_name, weak)
+		if tex != null:
+			src = Rect2(Vector2.ZERO, tex.get_size())
+	if tex == null or src.size.x <= 0.0 or src.size.y <= 0.0:
+		return false
+	var sc := width_px / src.size.x
+	var sz := src.size * sc
+	if flip:
+		canvas.draw_set_transform(pos, 0.0, Vector2(-1.0, 1.0))
+		canvas.draw_texture_rect_region(tex, Rect2(-anchor.x * sz.x, -anchor.y * sz.y, sz.x, sz.y), src, tint)
+		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 1.0))
+	else:
+		canvas.draw_texture_rect_region(tex, Rect2(pos - Vector2(anchor.x * sz.x, anchor.y * sz.y), sz), src, tint)
+	return true
 
 static func commander_portrait_name(template: String) -> String:
 	match template:
