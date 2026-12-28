@@ -3829,6 +3829,20 @@ func _build_commanders_overlay() -> void:
     cmd_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
     cmd_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
     portrait_holder.add_child(cmd_portrait)
+    if _khiyar_mode:
+        var kframe := KhiyarAssets.texture("panel_frame", KhiyarAssets.weak_for_tier(quality_tier))
+        if kframe != null:
+            var kf := TextureRect.new()
+            kf.texture = kframe
+            kf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            kf.stretch_mode = TextureRect.STRETCH_SCALE
+            kf.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            kf.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+            kf.offset_left = -12.0
+            kf.offset_top = -10.0
+            kf.offset_right = 12.0
+            kf.offset_bottom = 10.0
+            frame.add_child(kf)
     cmd_particles = CPUParticles2D.new()
     cmd_particles.texture = load("res://assets/theme/ember.svg")
     cmd_particles.amount = 18
