@@ -19,7 +19,7 @@ LOCALE_EN = ROOT / "client" / "data" / "locales" / "en.json"
 OUT = ROOT / "client" / "assets" / "map" / "territory_overlay.png"
 META = ROOT / "client" / "assets" / "map" / "territory_overlay.json"
 
-SCALE = 0.30  # half of ground resolution: smooth, cheap, scales to same rect
+SCALE = 0.44  # sharper overlay so the 1px gold frontier stays crisp on screen
 ALLIANCE_COLORS = {
     "Lions": (0.80, 0.24, 0.20),
     "Eagles": (0.26, 0.52, 0.86),
@@ -107,16 +107,13 @@ def main():
     owned = np.where(land_ok & (owned >= 0), owned, -1)
     strength = np.where(land_ok, strength, 0.0)
 
-    # Border detection (4-neighbour ownership change, 2px thick).
+    # Border detection: exact 1px ownership frontier (no raw thick polygon edge).
     border = np.zeros((out_h, out_w), dtype=bool)
     pad = np.pad(owned, 1, mode="edge")
     up, dn = pad[:-2, 1:-1], pad[2:, 1:-1]
     lf, rg = pad[1:-1, :-2], pad[1:-1, 2:]
     diff = ((up != owned) | (dn != owned) | (lf != owned) | (rg != owned)) & (owned >= 0)
     border |= diff
-    for _ in range(1):  # thicken slightly
-        bp = np.pad(border, 1, mode="constant")
-        border |= bp[:-2, 1:-1] | bp[2:, 1:-1] | bp[1:-1, :-2] | bp[1:-1, 2:]
     border &= owned >= 0
 
     grain = 0.86 + 0.28 * smooth_noise(505, (out_h, out_w), (90, 150))
@@ -125,20 +122,37 @@ def main():
     has = owned >= 0
     col = np.zeros((out_h, out_w, 3), dtype=np.float32)
     col[has] = palette[np.clip(owned[has], 0, len(palette) - 1)]
-    # Inner fill glow stronger near borders so territory reads as a political map.
-    fill_a = np.where(has, (0.075 + 0.10 * strength) * grain, 0.0)
-    rgba[..., :3] = col
+    # Natural royal wash: blend the alliance colour toward warm parchment so the
+    # territory reads as a soft heraldic tint, not a flat translucent polygon.
+    warm = np.array([0.86, 0.74, 0.52], dtype=np.float32)
+    wash = np.clip(col * 0.40 + warm * 0.60, 0.0, 1.0)
+    fill_a = np.where(has, (0.035 + 0.050 * strength) * grain, 0.0)
+    rgba[..., :3] = wash
     rgba[..., 3] = fill_a
-    # Border strokes: bright gold-tinted alliance color, double edge highlight.
-    edge_col = np.clip(col * 0.92 + 0.10, 0.0, 1.0)
-    rgba[border, :3] = edge_col[border]
-    rgba[border, 3] = 0.58
-    # subtle inner gold trace just inside border
-    bpad = np.pad(border, 2, mode="constant")
-    inner = bpad[:-4, 2:-2] | bpad[4:, 2:-2] | bpad[2:-2, :-4] | bpad[2:-2, 4:]
-    inner &= has & ~border
-    rgba[inner, :3] = np.clip(rgba[inner, :3] * 0.55 + np.array([0.78, 0.62, 0.32]) * 0.45, 0, 1)
-    rgba[inner, 3] = 0.30
+
+    # Heraldic frontier: soft gold inner falloff, dark ink underlay, dashed gold
+    # cord and a warm inner hairline — ornamental, not a raw polygon edge.
+    b1 = np.pad(border, 1, mode="constant")
+    ring1 = (b1[:-2, 1:-1] | b1[2:, 1:-1] | b1[1:-1, :-2] | b1[1:-1, 2:]) & has
+    b4 = np.pad(border, 4, mode="constant")
+    ring4 = (b4[:-8, 4:-4] | b4[8:, 4:-4] | b4[4:-4, :-8] | b4[4:-4, 8:]) & has
+    inner_band = (ring1 | ring4) & ~border
+    gold = np.array([0.96, 0.80, 0.42], dtype=np.float32)
+    # 1) soft warm falloff inside the frontier
+    rgba[inner_band, :3] = np.clip(rgba[inner_band, :3] * 0.35 + gold * 0.65, 0, 1)
+    rgba[inner_band, 3] = 0.10
+    # 2) gold cord with a beaded dash pattern along the frontier
+    bead = 0.72 + 0.28 * (0.5 + 0.5 * np.sin((X + Y) * 9.0 + 0.6) * np.cos((X - Y) * 9.0))
+    rgba[ring1, :3] = np.clip(gold * 0.90 + col[ring1] * 0.10, 0, 1)
+    rgba[ring1, 3] = 0.40 + 0.28 * bead[ring1]
+    # 3) main frontier line: warm gold over a dark ink edge
+    rgba[border, :3] = np.clip(gold * 0.82 + col[border] * 0.18, 0, 1)
+    rgba[border, 3] = 0.84
+    # 4) faint dark outer ink so the cord separates from bright terrain
+    b2 = np.pad(border, 1, mode="constant")
+    outer = (b2[:-2, 1:-1] | b2[2:, 1:-1] | b2[1:-1, :-2] | b2[1:-1, 2:]) & ~border & has
+    rgba[outer, :3] = np.clip(rgba[outer, :3] * 0.25 + np.array([0.10, 0.07, 0.03]) * 0.75, 0, 1)
+    rgba[outer, 3] = 0.42
 
     out = np.clip(rgba * 255.0, 0, 255).astype(np.uint8)
     Image.fromarray(out, "RGBA").save(OUT, optimize=True)

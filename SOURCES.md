@@ -319,3 +319,16 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/warehouse.png` | Khiyar original, project-owned (`assets/khiyar/warehouse.png`) | 2026-12-28 | `9068df854d0f3f02b2a54893e94e039284b46ad7c082696c278fd679fb7d6672` |
 | `client/assets/khiyar/watchtower.png` | Khiyar original, project-owned (`assets/khiyar/watchtower.png`) | 2026-12-28 | `34f0077a6feefa53d82f744afc5ba5d045c14f6971e5534c48100bf3e07fff0e` |
 | `client/assets/khiyar/well.png` | Khiyar original, project-owned (`assets/khiyar/well.png`) | 2026-12-28 | `87eebc4c73e0091a1c7bb43eb106f63ac2ca781752175c4bc9f95c7d75eae31f` |
+
+## Art iteration Pass 03 assets (2026-12-28)
+
+| Asset | Source / licence | Date | SHA-256 |
+|---|---|---|---|
+| `client/assets/map/territory_overlay.png (warm royal territory wash + gold beaded cord border 2253x1155)` | Original, project-owned | `scripts/gen_territory_overlay.py` (paints per-alliance territory from map_demo.json + locale tags) | 2026-12-28 | `19d2172d21f51a4a60abe325754ac0602a73a2f43e9e3b49b6e08c67331fa989` |
+| `client/assets/map/territory_overlay.json (territory overlay mapping + alliance list, SCALE 0.44)` | Original, project-owned | `scripts/gen_territory_overlay.py` | 2026-12-28 | `d65e1abf94c1bef98ad3254042d8d81abb5ab6a7365c5e112c0e11d19b60f4fd` |
+| `scripts/gen_territory_overlay.py (warm wash + beaded gold cord border)` | Original, project-owned | hand-written Python + Pillow/numpy | 2026-12-28 | `0281596eb1bb6eaf67ebe15b85f2a8a1ffd073aea463fac320225e3e4c36b0c5` |
+| `scripts/prepare_khiyar.py (quilted seamless city ground from delivered tile2_* tiles, 2304x1152)` | Original, project-owned | hand-written Python + Pillow/numpy; input art Khiyar original | 2026-12-28 | `719fd2362f01818fa8259bd725a320826d9fa48367b937d19938a253abfc48f0` |
+| `client/scripts/world_map_view.gd (pass 03: camp sentry, march/battle rows, medallion removed)` | Original, project-owned | original project script/asset (see docs/16-art-pipeline.md) | 2026-12-28 | `e46ce8c786243143115b839112ce3fd3ade9988cdd41ce153c0cd9c2b1787c69` |
+| `client/scripts/city_view.gd (pass 03: continuous ground quad, compact labels)` | Original, project-owned | original project script/asset (see docs/16-art-pipeline.md) | 2026-12-28 | `a9252c12addb654f3bc4bd69cefd97a1ef155792f35e2d8e8017828bf930f8d3` |
+| `client/scripts/main_menu.gd (pass 03: royal panel watermarks/ornament)` | Original, project-owned | original project script/asset (see docs/16-art-pipeline.md) | 2026-12-28 | `ad147cbefdd427dcc2a790cbfe206d08243af596031da21fb98246bbb419ed9e` |
+| `.github/workflows/ci.yml (Godot job installs numpy alongside Pillow)` | Original, project-owned | project CI config | 2026-12-28 | `34e51aaefaaa865f0de8c4fd55b23227deb328406369113bd4365279794ecce0` |

@@ -2598,18 +2598,18 @@ func _build_map_overlay() -> void:
     map_close_button.pressed.connect(close_map)
     controls_row.add_child(map_close_button)
 
-    # Bottom legend/inspection bar
+    # Bottom legend/inspection bar (compact centred bar, filled)
     var bottom_margin := MarginContainer.new()
     bottom_margin.name = "MapBottomMargin"
-    bottom_margin.anchor_left = 0.0
-    bottom_margin.anchor_right = 1.0
+    bottom_margin.anchor_left = 0.5
+    bottom_margin.anchor_right = 0.5
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -126 if _menu_ui9_ok("panel_big") else -142
+    bottom_margin.offset_left = -580
+    bottom_margin.offset_right = 580
+    bottom_margin.offset_top = -118 if _menu_ui9_ok("panel_big") else -142
     bottom_margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    bottom_margin.add_theme_constant_override("margin_left", 24)
-    bottom_margin.add_theme_constant_override("margin_right", 24)
     bottom_margin.add_theme_constant_override("margin_bottom", 14)
     map_overlay.add_child(bottom_margin)
 
@@ -3277,69 +3277,103 @@ func _build_city_overlay() -> void:
 
     var bottom_margin := MarginContainer.new()
     bottom_margin.name = "CityBottomMargin"
-    bottom_margin.anchor_left = 0.0
-    bottom_margin.anchor_right = 1.0
+    # Compact centred bottom bar (smaller than the old full-width strip and
+    # packed with the selected building's info, progress, queue and actions).
+    bottom_margin.anchor_left = 0.5
+    bottom_margin.anchor_right = 0.5
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -158 if _menu_ui9_ok("panel_big") else -216
+    bottom_margin.offset_left = -540
+    bottom_margin.offset_right = 540
+    bottom_margin.offset_top = -112 if _menu_ui9_ok("panel_big") else -216
     bottom_margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    bottom_margin.add_theme_constant_override("margin_left", 24)
-    bottom_margin.add_theme_constant_override("margin_right", 24)
     bottom_margin.add_theme_constant_override("margin_bottom", 14)
     city_overlay.add_child(bottom_margin)
 
     var bottom_panel := PanelContainer.new()
     bottom_panel.name = "CityBottomPanel"
-    bottom_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    bottom_panel.add_theme_stylebox_override("panel", _panel_big_style(34, 8))
     bottom_margin.add_child(bottom_panel)
     var bottom_row := HBoxContainer.new()
-    bottom_row.add_theme_constant_override("separation", 18)
+    bottom_row.add_theme_constant_override("separation", 16)
     bottom_panel.add_child(bottom_row)
     var sel_col := VBoxContainer.new()
     sel_col.name = "CitySelectedCol"
-    sel_col.custom_minimum_size = Vector2(380 if _menu_ui9_ok("panel_big") else 400, 0)
+    sel_col.custom_minimum_size = Vector2(240 if _menu_ui9_ok("panel_big") else 280, 0)
     sel_col.add_theme_constant_override("separation", 1)
     bottom_row.add_child(sel_col)
     city_sel_name = Label.new()
     city_sel_name.name = "CitySelectedName"
     city_sel_name.add_theme_color_override("font_color", _color("gold_400"))
-    city_sel_name.add_theme_font_size_override("font_size", 17)
+    city_sel_name.add_theme_font_size_override("font_size", 15)
     sel_col.add_child(city_sel_name)
     city_sel_detail = Label.new()
     city_sel_detail.name = "CitySelectedDetail"
     city_sel_detail.add_theme_color_override("font_color", _color("parchment_200"))
-    city_sel_detail.add_theme_font_size_override("font_size", 12)
+    city_sel_detail.add_theme_font_size_override("font_size", 11)
+    city_sel_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     sel_col.add_child(city_sel_detail)
     city_sel_prod = Label.new()
     city_sel_prod.name = "CitySelectedProd"
     city_sel_prod.add_theme_color_override("font_color", _color("sandstone_400"))
-    city_sel_prod.add_theme_font_size_override("font_size", 12)
+    city_sel_prod.add_theme_font_size_override("font_size", 11)
     sel_col.add_child(city_sel_prod)
+    var queue_col := VBoxContainer.new()
+    queue_col.name = "CityQueueCol"
+    queue_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    queue_col.custom_minimum_size = Vector2(280, 0)
+    queue_col.add_theme_constant_override("separation", 3)
+    bottom_row.add_child(queue_col)
     city_cost_label = Label.new()
     city_cost_label.name = "CityCostLabel"
     city_cost_label.add_theme_color_override("font_color", _color("gold_500"))
-    city_cost_label.add_theme_font_size_override("font_size", 11)
+    city_cost_label.add_theme_font_size_override("font_size", 10)
     city_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    sel_col.add_child(city_cost_label)
+    queue_col.add_child(city_cost_label)
     city_sel_bar = _make_progress_bar(_color("gold_500"))
-    city_sel_bar.custom_minimum_size = Vector2(0, 14 if _menu_ui9_ok("bar_slot") else 10)
-    sel_col.add_child(city_sel_bar)
+    city_sel_bar.custom_minimum_size = Vector2(0, 12 if _menu_ui9_ok("bar_slot") else 10)
+    queue_col.add_child(city_sel_bar)
     city_build_queue_label = Label.new()
     city_build_queue_label.name = "CityBuildQueueLabel"
     city_build_queue_label.add_theme_color_override("font_color", _color("sandstone_400"))
     city_build_queue_label.add_theme_font_size_override("font_size", 10)
     city_build_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    sel_col.add_child(city_build_queue_label)
+    queue_col.add_child(city_build_queue_label)
+    city_status_label = Label.new()
+    city_status_label.name = "CityStatusLabel"
+    city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    city_status_label.add_theme_color_override("font_color", _color("text_muted"))
+    city_status_label.add_theme_font_size_override("font_size", 10)
+    queue_col.add_child(city_status_label)
+    var action_col := VBoxContainer.new()
+    action_col.name = "CityActionCol"
+    action_col.custom_minimum_size = Vector2(168, 0)
+    action_col.add_theme_constant_override("separation", 3)
+    bottom_row.add_child(action_col)
+    city_upgrade_button = Button.new()
+    city_upgrade_button.name = "CityUpgradeButton"
+    city_upgrade_button.custom_minimum_size = Vector2(162, 33)
+    city_upgrade_button.focus_mode = Control.FOCUS_NONE
+    city_upgrade_button.add_theme_font_size_override("font_size", 14)
+    city_upgrade_button.pressed.connect(_on_city_upgrade_pressed)
+    action_col.add_child(city_upgrade_button)
+    city_move_button = Button.new()
+    city_move_button.name = "CityMoveButton"
+    city_move_button.custom_minimum_size = Vector2(162, 27)
+    city_move_button.focus_mode = Control.FOCUS_NONE
+    city_move_button.add_theme_font_size_override("font_size", 11)
+    city_move_button.pressed.connect(_on_city_move_pressed)
+    action_col.add_child(city_move_button)
     city_training_title = Label.new()
     city_training_title.add_theme_color_override("font_color", _color("gold_500"))
     city_training_title.add_theme_font_size_override("font_size", 11)
     city_training_title.visible = false
-    sel_col.add_child(city_training_title)
+    action_col.add_child(city_training_title)
     city_training_row = HBoxContainer.new()
     city_training_row.add_theme_constant_override("separation", 5)
     city_training_row.visible = false
-    sel_col.add_child(city_training_row)
+    action_col.add_child(city_training_row)
     for arm in ["infantry", "archer", "cavalry", "siege"]:
         var tb := Button.new()
         tb.custom_minimum_size = Vector2(92, 28)
@@ -3353,39 +3387,14 @@ func _build_city_overlay() -> void:
     city_training_queue_label.add_theme_font_size_override("font_size", 10)
     city_training_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_training_queue_label.visible = false
-    sel_col.add_child(city_training_queue_label)
-    var action_col := VBoxContainer.new()
-    action_col.name = "CityActionCol"
-    action_col.custom_minimum_size = Vector2(190, 0)
-    action_col.add_theme_constant_override("separation", 4)
-    bottom_row.add_child(action_col)
-    city_upgrade_button = Button.new()
-    city_upgrade_button.name = "CityUpgradeButton"
-    city_upgrade_button.custom_minimum_size = Vector2(184, 36)
-    city_upgrade_button.focus_mode = Control.FOCUS_NONE
-    city_upgrade_button.add_theme_font_size_override("font_size", 15)
-    city_upgrade_button.pressed.connect(_on_city_upgrade_pressed)
-    action_col.add_child(city_upgrade_button)
-    city_move_button = Button.new()
-    city_move_button.name = "CityMoveButton"
-    city_move_button.custom_minimum_size = Vector2(184, 28)
-    city_move_button.focus_mode = Control.FOCUS_NONE
-    city_move_button.add_theme_font_size_override("font_size", 12)
-    city_move_button.pressed.connect(_on_city_move_pressed)
-    action_col.add_child(city_move_button)
-    city_status_label = Label.new()
-    city_status_label.name = "CityStatusLabel"
-    city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    city_status_label.add_theme_color_override("font_color", _color("text_muted"))
-    city_status_label.add_theme_font_size_override("font_size", 10)
-    action_col.add_child(city_status_label)
+    action_col.add_child(city_training_queue_label)
     city_hint = Label.new()
     city_hint.name = "CityHint"
     city_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     city_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     city_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_hint.add_theme_color_override("font_color", _color("text_muted"))
-    city_hint.add_theme_font_size_override("font_size", 12)
+    city_hint.add_theme_font_size_override("font_size", 11)
     bottom_row.add_child(city_hint)
     _wire_button_motion(city_overlay)
 
@@ -3887,6 +3896,20 @@ func _build_commanders_overlay() -> void:
     cmd_roster_box = VBoxContainer.new()
     cmd_roster_box.add_theme_constant_override("separation", 8)
     roster_col.add_child(cmd_roster_box)
+    var roster_fill := CenterContainer.new()
+    roster_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    roster_col.add_child(roster_fill)
+    if _khiyar_mode:
+        var lion_tex := KhiyarAssets.texture("lion_statue", KhiyarAssets.weak_for_tier(quality_tier))
+        if lion_tex != null:
+            var lr := TextureRect.new()
+            lr.texture = lion_tex
+            lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            lr.custom_minimum_size = Vector2(132, 118)
+            lr.modulate = Color(1.0, 0.94, 0.84, 0.24)
+            lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            roster_fill.add_child(lr)
 
     # Hero portrait column
     var hero_panel := PanelContainer.new()
@@ -3997,6 +4020,20 @@ func _build_commanders_overlay() -> void:
     cmd_points_label.add_theme_color_override("font_color", _color("gold_500"))
     cmd_points_label.add_theme_font_size_override("font_size", 14)
     hero_col.add_child(cmd_points_label)
+    var hero_fill := CenterContainer.new()
+    hero_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    hero_col.add_child(hero_fill)
+    if _khiyar_mode:
+        var div_tex := KhiyarAssets.texture("divider", KhiyarAssets.weak_for_tier(quality_tier))
+        if div_tex != null:
+            var dr := TextureRect.new()
+            dr.texture = div_tex
+            dr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            dr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            dr.custom_minimum_size = Vector2(210, 52)
+            dr.modulate = Color(1.0, 0.95, 0.86, 0.85)
+            dr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            hero_fill.add_child(dr)
 
     # Detail column (scrollable)
     var detail_panel := PanelContainer.new()
@@ -5001,9 +5038,20 @@ func _build_alliance_overlay() -> void:
     ally_hint.add_theme_font_size_override("font_size", 11)
     ally_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     lcol.add_child(ally_hint)
-    var grow := Control.new()
+    var grow := CenterContainer.new()
     grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
     lcol.add_child(grow)
+    if _khiyar_mode:
+        var crown_tex := KhiyarAssets.texture("crown", KhiyarAssets.weak_for_tier(quality_tier))
+        if crown_tex != null:
+            var cr := TextureRect.new()
+            cr.texture = crown_tex
+            cr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            cr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            cr.custom_minimum_size = Vector2(118, 92)
+            cr.modulate = Color(1.0, 0.92, 0.78, 0.22)
+            cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            grow.add_child(cr)
     ally_create_row = HBoxContainer.new()
     ally_create_row.add_theme_constant_override("separation", 6)
     lcol.add_child(ally_create_row)
@@ -5121,10 +5169,29 @@ func _build_alliance_overlay() -> void:
     ally_tab_alliance.focus_mode = Control.FOCUS_NONE
     ally_tab_alliance.pressed.connect(_on_ally_tab.bind("alliance"))
     tabs.add_child(ally_tab_alliance)
+    var chat_stage := Control.new()
+    chat_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    chat_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    rcol.add_child(chat_stage)
+    if _khiyar_mode:
+        # Faded Khiyar royal banner watermark fills the quiet scroll area so the
+        # chat column never reads as an empty dark box between messages.
+        var wm := KhiyarAssets.texture("banner", KhiyarAssets.weak_for_tier(quality_tier))
+        if wm != null:
+            var wmr := TextureRect.new()
+            wmr.texture = wm
+            wmr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            wmr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            wmr.modulate = Color(1.0, 0.96, 0.88, 0.17)
+            wmr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            wmr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+            wmr.offset_top = 8.0
+            wmr.offset_bottom = -8.0
+            chat_stage.add_child(wmr)
     ally_scroll = ScrollContainer.new()
     ally_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    ally_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    rcol.add_child(ally_scroll)
+    ally_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    chat_stage.add_child(ally_scroll)
     ally_messages_box = VBoxContainer.new()
     ally_messages_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     ally_messages_box.add_theme_constant_override("separation", 5)

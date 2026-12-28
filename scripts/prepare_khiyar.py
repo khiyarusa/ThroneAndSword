@@ -20,6 +20,11 @@ import json
 import shutil
 from pathlib import Path
 
+try:
+    import numpy as _np  # optional pre-import; numpy is a hard requirement for the city ground
+except Exception:  # pragma: no cover - surfaced later with a clear message
+    _np = None
+
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,7 +97,9 @@ TILE2_NAMES = [
 GROUND_ISO_MIN = (-1536.0, -288.0)
 GROUND_ISO_SIZE = (3072.0, 1536.0)
 GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
-GROUND_TILE_PX = (98, 49)  # 1px overlap to hide antialias seams
+# Tiles are drawn 8% larger than the 96x48 cell so each diamond overlaps its
+# neighbours and the transparent antialias rim never shows as a grid seam.
+GROUND_TILE_PX = (104, 52)
 
 
 def _hash01(a: int, b: int) -> float:
@@ -102,39 +109,134 @@ def _hash01(a: int, b: int) -> float:
     return ((h >> 8) & 0xFFFF) / 65535.0
 
 
-def _ground_kind(tx: int, ty: int) -> tuple[str, float]:
-    """Returns (tile name, darken factor) for city ground tile (tx, ty)."""
-    dx = tx - 5.5
-    dy = ty - 5.5
-    c = max(abs(dx), abs(dy))
-    h = _hash01(tx, ty)
-    blobby = _hash01(tx // 3 + 7, ty // 3 + 11)
-    inside = abs(dx) <= 4.5 and abs(dy) <= 4.5
-    gate_road = tx >= 10 and (tx - ty) in (0, 1)
-    if inside:
-        if abs(dx) + abs(dy) <= 2.4:
-            return ("tile2_plaza", 0.0)
-        if (tx == 5 and 2 <= ty <= 9) or (ty == 5 and 2 <= tx <= 9):
-            return ("tile2_road", 0.0)
-        if tx == ty and 6 <= tx <= 10:
-            return ("tile2_road", 0.0)
-        return ("tile2_paving", 0.0)
-    if gate_road:
-        return ("tile2_road", 0.10)
-    if tx >= 9 and (tx - ty) in (-1, 2):
-        return ("tile2_dirt", 0.12)
-    if c <= 5.6:
-        # packed-earth band hugging the city walls
-        return ("tile2_dirt", 0.06 + h * 0.04) if h < 0.84 else ("tile2_sand", 0.08)
-    if c <= 8.5:
-        if h < 0.10:
-            return ("tile2_dirt", 0.10 + h * 0.8)
-        return ("tile2_grass", 0.06 + h * 0.10)
-    if h > 0.988:
-        return ("tile2_sand", 0.10 + (h - 0.988) * 6.0)
-    if h < 0.012:
-        return ("tile2_dirt", 0.12)
-    return ("tile2_grass", 0.08 + h * 0.07)
+def _vnoise(x: float, y: float, cell: float, seed: int) -> float:
+    """Smooth value noise (bilinear + smoothstep): no per-tile checker jumps."""
+    fx = x / cell
+    fy = y / cell
+    x0 = int(fx // 1)
+    y0 = int(fy // 1)
+    tx = fx - x0
+    ty = fy - y0
+    tx = tx * tx * (3.0 - 2.0 * tx)
+    ty = ty * ty * (3.0 - 2.0 * ty)
+    a = _hash01(x0 + seed * 131, y0 + seed * 17)
+    b = _hash01(x0 + 1 + seed * 131, y0 + seed * 17)
+    c = _hash01(x0 + seed * 131, y0 + 1 + seed * 17)
+    d = _hash01(x0 + 1 + seed * 131, y0 + 1 + seed * 17)
+    return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty
+
+
+def _vnoise_np(x, y, cell: float, seed: int):
+    """Vectorised smooth value noise (numpy version of _vnoise)."""
+    import numpy as np
+    fx = x / cell
+    fy = y / cell
+    x0 = np.floor(fx).astype(np.int64)
+    y0 = np.floor(fy).astype(np.int64)
+    tx = (fx - x0).astype(np.float32)
+    ty = (fy - y0).astype(np.float32)
+    tx = tx * tx * (3.0 - 2.0 * tx)
+    ty = ty * ty * (3.0 - 2.0 * ty)
+
+    def h(a, b):
+        hh = (a * np.int64(73856093)) ^ (b * np.int64(19349663))
+        hh = (hh ^ (hh >> np.int64(13))) * np.int64(1274126177)
+        hh = hh & np.int64(0xFFFFFFFF)
+        return ((hh >> np.int64(8)) & np.int64(0xFFFF)).astype(np.float32) / 65535.0
+
+    a = h(x0 + seed * 131, y0 + seed * 17)
+    b = h(x0 + 1 + seed * 131, y0 + seed * 17)
+    c = h(x0 + seed * 131, y0 + 1 + seed * 17)
+    d = h(x0 + 1 + seed * 131, y0 + 1 + seed * 17)
+    top = a + (b - a) * tx
+    bot = c + (d - c) * tx
+    return top + (bot - top) * ty
+
+
+def _sstep(e0: float, e1: float, x):
+    """Smoothstep that also accepts e0 > e1 for a falling edge."""
+    import numpy as np
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _tile_material(im: Image.Image, crop=None):
+    """Opaque RGB material patch from a delivered tile, holes filled with its mean tone."""
+    import numpy as np
+    im = im.convert("RGBA")
+    if crop is not None:
+        im = im.crop(crop)
+    arr = np.asarray(im, dtype=np.float32)
+    rgb = arr[..., :3]
+    a = arr[..., 3:4] / 255.0
+    solid = a[..., 0] > 0.85
+    mean = rgb[solid].mean(axis=0) if solid.any() else np.array([70.0, 80.0, 40.0], dtype=np.float32)
+    return rgb * a + mean[None, None, :] * (1.0 - a)
+
+
+def _mirror_material(patch, size: int = 512):
+    """Seamless mirror-tiled material sheet (no diamond seams, no repeats at edges)."""
+    import numpy as np
+    block = np.concatenate(
+        [np.concatenate([patch, patch[:, ::-1]], axis=1),
+         np.concatenate([patch[::-1, :], patch[::-1, ::-1]], axis=1)],
+        axis=0,
+    )
+    ry = size // block.shape[0] + 1
+    rx = size // block.shape[1] + 1
+    tiled = np.tile(block, (ry, rx, 1))
+    return tiled[:size, :size]
+
+
+def _quilt_material(im: Image.Image, size: int = 512, seed: int = 1,
+                    inner=(150, 112, 362, 144), crop=None):
+    """Seamless, non-repeating material quilted from interior patches of a tile.
+
+    Small flipped/offset patches from the tile interior (bevel rim excluded) are
+    blended with a cosine feather on a toroidal grid, so the material has no
+    diamond edges and wraps seamlessly when sampled in world space.
+    """
+    import random
+    import numpy as np
+    arr = _tile_material(im, crop)
+    if isinstance(inner, tuple) and len(inner) == 4 and inner[2] <= im.size[0] and inner[3] <= im.size[1]:
+        x0, y0, x1, y1 = inner
+    else:
+        x0, y0, x1, y1 = 150, 112, 362, 144
+    pw, ph = 64, 32
+    rng = random.Random(seed)
+    out = np.zeros((size, size, 3), dtype=np.float32)
+    wsum = np.zeros((size, size, 1), dtype=np.float32)
+    wy = np.sin(np.linspace(0.12, np.pi - 0.12, ph, dtype=np.float32))[:, None]
+    wx = np.sin(np.linspace(0.12, np.pi - 0.12, pw, dtype=np.float32))[None, :]
+    win = (wy * wx)[..., None]
+    for gy in range(0, size, ph // 2):
+        for gx in range(0, size, pw // 2):
+            cx = rng.randint(x0 + pw // 2, max(x0 + pw // 2 + 1, x1 - pw // 2))
+            cy = rng.randint(y0 + ph // 2, max(y0 + ph // 2 + 1, y1 - ph // 2))
+            patch = arr[cy - ph // 2:cy + ph // 2, cx - pw // 2:cx + pw // 2]
+            if patch.shape[0] != ph or patch.shape[1] != pw:
+                continue
+            if rng.random() < 0.5:
+                patch = patch[:, ::-1]
+            if rng.random() < 0.5:
+                patch = patch[::-1, :]
+            ys = np.arange(gy, gy + ph) % size
+            xs = np.arange(gx, gx + pw) % size
+            out[np.ix_(ys, xs)] += patch * win
+            wsum[np.ix_(ys, xs)] += win
+    if float(wsum.max()) <= 0.0:
+        raise RuntimeError("quilt material placed no patches; check inner rect")
+    return out / np.maximum(wsum, 1e-4)
+
+
+def _sample_material(mat, sx, sy, scale: float, off_u: float, off_v: float):
+    """Sample a seamless material at sheet coordinates (wrap-around)."""
+    import numpy as np
+    size = mat.shape[0]
+    u = ((sx * scale + off_u).astype(np.int64)) % size
+    v = ((sy * scale + off_v).astype(np.int64)) % size
+    return mat[v, u]
 
 
 def _paste_clip(dst: Image.Image, src: Image.Image, px: int, py: int) -> None:
@@ -148,41 +250,118 @@ def _paste_clip(dst: Image.Image, src: Image.Image, px: int, py: int) -> None:
     dst.alpha_composite(part, (x0, y0))
 
 
+def _mean_opaque_rgb(im: Image.Image) -> tuple[int, int, int]:
+    px = im.load()
+    sr = sg = sb = n = 0
+    for y in range(0, im.height, 4):
+        for x in range(0, im.width, 4):
+            r, g, b, a = px[x, y]
+            if a > 200:
+                sr += r
+                sg += g
+                sb += b
+                n += 1
+    if n == 0:
+        return (54, 68, 30)
+    return (sr // n, sg // n, sb // n)
+
+
 def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
-    """Tile the delivered tile2_* diamonds into one continuous city ground sheet."""
+    """Compose one continuous, painterly city ground from the delivered tile2_* tiles.
+
+    Instead of pasting the delivered diamond tiles (whose bevel rims read as a
+    checkerboard), each tile's interior texture becomes a seamless material that
+    is blended through smooth noise masks in iso space: grassy countryside with
+    drifting dirt/sand patches, a packed-earth ring around the walls, a gate road
+    and a paved royal core (paving, cross roads, plaza) — no visible grid.
+    """
+    import numpy as np
     w = int(round(GROUND_ISO_SIZE[0] * GROUND_SCALE))
     h = int(round(GROUND_ISO_SIZE[1] * GROUND_SCALE))
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    cache: dict[tuple[str, float], Image.Image] = {}
-    order = []
-    for ty in range(-30, 34):
-        for tx in range(-30, 34):
-            cx = (tx - ty) * 64.0
-            cy = (tx + ty + 1) * 32.0
-            x0 = (cx - 64.0 - GROUND_ISO_MIN[0]) * GROUND_SCALE
-            y0 = (cy - 32.0 - GROUND_ISO_MIN[1]) * GROUND_SCALE
-            x1 = x0 + 128.0 * GROUND_SCALE
-            y1 = y0 + 64.0 * GROUND_SCALE
-            if x1 < 0 or y1 < 0 or x0 > w or y0 > h:
-                continue
-            order.append((tx + ty, tx, ty, x0, y0))
-    order.sort()
-    for _, tx, ty, x0, y0 in order:
-        kind, dark = _ground_kind(tx, ty)
-        dark = round(dark * 50.0) / 50.0
-        key = (kind, dark)
-        im = cache.get(key)
-        if im is None:
-            im = tiles[kind].resize(GROUND_TILE_PX, Image.LANCZOS)
-            if dark > 0.0:
-                im = Image.blend(im, Image.new("RGBA", im.size, (8, 10, 12, 255)), dark)
-                # keep the source alpha (blend copied opaque dark rgb into transparent px)
-                alpha = tiles[kind].resize(GROUND_TILE_PX, Image.LANCZOS).getchannel("A")
-                im.putalpha(alpha)
-            cache[key] = im
-        _paste_clip(out, im, int(round(x0)) - 1, int(round(y0)) - 1)
+
+    # Materials built from the delivered tile interiors (crop avoids the bevel rim).
+    def centred(tw: int, th: int):
+        return (256 - tw // 2, 128 - th // 2, 256 + tw // 2, 128 + th // 2)
+
+    mats = {
+        "grass": _quilt_material(tiles["tile2_grass"], seed=3, inner=(176, 118, 336, 138)),
+        "grass_b": _quilt_material(tiles["tile2_grass"], seed=11, inner=(176, 118, 336, 138)),
+        "dirt": _quilt_material(tiles["tile2_dirt"], seed=5, inner=(176, 118, 336, 138)),
+        "sand": _quilt_material(tiles["tile2_sand"], seed=7, inner=(176, 118, 336, 138)),
+        "paving": _quilt_material(tiles["tile2_paving"], seed=9, inner=(176, 118, 336, 138)),
+        "plaza": _quilt_material(tiles["tile2_plaza"], seed=13, inner=(176, 118, 336, 138)),
+        "road": _quilt_material(tiles["tile2_road"], seed=17, inner=(176, 118, 336, 138)),
+    }
+
+    sx = (np.arange(w, dtype=np.float32) + 0.5)[None, :]
+    sy = (np.arange(h, dtype=np.float32) + 0.5)[:, None]
+    X = GROUND_ISO_MIN[0] + sx / GROUND_SCALE
+    Y = GROUND_ISO_MIN[1] + sy / GROUND_SCALE
+    tx = 0.5 * (X / 64.0 + Y / 32.0)
+    ty = 0.5 * (Y / 32.0 - X / 64.0)
+    dx = tx - 5.5
+    dy = ty - 5.5
+    adx = np.abs(dx)
+    ady = np.abs(dy)
+    c = np.maximum(adx, ady)
+    n_blob = _vnoise_np(tx, ty, 3.2, 7)
+    n_patch = _vnoise_np(tx, ty, 5.0, 19)
+    n_tone = _vnoise_np(tx, ty, 4.2, 31)
+
+    # Region masks (smooth feathers, iso space — nothing tile-aligned).
+    inside = 1.0 - _sstep(4.45, 4.80, c)
+    plaza = inside * (1.0 - _sstep(2.15, 2.60, adx + ady))
+    road_x = (1.0 - _sstep(0.42, 0.62, adx)) * (1.0 - _sstep(4.2, 4.6, ady))
+    road_y = (1.0 - _sstep(0.42, 0.62, ady)) * (1.0 - _sstep(4.2, 4.6, adx))
+    diag = ((1.0 - _sstep(0.52, 0.80, np.abs(dx - dy)))
+            * _sstep(0.75, 1.05, dx) * (1.0 - _sstep(4.3, 4.7, dx)))
+    road_in = inside * np.maximum(np.maximum(road_x, road_y), diag) * (1.0 - plaza)
+    paving = np.clip(inside - plaza - road_in, 0.0, 1.0)
+
+    outside = 1.0 - inside
+    gate_road = _sstep(4.45, 4.85, dx) * (1.0 - _sstep(0.70, 1.05, np.abs(dx - dy - 0.5)))
+    ring = _sstep(4.45, 4.85, c) * (1.0 - _sstep(5.30, 5.90, c)) * (1.0 - gate_road)
+    country = np.clip(outside - ring - gate_road * outside, 0.0, 1.0)
+
+    # Base colour field: grass with drifting sand / dirt patches and gentle tone drift.
+    g1 = _sample_material(mats["grass"], sx, sy, 1.0, 37.0, 11.0)
+    g2 = _sample_material(mats["grass_b"], sx, sy, 1.37, 209.0, 97.0)
+    mixb = (0.5 + 0.5 * _vnoise_np(tx, ty, 7.0, 71))[..., None]
+    col = g1 * (1.0 - mixb * 0.55) + g2 * (mixb * 0.55)
+
+    def mix_into(base, tex, weight):
+        ww = np.clip(weight, 0.0, 1.0)[..., None]
+        return base * (1.0 - ww) + tex * ww
+
+    sand_c = country * (1.0 - _sstep(0.11, 0.19, n_patch))
+    dirt_c = country * np.maximum(_sstep(0.74, 0.86, n_patch),
+                                  _sstep(0.80, 0.90, n_blob) * (1.0 - _sstep(8.6, 9.6, c))) * (1.0 - sand_c)
+    col = mix_into(col, _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0), sand_c)
+    col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), dirt_c)
+
+    # Packed-earth ring round the walls (with a few sandy patches) and the gate road.
+    sand_ring = 1.0 - _sstep(0.12, 0.20, n_patch)
+    col = mix_into(col, _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0), ring * sand_ring)
+    col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), ring * (1.0 - sand_ring))
+    col = mix_into(col, _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0), gate_road * outside)
+
+    # Royal core: paving, cross + diagonal roads, central plaza.
+    col = mix_into(col, _sample_material(mats["paving"], sx, sy, 1.0, 5.0, 9.0), inside)
+    col = mix_into(col, _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0), road_in)
+    col = mix_into(col, _sample_material(mats["plaza"], sx, sy, 1.0, 19.0, 3.0), plaza)
+
+    # Painterly light drift: broad warm/cool waves, soft toward the walls.
+    shade = 0.93 + 0.11 * _vnoise_np(tx, ty, 6.5, 53) + 0.05 * n_tone
+    col = col * shade[..., None]
+    # Subtle warm sun side glow from the upper-left, cool shadows lower-right.
+    sun = 0.96 + 0.08 * np.clip(1.0 - ((dx + dy) * 0.07 + 0.5), 0.0, 1.0)
+    col = col * sun[..., None]
+    arr = np.clip(col, 0.0, 255.0).astype(np.uint8)
+    rgba = np.dstack([arr, np.full((h, w), 255, dtype=np.uint8)])
+    out = Image.fromarray(rgba, "RGBA")
+
     # Soft alpha fade at the sheet borders so the ground melts into the scene.
-    fade = 120
+    fade = 220
     alpha = out.getchannel("A")
     apx = alpha.load()
     for y in range(h):

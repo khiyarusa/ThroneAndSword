@@ -67,7 +67,7 @@ jobs:
           echo "TNS_SERVER_BIN=$PWD/target/debug/tns-server" >> "$GITHUB_ENV"
       - name: Prepare Khiyar graphics pack (atlases + weak tier)
         run: |
-          python3 -c "import PIL" 2>/dev/null || (python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow)
+          python3 -c "import PIL, numpy" 2>/dev/null || (python3 -m pip install --quiet --break-system-packages pillow numpy || python3 -m pip install --quiet pillow numpy)
           python3 scripts/prepare_khiyar.py
       - name: Import assets
         run: xvfb-run -a "$GODOT_BIN" --headless --path client --import

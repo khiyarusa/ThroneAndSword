@@ -282,3 +282,34 @@ plus `MANIFEST.md`, `models/`): 8 `tile2_*` diamonds 512x256, 12 city-life sprit
   FX, map extras (bridge/ford/ruins/alliance flag), title lockup; `corner_ornament` arrives as a
   vertical strip whose cropped main piece is a different ornament than the corner — logged, not
   used as a corner yet.
+
+## Pass 03 — art iteration (continuous city ground, natural territory border, readable march rows, royal panel fill)
+
+Art iteration only (stage 10+ still frozen). All visuals still come from Khiyar's delivered pack;
+remaining gaps are logged in PROGRESS.md → KHIYAR ASSET REQUESTS (new items 11-13).
+
+- **Continuous city ground (`scripts/prepare_khiyar.py` → `client/assets/khiyar/city_ground_khiyar.png` + `.json`)**:
+  `compose_city_ground()` no longer pastes the delivered 512x256 diamond tiles (their bevelled rims showed as a
+  checkerboard). Each delivered `tile2_*` tile is cropped to its opaque interior and **patch-quilted on a torus**
+  (64x32 patches, cosine-feathered edges, random flips/offsets, wrap-around sampling via `_quilt_material` /
+  `_sample_material`) into seamless 512x512 materials: grass (two variants), sand, dirt, paving, plaza, road.
+  A 2304x1152 ground is then blended with vectorised numpy value noise: grass base + soft sand blobs + dirt
+  patches outside, packed-earth outer ring, gate road through the gate, tan paving inside the walls, cobbled
+  cross roads + diagonal gate road, muted mosaic plaza medallion, gentle sun/shade noise. numpy is installed in
+  the CI Godot job alongside Pillow. `city_view.gd` draws the whole ground as **one** quad.
+- **City labels + bottom panel (`city_view.gd`, `main_menu.gd`)**: compact 11 px Khiyar label chips kept clear of
+  each other and of building silhouettes; bottom panel centered (~1080 px wide), lower height, four filled
+  columns. `city.live_connected` shortened in both locales.
+- **Map cities + territory border (`world_map_view.gd`, `scripts/gen_territory_overlay.py`)**: city sprites
+  smaller with wider spacing; the alliance territory overlay (`SCALE 0.44`, 2253x1155) is a soft warm royal wash
+  with a gold beaded cord + ink halo boundary (sin/cos bead, alpha 0.40-0.68) instead of a raw transparent
+  polygon. Painted ribbon/fill assets requested from Khiyar (item 11).
+- **Camps (`world_map_view.gd`)**: no campfire overlay on the camp's own painted fire; one 96 px three-raider
+  sentry squad with a slow bob beside the palisade (hidden while the camp is in battle).
+- **March + battle (`world_map_view.gd`)**: march rows enlarged and spaced (unit scale 0.82, row step 88 px,
+  lateral 80 px) behind the 190 px mounted commander; battle warband rows spaced wider (step 82 px, y 18 px,
+  scale 0.64, ram 112 px, chief 118 px). The floating commander portrait medallion is removed from both the march
+  and the battle clash (the commander rides at the front); the battle plate in the legacy path is untouched.
+- **Royal panel fill (`main_menu.gd`)**: faded Khiyar `banner` watermark behind the alliance chat scroll
+  (`chat_stage`), faded `crown` watermark in the alliance members column, faded `lion_statue` watermark in the
+  commanders roster, Khiyar `divider` flourish under the hero column.
