@@ -259,3 +259,8 @@ All items below are gaps found while integrating the delivered pack as-is. Until
 | 10 | Title / logo art: game title lockup «تخت و شمشیر» (fa) + "Throne and Sword" (en), optional crown-and-sword emblem | ~900x300 PNG | Yes | Shell title plate and store listing; currently text-only HUD title | Royal gold/crimson with turquoise accents matching pack |
 
 Status note: items 1-2 are the visual quality blockers seen in the battle and map screenshots; items 3-4, 6-7 are needed for the next fidelity step (city life, commanders UI, 9-slice overlays). The agent will continue with systems/implementation/animation/perf and log any further unmet asset needs here.
+
+### Checkpoint 4 — Khiyar UI frame on commander hero portrait
+- `main_menu.gd`: when the Khiyar pack is present, the commanders overlay draws the delivered `panel_frame.png` (gold filigree + turquoise gems) over the hero portrait area instead of only the plain gold border; `weak_for_tier` picks the 512px weak variant.
+- Evidence refreshed: `screenshots/stage-06/fa/en_commanders.png`, `screenshots/golden/fa/en_commanders.png`, `screenshots/khiyar-pass-01/`, `screenshots/stage-09/`. `verify_screenshots.py` 22/22 OK; `SHELL_TEST_PASS`.
+- Commit `17327ee`; earlier green run: run 62 `55c50a4` (goldens refreshed) https://github.com/khiyarusa/ThroneAndSword/actions/runs/52355987560.
