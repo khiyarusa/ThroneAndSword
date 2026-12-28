@@ -486,6 +486,7 @@ func _handle_cli() -> void:
     var playtest := false
     var open_map_flag := false
     var map_march := ""
+    var map_focus := ""
     var map_wait := 0.0
     var map_wait_battle := false
     var playtest_battle := false
@@ -546,6 +547,8 @@ func _handle_cli() -> void:
             map_march = arg.trim_prefix("--map-march=")
         elif arg.begins_with("--map-wait="):
             map_wait = float(arg.trim_prefix("--map-wait="))
+        elif arg.begins_with("--map-focus="):
+            map_focus = arg.trim_prefix("--map-focus=")
         elif arg == "--map-wait-battle":
             map_wait_battle = true
         elif arg == "--playtest-battle":
@@ -713,6 +716,15 @@ func _handle_cli() -> void:
                     map_view.zoom = 1.45
                     map_view.queue_redraw()
                 var sent_ok: bool = await _send_map_march_selected()
+                if map_view != null and sent_ok and map_focus != "":
+                    # Capture aid: frame the departing column (city gate) or mid-route.
+                    var city_f := Vector2(float(map_view.city_x) + 0.5, float(map_view.city_y) + 0.5)
+                    var camp_f := Vector2(float(map_camp_tile.x) + 0.5, float(map_camp_tile.y) + 0.5)
+                    var tgt_f := city_f if map_focus == "city" else city_f.lerp(camp_f, 0.5)
+                    map_view.cam_iso = Vector2((tgt_f.x - tgt_f.y) * 64.0, (tgt_f.x + tgt_f.y + 1.0) * 32.0)
+                    map_view.cam_iso.y -= 30.0
+                    map_view.zoom = 1.45
+                    map_view.queue_redraw()
                 if (map_wait_battle or playtest_battle) and sent_ok:
                     for _i in 260:
                         await get_tree().create_timer(0.1).timeout
@@ -6669,6 +6681,12 @@ func set_quality(tier: String) -> void:
     if tier in ["weak", "balanced", "ultra"]:
         quality_tier = tier
         _paint_buttons()
+        if shell_plate != null:
+            shell_plate.setup(tier)
+        if city_view != null:
+            city_view.set_quality_tier(tier)
+        if map_view != null:
+            map_view.set_quality_tier(tier)
 
 
 func _on_enter_pressed() -> void:
