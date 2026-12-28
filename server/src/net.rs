@@ -70,6 +70,10 @@ pub struct ServerConfig {
     pub tick_ms: u64,
     pub rate_capacity: f64,
     pub rate_refill_per_sec: f64,
+    /// Read-only snapshot polls use a separate, more permissive bucket so
+    /// status sync traffic can never starve a player's gameplay intents.
+    pub sync_rate_capacity: f64,
+    pub sync_rate_refill_per_sec: f64,
 }
 
 impl Default for ServerConfig {
@@ -78,6 +82,8 @@ impl Default for ServerConfig {
             tick_ms: 250,
             rate_capacity: 20.0,
             rate_refill_per_sec: 8.0,
+            sync_rate_capacity: 60.0,
+            sync_rate_refill_per_sec: 25.0,
         }
     }
 }
@@ -190,6 +196,7 @@ pub struct ServerCore {
     pub session: GameSession,
     store: Box<dyn Store>,
     buckets: HashMap<String, TokenBucket>,
+    sync_buckets: HashMap<String, TokenBucket>,
     config: ServerConfig,
     started: Instant,
     persisted_audit: usize,
@@ -222,6 +229,7 @@ impl ServerCore {
             session,
             store,
             buckets: HashMap::new(),
+            sync_buckets: HashMap::new(),
             config,
             started: Instant::now(),
             persisted_audit,
@@ -340,10 +348,10 @@ impl ServerCore {
                     Err(err) => return Self::auth_error(&TnsError::Storage(err.to_string())),
                 };
                 let now = self.now_ms();
-                let bucket = self.buckets.entry(token_hash).or_insert_with(|| {
+                let bucket = self.sync_buckets.entry(token_hash).or_insert_with(|| {
                     TokenBucket::new(
-                        self.config.rate_capacity,
-                        self.config.rate_refill_per_sec,
+                        self.config.sync_rate_capacity,
+                        self.config.sync_rate_refill_per_sec,
                         now,
                     )
                 });

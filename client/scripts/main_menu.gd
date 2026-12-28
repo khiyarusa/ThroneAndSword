@@ -3386,24 +3386,32 @@ func _apply_city_snapshot(snapshot: Dictionary) -> void:
 func _send_intent_generic(intent: Dictionary) -> Dictionary:
     if _gate_token == "":
         return {"ok": false, "error": {"fa": t("city.login_required"), "en": t("city.login_required")}}
-    if not await _tcp_lock_acquire(15000):
-        return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
     var req_id := "ui_%d_%d_%d" % [int(_gate_player_id), int(Time.get_ticks_usec()), randi() % 997]
-    var msg := {
-        "type": "intent",
-        "token": _gate_token,
-        "protocol_version": 1,
-        "request_id": req_id,
-        "intent": intent,
-    }
-    if not _tcp_send(msg):
+    var resp: Dictionary = {}
+    # Transport-level rate limiting is retried with the same idempotency key;
+    # the server does not cache rejected-external requests, so a retry is safe.
+    for attempt in 4:
+        if not await _tcp_lock_acquire(15000):
+            return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
+        var msg := {
+            "type": "intent",
+            "token": _gate_token,
+            "protocol_version": 1,
+            "request_id": req_id,
+            "intent": intent,
+        }
+        if not _tcp_send(msg):
+            _tcp_lock_release()
+            return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
+        var reply: Dictionary = await _await_reply(15000)
         _tcp_lock_release()
-        return {"ok": false, "error": {"fa": t("gate.offline"), "en": t("gate.offline")}}
-    var reply: Dictionary = await _await_reply(15000)
-    _tcp_lock_release()
-    if not reply.has("response"):
-        return {"ok": false, "error": {"fa": t("gate.failed"), "en": t("gate.failed")}}
-    var resp: Dictionary = reply["response"]
+        if not reply.has("response"):
+            return {"ok": false, "error": {"fa": t("gate.failed"), "en": t("gate.failed")}}
+        resp = reply["response"]
+        var err: Dictionary = resp.get("error", {}) if resp.get("error") is Dictionary else {}
+        if bool(resp.get("ok", false)) or str(err.get("code", "")) != "E_RATE_LIMITED":
+            break
+        await get_tree().create_timer(0.15).timeout
     if bool(resp.get("ok", false)) and resp.get("snapshot") is Dictionary:
         _apply_city_snapshot(resp["snapshot"])
     return resp
@@ -5990,7 +5998,7 @@ func _run_slice_live_playtest() -> bool:
 func _sync_until(pred: Callable, max_ms: int = 8000) -> bool:
     var deadline := Time.get_ticks_msec() + max_ms
     while Time.get_ticks_msec() < deadline:
-        await get_tree().create_timer(0.05).timeout
+        await get_tree().create_timer(0.15).timeout
         await _city_sync_async()
         if pred.call():
             return true
@@ -6135,7 +6143,7 @@ func _run_parity_live_playtest() -> bool:
         fail_detail = "join_alliance"
     var rq5: Dictionary = await _intent_send({"type": "claim_quest", "quest": 5})
     if fail_detail == "" and not bool(rq5.get("ok", false)):
-        fail_detail = "claim_quest_5"
+        fail_detail = "claim_quest_5_%s" % str(rq5.get("error", {}).get("code", "unknown"))
     var treasury_before := 0
     for a in sim_data.get("alliances", []):
         if a is Dictionary and int(a.get("id", 0)) == 1:

@@ -343,6 +343,8 @@ fn rate_limit_rejects_bursts_with_typed_error_and_audit() {
         tick_ms: 60_000,
         rate_capacity: 3.0,
         rate_refill_per_sec: 0.01,
+        sync_rate_capacity: 20.0,
+        sync_rate_refill_per_sec: 10.0,
     };
     let mut core = ServerCore::new(Box::new(store), config).unwrap();
     let auth = core.handle_message(ClientMessage::Register {
@@ -441,6 +443,51 @@ proptest! {
                 prop_assert!(bucket.tokens() <= f64::from(capacity) + 1e-9);
                 prop_assert!(bucket.tokens() >= before - 1e-9);
             }
+        }
+    }
+}
+
+#[test]
+fn sync_polling_does_not_starve_intent_rate_budget() {
+    let store = SqliteStore::open_in_memory().unwrap();
+    let config = ServerConfig {
+        tick_ms: 60_000,
+        rate_capacity: 2.0,
+        rate_refill_per_sec: 0.01,
+        sync_rate_capacity: 100.0,
+        sync_rate_refill_per_sec: 50.0,
+    };
+    let mut core = ServerCore::new(Box::new(store), config).unwrap();
+    let auth = core.handle_message(ClientMessage::Register {
+        username: "sync_poll_user".into(),
+        password: "royal-pass-3".into(),
+    });
+    let token = match auth {
+        ServerMessage::AuthOk { token, .. } => token,
+        other => panic!("unexpected auth reply: {other:?}"),
+    };
+    for _ in 0..40 {
+        let sync = core.handle_message(ClientMessage::Sync {
+            token: token.clone(),
+            protocol_version: PROTOCOL_VERSION,
+        });
+        assert!(
+            matches!(sync, ServerMessage::SyncOk { .. }),
+            "sync poll rejected: {sync:?}"
+        );
+    }
+    for i in 0..2 {
+        let msg = ClientMessage::Intent {
+            token: token.clone(),
+            protocol_version: PROTOCOL_VERSION,
+            request_id: IdempotencyKey::new(format!("sync_poll_ping_{i:04}")).unwrap(),
+            intent: GameIntent::Ping,
+        };
+        match core.handle_message(msg) {
+            ServerMessage::Response { response } => {
+                assert!(response.ok, "intent rejected: {response:?}")
+            }
+            other => panic!("unexpected reply: {other:?}"),
         }
     }
 }
