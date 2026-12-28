@@ -85,3 +85,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/outskirts/ — هشت منظره‌ی حلقه‌ی بیرونی شهر شفاف
 - sprites/march_solid/ — چهار فرمانده‌ی سوار مارش با بدن توپر و غیرشفاف، بوم 512x512، جایگزین نسخه‌ی شبح‌مانند
 - sprites/portraits2/ — فرمانده‌های ۵ تا ۸: زن فرمانده، کماندار، دریایی، مهندس محاصره
+
+## پاس ۰۴
+- sprites/march_solid/commander_march_5.png تا commander_march_8.png — سوار جامد هم‌سبک solid_1 تا solid_4، بوم 512x512
+- sprites/territory_tile/ — border_ribbon_tile و border_stone_tile در 256x64، territory_fill_crimson و territory_fill_turquoise در 256x256، tileable
+- sprites/map_extras/ — barbarian_camp_ruins, forest_edge, rocky_ridge, oasis_large
+- sprites/title/title_lockup.png — تایتل لاکاپ بدون متن، فضای خالی وسط برای نام بازی
