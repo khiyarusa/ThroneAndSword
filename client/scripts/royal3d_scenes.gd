@@ -419,68 +419,64 @@ static func build_map(stage, map_data: Dictionary) -> Dictionary:
 
 
 static func build_commander_bust(stage, variant: int) -> Array:
-	# Original royal portrait scene: chest-up 3D commander bust framed against
-	# a dark iwan arch with crimson drapery, gold arcature, braziers and
-	# dramatic warm key + cool rim lighting. Matte cloth/stone, metallic steel
-	# and antique gold keep the presentation serious and sculptural.
+	# Original royal portrait scene (Art Pass 7): chest-up 3D Mamluk/Persian
+	# commander at heroic adult proportions in front of a painted royal iwan
+	# backdrop (warm glow, gold/tile arch, lattice windows, drapery), with
+	# real 3D braziers, fire particles and dramatic key + cool rim lighting.
 	stage.set_lighting_profile("portrait")
 	stage.begin_scene()
 	var mb := MeshBatch.new()
-	var accent: Color = [Color(0.46, 0.08, 0.10), Color(0.10, 0.16, 0.30), Color(0.10, 0.30, 0.27), Color(0.34, 0.20, 0.12)][variant % 4]
+	var templates: Array = ["ardeshir", "shapur", "farrokh", "kianoush"]
+	var tmpl: String = str(templates[variant % 4])
+	var accent: Color = [Color(0.50, 0.085, 0.10), Color(0.10, 0.15, 0.30), Color(0.085, 0.255, 0.245), Color(0.33, 0.195, 0.095)][variant % 4]
 	var hat: String = "turban" if variant % 2 == 0 else "helmet"
-	var beard: Color = [Color(0.15, 0.10, 0.075), Color(0.19, 0.14, 0.10), Color(0.42, 0.40, 0.37), Color(0.11, 0.08, 0.06)][variant % 4]
-	var skin: Color = [Color(0.66, 0.47, 0.34), Color(0.60, 0.42, 0.31), Color(0.70, 0.50, 0.36), Color(0.55, 0.38, 0.27)][variant % 4]
+	var beard: Color = [Color(0.13, 0.09, 0.065), Color(0.17, 0.12, 0.085), Color(0.44, 0.42, 0.39), Color(0.10, 0.075, 0.055)][variant % 4]
+	var skin: Color = [Color(0.62, 0.44, 0.32), Color(0.54, 0.38, 0.28), Color(0.68, 0.49, 0.35), Color(0.48, 0.33, 0.24)][variant % 4]
+	# Painted iwan backdrop plate (unlit, real parallax behind the 3D bust).
+	var bg_tex: Texture2D = load("res://assets/commanders/bg_%s.png" % tmpl)
+	var bg_mat := ShaderMaterial.new()
+	bg_mat.shader = load("res://assets/3d/royal_portrait_bg.gdshader")
+	bg_mat.set_shader_parameter("albedo_tex", bg_tex)
+	bg_mat.set_shader_parameter("glow_strength", 0.05)
+	stage._track_material(bg_mat)
+	mb.add_quad("bg", Vector3(-2.4, 0.15, 2.6), Vector3(-2.4, 0.15, -2.6), Vector3(-2.4, 4.75, -2.6), Vector3(-2.4, 4.75, 2.6), Color(1, 1, 1), Color(-1, 0, 0), true)
+	# Commander half-body bust (real 3D geometry).
 	Figures.add_commander_bust(mb, accent, hat, beard, skin, 1.0)
-	var d_gold := Color(0.44, 0.34, 0.17)
-	var d_gold_hi := Color(0.66, 0.52, 0.26)
-	var d_crimson := Color(0.26, 0.045, 0.055)
-	var d_crimson_hi := Color(0.37, 0.075, 0.085)
-	# --- Deep iwan back wall + recessed dark arch niche ---
-	mb.add_quad("surface", Vector3(-2.35, -0.6, -3.6), Vector3(-2.35, 5.2, -3.6), Vector3(-2.35, 5.2, 3.6), Vector3(-2.35, -0.6, 3.6), Color(0.060, 0.062, 0.068), Color(0.092, 0.086, 0.082), true)
-	mb.add_quad("surface", Vector3(-2.27, 0.20, -0.98), Vector3(-2.27, 3.35, -0.98), Vector3(-2.27, 3.35, 0.98), Vector3(-2.27, 0.20, 0.98), Color(0.055, 0.068, 0.085), Color(0.082, 0.088, 0.100), true)
-	# Engraved royal halo rings behind the head (muted antique gold).
-	mb.add_torus("surface", Vector3(-2.21, 2.62, 0.0), 1.00, 0.030, Color(0.42, 0.33, 0.15), 40, 6, Vector3(0.0, 0.0, PI * 0.5))
-	mb.add_torus("surface", Vector3(-2.21, 2.62, 0.0), 0.84, 0.018, Color(0.32, 0.25, 0.12), 36, 5, Vector3(0.0, 0.0, PI * 0.5))
-	for ri in 16:
-		var ra: float = TAU * float(ri) / 16.0
-		var rr0: float = 0.87
-		var rr1: float = 0.96 if ri % 2 == 0 else 0.92
-		mb.add_box_rot("surface", Vector3(-2.215, 2.62 + sin(ra) * (rr0 + rr1) * 0.5, cos(ra) * (rr0 + rr1) * 0.5), Vector3(0.04, 0.026, rr1 - rr0), Color(0.38, 0.30, 0.14), Vector3(-ra, 0.0, 0.0), 1.0, 0.92)
-	# Gold arch frame: verticals + pointed diagonals + floor plinth line.
-	for az in [-1.02, 1.02]:
-		mb.add_box("gold", Vector3(-2.22, 1.95, az), Vector3(0.09, 3.25, 0.070), d_gold, 0.0, 1.10, 0.92)
-		mb.add_box("gold", Vector3(-2.23, 1.95, az), Vector3(0.05, 3.25, 0.022), d_gold_hi, 0.0, 1.0, 1.0)
-	for side: float in [-1.0, 1.0]:
-		mb.add_box_rot("gold", Vector3(-2.22, 3.78, side * 0.50), Vector3(0.09, 0.080, 1.52), d_gold, Vector3(side * 0.86, 0.0, 0.0), 1.08, 0.92)
-		mb.add_box_rot("gold", Vector3(-2.23, 3.77, side * 0.50), Vector3(0.05, 0.028, 1.48), d_gold_hi, Vector3(side * 0.86, 0.0, 0.0), 1.0, 1.0)
-	mb.add_box("gold", Vector3(-2.22, 4.38, 0), Vector3(0.10, 0.11, 0.24), d_gold_hi, 0.0, 1.05, 1.0)
-	# --- Heavy crimson drapery: deep vertical folds framing the figure ---
-	for side: float in [-1.0, 1.0]:
-		for fi in 4:
-			var dz: float = side * (1.22 + float(fi) * 0.21)
-			var dx: float = -2.06 + 0.05 * sin(float(fi) * 1.9 + side)
-			var fcol: Color = d_crimson if fi % 2 == 0 else d_crimson_hi
-			mb.add_cyl("fabric", Vector3(dx, -0.4, dz), 0.135, 0.118, 5.35, 10, fcol, false)
-			if fi < 3:
-				mb.add_cyl("fabric", Vector3(dx - 0.12, -0.4, dz + side * 0.105), 0.105, 0.092, 5.35, 9, d_crimson, false)
-		# Gold curtain valance + tie-back braid.
-		mb.add_box("gold", Vector3(-2.02, 4.60, side * 1.52), Vector3(0.18, 0.14, 1.05), d_gold, 0.0, 1.05, 0.94)
-		mb.add_torus("gold", Vector3(-2.00, 1.50, side * 1.48), 0.24, 0.05, d_gold, 18, 7, Vector3(0.0, PI * 0.5, 0.0), 0.0, TAU, 1.0, d_gold_hi)
-	# Asymmetric crimson drape panel on the far left wall for balance.
-	for fi in 3:
-		mb.add_cyl("fabric", Vector3(-2.04, -0.4, -1.02 - float(fi) * 0.13), 0.12, 0.105, 5.35, 10, d_crimson if fi % 2 == 0 else d_crimson_hi, false)
-	mb.add_torus("gold", Vector3(-2.00, 1.55, -1.10), 0.22, 0.045, d_gold, 18, 6, Vector3(0.0, PI * 0.5, 0.0), 0.0, TAU, 1.0, d_gold_hi)
-	# --- Low stone dais edge (mostly below frame) ---
-	mb.add_box("surface", Vector3(-0.3, 0.02, 0), Vector3(2.6, 0.12, 4.4), Color(0.18, 0.17, 0.15), 0.0, 1.0, 0.9)
-	# --- Braziers with warm bowls at the frame edges ---
-	for bz in [-1.12, 1.12]:
-		mb.add_lathe("gold", Vector3(0.72, 0.62, bz), [Vector2(0.09, 0.0), Vector2(0.18, 0.09), Vector2(0.21, 0.22), Vector2(0.18, 0.27)], 12, d_gold, true, false)
-		mb.add_torus("gold", Vector3(0.72, 0.88, bz), 0.18, 0.030, d_gold_hi, 16, 6, Vector3(0.0, 0.0, 0.0), 0.0, TAU, 1.0, d_gold_hi)
-		mb.add_box("emissive", Vector3(0.72, 0.90, bz), Vector3(0.18, 0.05, 0.18), Color(1.0, 0.66, 0.28))
-	var mats := {"ground": null}
+	var d_gold := Color(0.62, 0.46, 0.21)
+	var d_gold_hi := Color(0.84, 0.68, 0.34)
+	var dark_iron := Color(0.12, 0.12, 0.13)
+	# --- Ornate brass braziers at the lower corners (bowl, stem, tripod legs, coals) ---
+	for bz in [-1.34, 1.34]:
+		var bx := 0.52
+		for li in 3:
+			var la := TAU * float(li) / 3.0 + 0.4
+			mb.add_box_rot("gold", Vector3(bx + cos(la) * 0.07, 0.66, bz + sin(la) * 0.07), Vector3(0.028, 0.34, 0.028), d_gold, Vector3(sin(la) * 0.22, 0.0, cos(la) * 0.22), 1.0, 0.9)
+		mb.add_cyl("gold", Vector3(bx, 0.78, bz), 0.055, 0.040, 0.16, 8, d_gold, true)
+		mb.add_torus("gold", Vector3(bx, 0.84, bz), 0.075, 0.020, d_gold_hi, 14, 5, Vector3.ZERO, 0.0, TAU, 1.0, d_gold_hi)
+		mb.add_lathe("gold", Vector3(bx, 0.90, bz), [Vector2(0.065, 0.0), Vector2(0.145, 0.045), Vector2(0.205, 0.105), Vector2(0.225, 0.165)], 16, d_gold, true, true)
+		mb.add_torus("gold", Vector3(bx, 1.065, bz), 0.222, 0.018, d_gold_hi, 20, 6, Vector3.ZERO, 0.0, TAU, 1.0, d_gold_hi)
+		for hi in 2:
+			var ha := PI * float(hi) + PI * 0.5
+			mb.add_torus("gold", Vector3(bx, 1.05, bz + (0.20 if hi == 0 else -0.20)), 0.05, 0.014, d_gold, 10, 5, Vector3(PI * 0.5, 0.0, 0.0), 0.0, TAU, 1.0, d_gold_hi)
+		mb.add_ellipsoid("emissive", Vector3(bx, 1.065, bz), Vector3(0.135, 0.030, 0.135), Color(1.0, 0.48, 0.14), Color(1.0, 0.72, 0.28), 12, 6)
+		for ci in 5:
+			var ca := TAU * float(ci) / 5.0
+			mb.add_ellipsoid("steel", Vector3(bx + cos(ca) * 0.09, 1.085, bz + sin(ca) * 0.09), Vector3(0.035, 0.028, 0.035), dark_iron, dark_iron.lightened(0.15), 7, 4)
+	# Custom portrait materials (deeper metal, matte cloth, subtle skin sheen).
+	var dmat: Dictionary = stage.materials.duplicate()
+	for pair in [["figure", 0.58, 0.30, 0.0], ["fabric", 0.94, 0.06, 0.0], ["steel", 0.40, 0.64, 0.64], ["gold", 0.34, 0.80, 0.70], ["glaze", 0.16, 0.80, 0.12], ["wood", 0.86, 0.08, 0.0], ["surface", 0.84, 0.12, 0.0]]:
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color(1, 1, 1)
+		sm.vertex_color_use_as_albedo = true
+		sm.vertex_color_is_srgb = true
+		sm.roughness = float(pair[1])
+		sm.metallic = float(pair[3])
+		sm.metallic_specular = float(pair[2])
+		dmat[str(pair[0])] = sm
+	dmat["bg"] = bg_mat
+	dmat["emissive"] = stage.materials["emissive"]
 	var out: Array = []
 	var buckets: Dictionary = mb.buckets
-	var dmat: Dictionary = stage.materials.duplicate()
 	for mat_name in buckets.keys():
 		var b: Dictionary = buckets[mat_name]
 		if b["v"].size() == 0:
@@ -501,39 +497,44 @@ static func build_commander_bust(stage, variant: int) -> Array:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if mat_name in ["figure", "gold", "fabric", "glaze", "steel"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stage.scene_root.add_child(mi)
 		out.append(mi)
-	# Cinematic portrait lighting: warm key, cool rim, warm low kicker, hair light.
+	# Cinematic portrait lighting: warm key (directional sun w/ shadows),
+	# cool rim from behind, warm low kicker, hair light.
+	stage.sun.light_color = Color(1.0, 0.84, 0.66)
+	stage.sun.light_energy = 1.35
+	stage.sun.rotation_degrees = Vector3(-42.0, 62.0, 0.0)
+	stage.fill_light.light_energy = 0.10
 	var key := OmniLight3D.new()
 	key.name = "PortraitKey"
-	key.position = Vector3(3.3, 3.15, 1.55)
+	key.position = Vector3(3.5, 3.3, 2.1)
 	key.light_color = Color(1.0, 0.86, 0.68)
-	key.light_energy = 2.7
-	key.omni_range = 16.0
-	key.omni_attenuation = 0.85
+	key.light_energy = 2.4
+	key.omni_range = 18.0
+	key.omni_attenuation = 0.9
 	stage.scene_root.add_child(key)
 	var rim := OmniLight3D.new()
 	rim.name = "PortraitRim"
-	rim.position = Vector3(-1.55, 3.55, -1.95)
-	rim.light_color = Color(0.36, 0.64, 0.96)
-	rim.light_energy = 2.6
-	rim.omni_range = 14.0
-	rim.omni_attenuation = 0.85
+	rim.position = Vector3(-1.7, 3.7, -2.35)
+	rim.light_color = Color(0.38, 0.62, 1.0)
+	rim.light_energy = 3.1
+	rim.omni_range = 15.0
+	rim.omni_attenuation = 0.9
 	stage.scene_root.add_child(rim)
 	var kick := OmniLight3D.new()
 	kick.name = "PortraitKick"
-	kick.position = Vector3(2.0, 1.65, -1.85)
-	kick.light_color = Color(1.0, 0.68, 0.40)
-	kick.light_energy = 1.1
-	kick.omni_range = 11.0
+	kick.position = Vector3(2.6, 1.55, -1.7)
+	kick.light_color = Color(1.0, 0.66, 0.38)
+	kick.light_energy = 0.95
+	kick.omni_range = 12.0
 	stage.scene_root.add_child(kick)
 	var hair := OmniLight3D.new()
 	hair.name = "PortraitHair"
-	hair.position = Vector3(0.2, 4.6, 0.5)
-	hair.light_color = Color(1.0, 0.84, 0.66)
-	hair.light_energy = 1.0
-	hair.omni_range = 10.0
+	hair.position = Vector3(0.3, 4.7, 0.5)
+	hair.light_color = Color(1.0, 0.85, 0.68)
+	hair.light_energy = 0.95
+	hair.omni_range = 11.0
 	stage.scene_root.add_child(hair)
-	# Warm braziers + floating dust motes.
-	stage.make_particles("fire", Vector3(0.72, 0.96, -1.12), 8, 0.9, 0.22, 0.34, 18.0)
-	stage.make_particles("fire", Vector3(0.72, 0.96, 1.12), 8, 0.9, 0.22, 0.34, 18.0)
-	stage.make_particles("spark", Vector3(0.2, 2.4, 0.4), 8, 2.2, 0.10, 0.16, 60.0)
+	# Warm brazier fire + floating dust motes.
+	stage.make_particles("fire", Vector3(0.52, 1.12, -1.34), 10, 1.0, 0.19, 0.32, 20.0)
+	stage.make_particles("fire", Vector3(0.52, 1.12, 1.34), 10, 1.0, 0.19, 0.32, 20.0)
+	stage.make_particles("spark", Vector3(0.15, 2.6, 0.3), 7, 2.4, 0.09, 0.16, 60.0)
 	return out

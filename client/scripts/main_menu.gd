@@ -3988,8 +3988,8 @@ func _ensure_cmd_stage3d(template: String) -> void:
 func _update_cmd_stage_camera(t: float, force_az: bool = false, az_deg: float = 0.0) -> void:
     if cmd_stage3d == null:
         return
-    var az := az_deg if force_az else (10.0 + sin(t * 0.45) * 13.0)
-    cmd_stage3d.orbit_camera(Vector3(0.0, 2.16, 0.0), az, 4.0, 26.0, 3.24)
+    var az := az_deg if force_az else (8.0 + sin(t * 0.42) * 6.0)
+    cmd_stage3d.orbit_camera(Vector3(0.0, 2.38, 0.0), az, 4.0, 26.0, 3.55)
 
 
 func _render_roster_3d_wait() -> void:
@@ -4014,7 +4014,7 @@ func _render_roster_3d() -> void:
         stage.set_active(true)
         Royal3DScenes.build_commander_bust(stage, i)
         stage.freeze_at(CaptureFreeze.fixed_time)
-        stage.orbit_camera(Vector3(0.0, 2.16, 0.0), 14.0, 4.0, 26.0, 3.24)
+        stage.orbit_camera(Vector3(0.0, 2.38, 0.0), 12.0, 4.0, 26.0, 3.55)
         for _w in 2:
             await get_tree().process_frame
         await RenderingServer.frame_post_draw
