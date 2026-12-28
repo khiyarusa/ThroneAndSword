@@ -6163,12 +6163,18 @@ func _run_parity_live_playtest() -> bool:
     var rmine: Dictionary = await _intent_send({"type": "start_upgrade", "building": "gold_mine"})
     if fail_detail == "" and not bool(rmine.get("ok", false)):
         fail_detail = "upgrade_gold_mine"
+    # NPC auto-help is observable either as an open request with helpers > 0 or,
+    # if the 5-help request already closed between polls, as the authoritative
+    # help_received notification emitted when a helper shortens the timer.
     var own_help_ok: bool = await _sync_until(func() -> bool:
         for a in sim_data.get("alliances", []):
             if a is Dictionary and int(a.get("id", 0)) == 1:
                 for req in a.get("help_requests", []):
                     if req is Dictionary and int(req.get("player_id", 0)) == int(_gate_player_id) and int(req.get("helpers", 0)) > 0:
                         return true
+        for nt in sim_data.get("notifications", []):
+            if nt is Dictionary and str(nt.get("text_key", "")) == "notify.help_received":
+                return true
         return false, 5000)
     if fail_detail == "" and not own_help_ok:
         fail_detail = "own_help_autoclose"
