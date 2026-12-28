@@ -91,3 +91,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/territory_tile/ — border_ribbon_tile و border_stone_tile در 256x64، territory_fill_crimson و territory_fill_turquoise در 256x256، tileable
 - sprites/map_extras/ — barbarian_camp_ruins, forest_edge, rocky_ridge, oasis_large
 - sprites/title/title_lockup.png — تایتل لاکاپ بدون متن، فضای خالی وسط برای نام بازی
+
+## پاس ۰۵، دارایی‌های بازمانده
+- sprites/buildings2/ — دوازده ساختمان اضافی شفاف
+- sprites/icons/ — دوازده آیکون مهارت و تجهیزات
+- sprites/battle/ — fx_arrow_volley, fx_shield_wall, fx_smoke_fire, fx_banner_break, barbarian_cavalry, archers_release, spearmen_charge, infantry_column
+- sprites/map_extras2/ — walled_pass, great_bridge, ford, road_segment, alliance_banner_structure, lighthouse, abandoned_mine, caravan_camp
