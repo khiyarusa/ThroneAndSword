@@ -1,0 +1,74 @@
+# Throne and Sword — بسته‌ی گرافیکی برش ۰۰ تا ۰۹
+
+ساخته‌ی Khiyar، آرت اوریجینال سلطنتی مملوکی. هیچ دارایی Lilith کپی نشده است.
+مرجع اول اسکرین‌شات‌های امین، بعد Rise of Kingdoms.
+
+## پالت ثابت
+- سنگ کرمی: #9E8C73
+- سنگ تیره: #736652
+- فیروزه‌ای گنبد: #268C8C
+- زرشکی پرچم و شنل: #7A1F2B
+- طلایی: #D4A640
+- چوب تیره: #59381F
+- سبز طبیعی تیره: #2E4A2E
+- نور: خورشید گرم از بالا و چپ، سایه‌ی تماس زیر هر دارایی
+
+## پرتره‌های فرمانده — portraits/ — PNG 1408x1760
+- commander_1.png — میانسال، عمامه‌ی سفید و جواهر سبز، شنل زرشکی — صفحه‌ی فرمانده
+- commander_2.png — جوان‌تر، کلاهخود و عمامه‌ی زرشکی، شنل سبز تیره — صفحه‌ی فرمانده
+- commander_3.png — مسن‌تر، ریش سفید و عصای فرماندهی — صفحه‌ی فرمانده
+- commander_4.png — تنومند، تاج طلایی و نشان خورشید — صفحه‌ی فرمانده
+
+## اسپرایت ساختمان شهر — sprites/buildings/ — PNG شفاف، عرض 400
+- keep.png — ارگ سلطنتی
+- wall_tower.png — دیوار و برج
+- gate.png — دروازه‌ی شهر
+- market.png — بازار
+- barracks.png — سربازخانه
+- farm.png — مزرعه
+- lumber.png — چوب‌بری
+- quarry.png — معدن سنگ
+- gold_mine.png — معدن طلا
+- hospital.png — بیمارستان
+- warehouse.png — انبار
+- temple.png — معبد و مناره
+
+## دارایی نقشه — sprites/map/ — PNG شفاف ایزومتریک
+- city_small.png / city_medium.png / city_large.png — شهر بازیکن در سه سطح
+- barbarian_camp.png — کمپ بربر
+- node_food.png / node_wood.png / node_stone.png / node_gold.png — گره‌های منابع
+- trees.png — خوشه‌ی درخت
+- mountain.png — کوه
+- oasis.png — واحه
+- watchtower.png — برج دیده‌بانی
+
+## مدل سه‌بعدی سبک — models/ — OBJ+MTL، واحد متر، Y-up
+- wall_tower.obj / wall_tower.mtl — دیوار و دو برج، 306 رأس و 208 وجه
+- gate.obj / gate.mtl — دروازه‌ی سلطنتی، 274 رأس و 184 وجه
+- make_wall_tower.py — اسکریپت تولید procedural دیوار و برج
+
+## نکته‌ی پیاده‌سازی برای ایجنت Moz3
+- اسپرایت‌ها شفاف‌اند؛ لنگر پایین-مرکز، مقیاس با عرض 400 پیکسل ساختمان و حدود 440 پیکسل دارایی نقشه سازگار است.
+- برای گوشی ضعیف نسخه‌ی کوچک‌تر 256 پیکسلی در بیلد ساخته شود؛ اصل فایل‌ها همین‌هاست.
+- پرتره‌ها پس‌زمینه‌ی تیره دارند و مستقیم در قاب فرمانده می‌نشینند.
+
+## بسته‌ی دوم، قوی‌تر — 2026-12-28
+### واحدهای ارتش — sprites/units/ — PNG شفاف ایزومتریک
+infantry_idle/march/attack، cavalry_idle/charge/attack، archers_idle/shoot، spearmen_idle/defend، catapult، siege_tower
+### کاشی زمین — sprites/tiles/ — PNG شفاف لوزی ایزومتریک
+tile_grass، tile_desert، tile_rock، tile_road، tile_river، tile_coast، tile_forest، tile_wheat
+### رابط کاربری سلطنتی — sprites/ui/ — PNG شفاف، بدون متن
+panel_frame، button، icon_food، icon_wood، icon_stone، icon_gold، commander_star، alliance_emblem، banner، crown، trophy، key_lock
+### افکت‌ها — sprites/fx/ — PNG شفاف سبک
+fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_arrow_rain، fx_smoke، fx_victory
+
+## QA فریم‌های واحد ارتش — معیار Agent Sprite Forge، فقط Pixia و Throne
+- هر دوازده فریم روی بوم یکدست 512x512 با لنگر پایین-مرکز و جای پای ثابت y=512 نرمال شدند: sprites/units_qa/
+- پس‌زمینه‌ی شفاف واقعی بررسی شد، آلفای گوشه‌ها صفر است؛ جهت نور همه از بالا و چپ.
+- شیت هر واحد: sheet_infantry، sheet_cavalry، sheet_archers، sheet_spearmen، sheet_siege
+- تایمینگ پیشنهادی: idle حلقه‌ی 800ms، march/charge حلقه‌ی 600ms، attack/shoot یک‌بار 500ms، defend ثابت.
+- گزارش کامل: sprites/units_qa/qa_report.json
+
+## مارش فرمانده جلوِ ارتش
+- sprites/march/commander_march_1.png تا commander_march_4.png — چهار فرمانده سوار بر اسب، بوم 512x512 شفاف، لنگر پایین-مرکز، متناظر با commander_1 تا commander_4.
+- آرایش مارش: فرمانده‌ی انتخاب‌شده جلو و بزرگ‌تر، نیروها پشتش به ترتیب نوع ارتش، سواره و کماندار و پیاده. پیاده‌سازی آرایش با ایجنت Moz3.

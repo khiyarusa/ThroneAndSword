@@ -1,0 +1,290 @@
+{
+ "infantry_idle": {
+  "orig": [
+   366,
+   426
+  ],
+  "bbox": [
+   0,
+   0,
+   366,
+   426
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "infantry_march": {
+  "orig": [
+   445,
+   416
+  ],
+  "bbox": [
+   0,
+   0,
+   445,
+   416
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "infantry_attack": {
+  "orig": [
+   409,
+   405
+  ],
+  "bbox": [
+   0,
+   0,
+   409,
+   405
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "cavalry_idle": {
+  "orig": [
+   398,
+   427
+  ],
+  "bbox": [
+   0,
+   0,
+   398,
+   427
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "cavalry_charge": {
+  "orig": [
+   448,
+   361
+  ],
+  "bbox": [
+   0,
+   0,
+   448,
+   361
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "cavalry_attack": {
+  "orig": [
+   433,
+   381
+  ],
+  "bbox": [
+   0,
+   0,
+   433,
+   381
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "archers_idle": {
+  "orig": [
+   434,
+   406
+  ],
+  "bbox": [
+   0,
+   0,
+   434,
+   406
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "archers_shoot": {
+  "orig": [
+   435,
+   369
+  ],
+  "bbox": [
+   0,
+   0,
+   435,
+   369
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "spearmen_idle": {
+  "orig": [
+   418,
+   404
+  ],
+  "bbox": [
+   0,
+   0,
+   418,
+   404
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "spearmen_defend": {
+  "orig": [
+   448,
+   383
+  ],
+  "bbox": [
+   0,
+   0,
+   448,
+   383
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "catapult": {
+  "orig": [
+   448,
+   362
+  ],
+  "bbox": [
+   0,
+   0,
+   448,
+   362
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ },
+ "siege_tower": {
+  "orig": [
+   448,
+   416
+  ],
+  "bbox": [
+   0,
+   0,
+   448,
+   416
+  ],
+  "corner_alpha": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "qa_canvas": [
+   512,
+   512
+  ],
+  "anchor": "bottom-center",
+  "foot_y": 512
+ }
+}
