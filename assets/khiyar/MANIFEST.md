@@ -72,3 +72,10 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 ## مارش فرمانده جلوِ ارتش
 - sprites/march/commander_march_1.png تا commander_march_4.png — چهار فرمانده سوار بر اسب، بوم 512x512 شفاف، لنگر پایین-مرکز، متناظر با commander_1 تا commander_4.
 - آرایش مارش: فرمانده‌ی انتخاب‌شده جلو و بزرگ‌تر، نیروها پشتش به ترتیب نوع ارتش، سواره و کماندار و پیاده. پیاده‌سازی آرایش با ایجنت Moz3.
+
+## پاس ۰۲، اولویت‌های گیت
+- sprites/tiles2/ — هشت کاشی زمین ایزومتریک 2:1، 512x256 شفاف: paving, grass, desert, road, plaza, dirt, sand, water
+- sprites/citylife/ — دوازده اسپرایت زندگی شهر شفاف: citizens, cart, fountain, palm, cypress, street_lamp, market_stall, well, lion_statue, bunting, crates, brazier
+- sprites/ui9/ — دوازده قطعه‌ی UI نه‌برش بدون متن: panel_large/small, button_crimson/gold, progress_bar, avatar_frame, commander_card, divider, corner_ornament, title_bar, name_plate, emblem_frame
+- sprites/barbarians/ — هشت فریم واحد بربر شفاف: idle, run, attack, chief, archers, spearmen, campfire, ram
+- باقی درخواست‌ها برای دور بعد: فرمانده‌های ۵ تا ۸، ساختمان‌های اضافی، آیکون مهارت و تجهیزات، افکت نبرد بیشتر، اضافات نقشه، لوگوی عنوان.
