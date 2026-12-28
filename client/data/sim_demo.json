@@ -295,14 +295,36 @@
         "armor",
         "trinket"
       ],
-      "equipment_next_cost": [
+      "equipment_next_costs": [
         [
-          "wood",
-          240
+          [
+            "wood",
+            240
+          ],
+          [
+            "gold",
+            160
+          ]
         ],
         [
-          "gold",
-          160
+          [
+            "stone",
+            280
+          ],
+          [
+            "gold",
+            140
+          ]
+        ],
+        [
+          [
+            "food",
+            200
+          ],
+          [
+            "gold",
+            180
+          ]
         ]
       ]
     },
@@ -383,14 +405,36 @@
         "armor",
         "trinket"
       ],
-      "equipment_next_cost": [
+      "equipment_next_costs": [
         [
-          "wood",
-          180
+          [
+            "wood",
+            180
+          ],
+          [
+            "gold",
+            120
+          ]
         ],
         [
-          "gold",
-          120
+          [
+            "stone",
+            210
+          ],
+          [
+            "gold",
+            105
+          ]
+        ],
+        [
+          [
+            "food",
+            150
+          ],
+          [
+            "gold",
+            135
+          ]
         ]
       ]
     },
@@ -471,14 +515,36 @@
         "armor",
         "trinket"
       ],
-      "equipment_next_cost": [
+      "equipment_next_costs": [
         [
-          "wood",
-          120
+          [
+            "wood",
+            120
+          ],
+          [
+            "gold",
+            80
+          ]
         ],
         [
-          "gold",
-          80
+          [
+            "stone",
+            140
+          ],
+          [
+            "gold",
+            70
+          ]
+        ],
+        [
+          [
+            "food",
+            100
+          ],
+          [
+            "gold",
+            90
+          ]
         ]
       ]
     },
@@ -559,14 +625,36 @@
         "armor",
         "trinket"
       ],
-      "equipment_next_cost": [
+      "equipment_next_costs": [
         [
-          "wood",
-          60
+          [
+            "wood",
+            60
+          ],
+          [
+            "gold",
+            40
+          ]
         ],
         [
-          "gold",
-          40
+          [
+            "stone",
+            70
+          ],
+          [
+            "gold",
+            35
+          ]
+        ],
+        [
+          [
+            "food",
+            50
+          ],
+          [
+            "gold",
+            45
+          ]
         ]
       ]
     }
@@ -683,7 +771,30 @@
         "defense",
         "gathering"
       ],
-      "help_requests": [],
+      "help_requests": [
+        {
+          "id": 900001,
+          "player_id": 9002,
+          "player_name": "npc.bardia",
+          "kind": "build",
+          "target_key": "lumber_mill",
+          "remaining_ticks": 24,
+          "helpers": 0,
+          "max_helpers": 3,
+          "created_tick": 0
+        },
+        {
+          "id": 900002,
+          "player_id": 9003,
+          "player_name": "npc.parviz",
+          "kind": "training",
+          "target_key": "archer",
+          "remaining_ticks": 18,
+          "helpers": 0,
+          "max_helpers": 3,
+          "created_tick": 0
+        }
+      ],
       "flag_count": 2,
       "contributions": [
         120,
@@ -723,7 +834,7 @@
     }
   ],
   "my_alliance_id": null,
-  "state_hash": "d926c6b3b2f9742a",
+  "state_hash": "0b2bb0829819800f",
   "resource_nodes": [
     {
       "id": 1,
