@@ -61,6 +61,9 @@ ATLAS_WEAK_ONLY = [
     "border_post", "ribbon_crimson", "ribbon_gold", "ribbon_turquoise",
     "caravanserai", "city_road", "palm_grove", "stone_bridge",
     "terraced_farms", "village", "watch_hill", "watermill",
+    # pass 04 pack: mounted riders for commanders 5-8 + new map/city scenery
+    "commander_march_5", "commander_march_6", "commander_march_7", "commander_march_8",
+    "barbarian_camp_ruins", "forest_edge", "rocky_ridge", "oasis_large",
 ]
 
 ATLAS_NAMES = [
@@ -107,6 +110,24 @@ TILE2_NAMES = [
 GROUND_ISO_MIN = (-1536.0, -288.0)
 GROUND_ISO_SIZE = (3072.0, 1536.0)
 GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
+
+# Outer-ring scenery vignettes placed around the royal city (iso tile coords,
+# scale). Mirrored in client/scripts/city_view.gd `outer_scenery` so the ground
+# painter can lay a soil apron + contact shadow + worn path under every piece.
+CITY_RING_SCENERY = [
+    ("terraced_farms", -1.20, 2.40, 0.54),
+    ("palm_grove", 2.40, -1.30, 0.52),
+    ("watch_hill", 8.60, -1.40, 0.54),
+    ("forest_edge", 11.20, -1.50, 0.30),
+    ("village", 12.50, 2.60, 0.54),
+    ("caravanserai", 12.60, 6.60, 0.54),
+    ("city_road", 12.60, 10.00, 0.56),
+    ("rocky_ridge", 15.60, 6.40, 0.30),
+    ("stone_bridge", 3.80, 13.60, 0.52),
+    ("oasis_large", 8.60, 14.20, 0.30),
+    ("watermill", -0.20, 12.20, 0.54),
+    ("forest_edge", -1.90, 6.60, 0.30),
+]
 # Tiles are drawn 8% larger than the 96x48 cell so each diamond overlaps its
 # neighbours and the transparent antialias rim never shows as a grid seam.
 GROUND_TILE_PX = (104, 52)
@@ -354,6 +375,35 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     col = mix_into(col, _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0), ring * sand_ring)
     col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), ring * (1.0 - sand_ring))
     col = mix_into(col, _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0), gate_road * outside)
+
+    # Outer-ring scenery grounding: every delivered scenery vignette gets a
+    # blended soil apron (so its baked edge melts into the ground), a soft cast
+    # contact shadow to the lower-right (sun from upper-left) and a worn dirt
+    # path tying it to the city ring — no floating cut-outs, no bare grass gaps.
+    apron_col = (_sample_material(mats["dirt"], sx, sy, 1.11, 91.0, 33.0) * 0.56
+                 + _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0) * 0.44)
+    path_col = (_sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0) * 0.58
+                + _sample_material(mats["dirt"], sx, sy, 1.07, 29.0, 83.0) * 0.42)
+    for _nm, ax, ay, _sc in CITY_RING_SCENERY:
+        rr = np.sqrt((tx - ax) ** 2 + (ty - ay) ** 2)
+        apron = (1.0 - _sstep(0.52, 1.18, rr)) * outside
+        mottle_ring = 0.70 + 0.42 * _vnoise_np(tx, ty, 0.9, 97 + int(ax * 7) + int(ay * 3))
+        col = mix_into(col, apron_col, apron * np.clip(mottle_ring, 0.0, 1.0) * 0.74)
+        rs = np.sqrt((tx - ax - 0.20) ** 2 + (ty - ay - 0.20) ** 2)
+        shadow = (1.0 - _sstep(0.25, 0.98, rs)) * apron
+        col = col * (1.0 - 0.30 * shadow)[..., None]
+        kk = 4.95 / max(abs(ax - 5.5), abs(ay - 5.5), 1e-3)
+        ex = 5.5 + (ax - 5.5) * kk
+        ey = 5.5 + (ay - 5.5) * kk
+        vx = ex - ax
+        vy = ey - ay
+        vv = vx * vx + vy * vy
+        if vv > 1e-4:
+            tpar = np.clip(((tx - ax) * vx + (ty - ay) * vy) / vv, 0.0, 1.0)
+            dseg = np.sqrt((tx - (ax + tpar * vx)) ** 2 + (ty - (ay + tpar * vy)) ** 2)
+            w_path = (1.0 - _sstep(0.06, 0.21, dseg)) * _sstep(4.80, 5.08, c)
+            w_path = w_path * (0.68 + 0.32 * _vnoise_np(tx, ty, 0.55, 67))
+            col = mix_into(col, path_col, w_path * 0.86)
 
     # Royal core: paving, cross + diagonal roads, central plaza.
     col = mix_into(col, _sample_material(mats["paving"], sx, sy, 1.0, 5.0, 9.0), inside)

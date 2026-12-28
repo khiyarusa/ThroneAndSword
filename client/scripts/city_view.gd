@@ -581,6 +581,10 @@ func _khiyar_motion_pools() -> void:
     _sparkles.append({"pos": Vector2(4.10, 8.10), "kind": "gold", "phase": 1.1})
     _sparkles.append({"pos": Vector2(2.40, 5.20), "kind": "farm", "phase": 2.0})
     _sparkles.append({"pos": Vector2(9.20, 7.60), "kind": "stone", "phase": 0.8})
+    # pass-05 ring life: oasis water glints, farm/village/ridge ambience
+    _sparkles.append({"pos": Vector2(8.60, 14.20), "kind": "gold", "phase": 0.3})
+    _sparkles.append({"pos": Vector2(-1.20, 2.40), "kind": "farm", "phase": 1.5})
+    _sparkles.append({"pos": Vector2(-1.90, 6.60), "kind": "stone", "phase": 2.6})
 
 
 func set_quality_tier(tier: String) -> void:
@@ -656,15 +660,23 @@ func _build_khiyar_layout() -> void:
     # Pass 03 outskirts (delivered Khiyar scenery, as-is): terraced farms, palm
     # grove, watch hill, village, watermill, stone bridge, caravanserai and the
     # city road frame the walls so the outer ring is dense and alive, not grass.
+    # Pass 05: the full continuous ring around the walls — the 8 pass-03 pieces
+    # plus the pass-04 pack's forest edge, rocky ridge and oasis, each grounded
+    # on a painted soil apron + contact shadow + path (see prepare_khiyar.py
+    # CITY_RING_SCENERY, same anchors) so nothing floats as a cut-out.
     var outer_scenery: Array = [
         ["life_scene_farms", "terraced_farms", -1.20, 2.40, 0.54],
         ["life_scene_grove", "palm_grove", 2.40, -1.30, 0.52],
         ["life_scene_hill", "watch_hill", 8.60, -1.40, 0.54],
+        ["life_scene_forest_tr", "forest_edge", 11.20, -1.50, 0.30],
         ["life_scene_village", "village", 12.50, 2.60, 0.54],
         ["life_scene_caravanserai", "caravanserai", 12.60, 6.60, 0.54],
         ["life_scene_road", "city_road", 12.60, 10.00, 0.56],
+        ["life_scene_ridge_r", "rocky_ridge", 15.60, 6.40, 0.30],
         ["life_scene_bridge", "stone_bridge", 3.80, 13.60, 0.52],
+        ["life_scene_oasis", "oasis_large", 8.60, 14.20, 0.30],
         ["life_scene_mill", "watermill", -0.20, 12.20, 0.54],
+        ["life_scene_forest_l", "forest_edge", -1.90, 6.60, 0.30],
     ]
     var outer_green: Array = [
         ["life_tree_a", "trees", 0.55, 2.55, 0.30],
@@ -960,6 +972,8 @@ func _draw() -> void:
         var sc_flip := bool(obj.get("flip", false))
         if sc_ns.x * sc_eff <= 0.0:
             continue
+        # grounded: soft contact shadow under the vignette then the sprite
+        _draw_khiyar_shadow(sc_center + Vector2(0.0, 6.0 * zoom), sc_ns.x * sc_eff * 0.90, 0.36)
         KhiyarAssets.draw_sprite(self, sc_sprite, sc_center + Vector2(0.0, 6.0 * zoom), sc_ns.x * sc_eff, _khiyar_weak, sc_flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
         scene_draws += 1
     # Buildings and city structures in depth order.

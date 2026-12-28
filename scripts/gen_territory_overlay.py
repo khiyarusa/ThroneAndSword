@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""Paint the alliance territory overlay (fill + pulsing borders) for the world map.
+"""Paint the alliance territory overlay for the world map.
 
 Reads the authoritative kingdom snapshot + locale alliance tags, assigns each
-governor city to its alliance, and renders soft territory fills with crisp
-luminous borders into a single RGBA overlay drawn over the painted ground with
-one texture rect (weak-phone friendly). Original procedural art, no third-party
-assets. Output: client/assets/map/territory_overlay.png + json metadata.
+governor city to its alliance, and renders the alliance territories into a
+single RGBA overlay drawn over the painted ground with one texture rect (weak-
+phone friendly): inside each territory Khiyar's delivered tileable
+`territory_fill_crimson` / `territory_fill_turquoise` damask is tiled, and the
+frontier is traced tile-by-tile and lined with Khiyar's delivered tileable
+`border_ribbon_tile` / `border_stone_tile` strips (ribbon on iso-x runs, stone
+on iso-y runs) so the border follows the real iso tile path. Output:
+client/assets/map/territory_overlay.png + json metadata.
 """
 import json
+import math
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
+KHIYAR = ROOT / "assets" / "khiyar"
 MAP_JSON = ROOT / "client" / "data" / "map_demo.json"
 LOCALE_EN = ROOT / "client" / "data" / "locales" / "en.json"
 OUT = ROOT / "client" / "assets" / "map" / "territory_overlay.png"
@@ -27,14 +33,83 @@ ALLIANCE_COLORS = {
     "Crown": (0.62, 0.38, 0.80),
     "Star": (0.26, 0.72, 0.64),
 }
-# Khiyar pass-03 territory ribbon sprites (delivered as-is).
-ALLIANCE_RIBBON = {
-    "Lions": "ribbon_crimson",
-    "Eagles": "ribbon_turquoise",
-    "Sun Shield": "ribbon_gold",
-    "Crown": "ribbon_crimson",
-    "Star": "ribbon_turquoise",
+# Khiyar pass-04 tileable territory fills (delivered as-is, 256x256 RGB).
+ALLIANCE_FILL = {
+    "Lions": "territory_fill_crimson",
+    "Eagles": "territory_fill_turquoise",
+    "Sun Shield": "territory_fill_crimson",
+    "Crown": "territory_fill_crimson",
+    "Star": "territory_fill_turquoise",
 }
+FILL_PERIOD = 144.0  # overlay px per fill tile (delivered 256 tile scaled to map)
+# Pass 05: the delivered strips are painted on a grass ground; extract only the
+# wall/flags (border_stone_tile) and the red carpet ribbon (border_ribbon_tile)
+# so the band sits ON the terrain instead of smearing grass along the border.
+BAND_W = int(round(256 * SCALE))  # 113 overlay px per delivered strip width
+RIBBON_ROWS = (25, 38)   # red carpet strip rows in border_ribbon_tile
+WALL_ROWS = (20, 38)     # flags + stone wall + base shadow rows in border_stone_tile
+RIBBON_H = 8             # overlay px (slightly bolder than 1:1 for map legibility)
+WALL_H = 11
+# subtle per-alliance tint of the delivered damask so neighbouring realms of the
+# same pattern still read as separate realms (hues stay Khiyar's own).
+ALLIANCE_TINT = {
+    "Lions": (1.06, 0.94, 0.94),
+    "Eagles": (0.90, 0.96, 1.10),
+    "Sun Shield": (1.10, 1.04, 0.74),
+    "Crown": (1.02, 0.88, 1.08),
+    "Star": (0.92, 1.08, 0.96),
+}
+
+
+def load_band(name: str) -> Image.Image:
+    """Extract the painted border (wall/flags or red ribbon) from a delivered
+    tileable strip and return it at overlay scale with transparent grass."""
+    if name == "border_ribbon_tile":
+        y0, y1, th = RIBBON_ROWS[0], RIBBON_ROWS[1], RIBBON_H
+    else:
+        y0, y1, th = WALL_ROWS[0], WALL_ROWS[1], WALL_H
+    arr = np.asarray(Image.open(KHIYAR / f"{name}.png").convert("RGB"), dtype=np.float32) / 255.0
+    arr = arr[y0:y1].copy()
+    ge = arr[..., 1] - np.maximum(arr[..., 0], arr[..., 2])
+    alpha = np.clip((-ge - 0.02) / 0.05, 0.0, 1.0)
+    if name != "border_ribbon_tile":
+        # below the flags the wall + contact shadow are solid ground contact.
+        solid_from = 30 - y0
+        alpha[solid_from:, :] = 1.0
+    alpha[-1, :] *= 0.72
+    rgba = np.dstack([arr, alpha])
+    im = Image.fromarray(np.clip(rgba * 255.0, 0, 255).astype(np.uint8), "RGBA")
+    return im.resize((BAND_W, th), Image.LANCZOS)
+
+
+def stamp_band(layer: Image.Image, shadow: Image.Image, band: Image.Image, p0, p1, extend: float = 3.0):
+    """Paste a tiled band strip (plus a soft contact shadow under it) along p0->p1."""
+    dx = p1[0] - p0[0]
+    dy = p1[1] - p0[1]
+    length = math.hypot(dx, dy)
+    if length < 3.0:
+        return
+    strip_w = int(round(length + 2.0 * extend))
+    strip = Image.new("RGBA", (strip_w, band.height), (0, 0, 0, 0))
+    x = 0
+    while x < strip_w:
+        strip.paste(band, (x, 0))
+        x += band.width
+    sh = Image.new("RGBA", (strip_w, band.height), (0, 0, 0, 0))
+    sh_a = strip.split()[3].point(lambda v: int(v * 0.55))
+    sh = Image.merge("RGBA", (
+        Image.new("L", (strip_w, band.height), 14),
+        Image.new("L", (strip_w, band.height), 11),
+        Image.new("L", (strip_w, band.height), 8),
+        sh_a,
+    ))
+    ang = math.degrees(math.atan2(dy, dx))
+    rot = strip.rotate(-ang, expand=True, resample=Image.BICUBIC)
+    rot_sh = sh.rotate(-ang, expand=True, resample=Image.BICUBIC)
+    mx = 0.5 * (p0[0] + p1[0])
+    my = 0.5 * (p0[1] + p1[1])
+    shadow.paste(rot_sh, (int(round(mx - rot.width * 0.5)), int(round(my - rot.height * 0.5 + 1.4))), rot_sh)
+    layer.paste(rot, (int(round(mx - rot.width * 0.5)), int(round(my - rot.height * 0.5))), rot)
 
 
 def smooth_noise(seed, shape, freq):
@@ -97,102 +172,208 @@ def main():
         aid = alliance_names.index(tag)
         cxp = float(feat["x"]) + 0.5
         cyp = float(feat["y"]) + 0.5
-        radius = 2.7 + float(int(feat.get("level", 3))) * 0.20
-        # Organic edges via low-frequency noise warp.
-        d = np.maximum(np.abs(X - cxp), np.abs(Y - cyp))
+        radius = 2.5 + float(int(feat.get("level", 3))) * 0.17
+        # Organic round realms (Euclidean, later quantised to real iso tiles).
+        d = np.sqrt((X - cxp) ** 2 + (Y - cyp) ** 2)
         f = np.clip(1.0 - d / radius, 0.0, 1.0)
         take = f > strength
         owned[take] = aid
         strength[take] = f[take]
 
-    # Natural frontiers: unwarp border slightly and cut territory over deep water/mountain.
-    warp_x = (smooth_noise(501, (out_h, out_w), (14, 22)) - 0.5) * 1.2
-    warp_y = (smooth_noise(502, (out_h, out_w), (14, 22)) - 0.5) * 1.2
+    # Natural frontiers: a low-frequency warp of the ownership space turns each
+    # territory into an organic shape (later quantised to real tiles), and the
+    # territory is cut over deep water / mountain.
+    warp_x = (smooth_noise(501, (out_h, out_w), (14, 22)) - 0.5) * 2.0 + (smooth_noise(503, (out_h, out_w), (40, 60)) - 0.5) * 0.8
+    warp_y = (smooth_noise(502, (out_h, out_w), (14, 22)) - 0.5) * 2.0 + (smooth_noise(504, (out_h, out_w), (40, 60)) - 0.5) * 0.8
+    strength_w = np.zeros((out_h, out_w), dtype=np.float32)
+    owned_w = np.full((out_h, out_w), -1, dtype=np.int16)
+    for aid, aname in enumerate(alliance_names):
+        for feat in data.get("features", []):
+            if feat.get("kind") != "player_city":
+                continue
+            label = en.get(str(feat.get("name_key", "")), "")
+            tag = label[label.index("[") + 1 : label.index("]")] if "[" in label and "]" in label else ""
+            if tag != aname:
+                continue
+            cxp = float(feat["x"]) + 0.5
+            cyp = float(feat["y"]) + 0.5
+            radius = 2.5 + float(int(feat.get("level", 3))) * 0.17
+            d = np.sqrt((X + warp_x - cxp) ** 2 + (Y + warp_y - cyp) ** 2)
+            f = np.clip(1.0 - d / radius, 0.0, 1.0)
+            take = f > strength_w
+            owned_w[take] = aid
+            strength_w[take] = f[take]
     xi = np.clip((X + warp_x).astype(np.int32), 0, W - 1)
     yi = np.clip((Y + warp_y).astype(np.int32), 0, H - 1)
     terr_s = terrain[yi, xi]
     land_ok = (terr_s >= 3) & (terr_s != 6)
-    owned = np.where(land_ok & (owned >= 0), owned, -1)
-    strength = np.where(land_ok, strength, 0.0)
+    owned = np.where(land_ok & (owned_w >= 0), owned_w, -1)
+    strength = np.where(land_ok, strength_w, 0.0)
 
-    # Border detection: exact 1px ownership frontier (no raw thick polygon edge).
-    border = np.zeros((out_h, out_w), dtype=bool)
-    pad = np.pad(owned, 1, mode="edge")
-    up, dn = pad[:-2, 1:-1], pad[2:, 1:-1]
-    lf, rg = pad[1:-1, :-2], pad[1:-1, 2:]
-    diff = ((up != owned) | (dn != owned) | (lf != owned) | (rg != owned)) & (owned >= 0)
-    border |= diff
-    border &= owned >= 0
-
-    grain = 0.86 + 0.28 * smooth_noise(505, (out_h, out_w), (90, 150))
-    rgba = np.zeros((out_h, out_w, 4), dtype=np.float32)
-    palette = np.array(list(ALLIANCE_COLORS.values()), dtype=np.float32)
-    has = owned >= 0
-    col = np.zeros((out_h, out_w, 3), dtype=np.float32)
-    col[has] = palette[np.clip(owned[has], 0, len(palette) - 1)]
-    # Natural royal wash: blend the alliance colour toward warm parchment so the
-    # territory reads as a soft heraldic tint, not a flat translucent polygon.
-    warm = np.array([0.88, 0.76, 0.52], dtype=np.float32)
-    wash = np.clip(col * 0.52 + warm * 0.48, 0.0, 1.0)
-    edge_fade = np.clip(strength * 3.2, 0.0, 1.0)
-    fill_a = np.where(has, (0.085 + 0.135 * strength) * grain * edge_fade, 0.0)
-    rgba[..., :3] = wash
-    rgba[..., 3] = fill_a
-
-    # Soft heraldic frontier: warm gold inner falloff inside the territory only.
-    # No crisp 1px tile-edge lines (they read as raw grid lines across the map);
-    # the natural royal border is drawn with Khiyar's delivered ribbon/border
-    # sprites at the anchors written into the metadata below.
-    b_ptr = np.pad(border, 1, mode="constant")
-    ring_in = (b_ptr[:-2, 1:-1] | b_ptr[2:, 1:-1] | b_ptr[1:-1, :-2] | b_ptr[1:-1, 2:]) & has
-    ring_in &= ~border
-    gold = np.array([0.96, 0.80, 0.42], dtype=np.float32)
-    rgba[ring_in, :3] = np.clip(rgba[ring_in, :3] * 0.45 + gold * 0.55, 0, 1)
-    rgba[ring_in, 3] = np.clip(rgba[ring_in, 3] + 0.16, 0.0, 0.40)
-    # gentle warm halo on the frontier pixels themselves (soft, not a hard line)
-    rgba[border, :3] = np.clip(rgba[border, :3] * 0.50 + gold * 0.50, 0, 1)
-    rgba[border, 3] = np.clip(rgba[border, 3] + 0.10, 0.0, 0.34)
-
-    # --- Border anchors for the Khiyar ribbon / border sprites (tile space) ---
+    # --- Tile ownership: sample the organic raster at every tile centre so the
+    # frontier follows real iso tile edges (no smooth polygon line anywhere).
     owner_tile = np.full((H, W), -1, dtype=np.int16)
     for ty in range(H):
         for tx in range(W):
             ipx = int(round(((tx - ty) * 64.0 - min_x) * SCALE))
-            ipy = int(round(((tx + ty + 2) * 32.0) * SCALE))
+            ipy = int(round(((tx + ty + 2) * 32.0 - min_y) * SCALE))
             ipx = min(max(ipx, 0), out_w - 1)
             ipy = min(max(ipy, 0), out_h - 1)
             owner_tile[ty, tx] = owned[ipy, ipx]
-    borders = []
+    # Fill raster follows the tile ownership (1 px per overlay pixel lookup via
+    # the tile grid, bilinear-free: scanlines of the owned tile mask in iso space).
+    # Build tile-space lookup per overlay pixel: invert iso -> tile centre index.
+    # tile (tx,ty) spans X in [tx+0.5, tx+1.5], Y in [ty+0.5, ty+1.5] in this
+    # (X,Y) space (its centre is at (tx+1, ty+1), top vertex at (tx+0.5, ty+0.5)).
+    xf = X - 0.5
+    yf = Y - 0.5
+    in_bounds = (xf >= 0) & (xf < W) & (yf >= 0) & (yf < H)
+    tx_px = np.clip(np.floor(xf).astype(np.int32), 0, W - 1)
+    ty_px = np.clip(np.floor(yf).astype(np.int32), 0, H - 1)
+    # chunky organic territories: drop 1-neighbour spurs and fill 3-neighbour notches
+    for _pass in range(3):
+        own = owner_tile
+        pad = np.pad(own, 1, mode="constant", constant_values=-1)
+        up = pad[:-2, 1:-1]
+        dn = pad[2:, 1:-1]
+        lf = pad[1:-1, :-2]
+        rg = pad[1:-1, 2:]
+        n_same = (up == own).astype(np.int8) + (dn == own).astype(np.int8) + (lf == own).astype(np.int8) + (rg == own).astype(np.int8)
+        spur = (own >= 0) & (n_same <= 1)
+        # fill a notch: empty tile whose land neighbours triple-share one owner
+        cand = (own < 0)
+        fill_a_tile = np.full((H, W), -1, dtype=np.int16)
+        for nb in (up, dn, lf, rg):
+            ok = cand & (nb >= 0)
+            same = ok & (fill_a_tile == nb)
+            first = ok & (fill_a_tile < 0)
+            fill_a_tile[first] = nb[first]
+            fill_a_tile[ok & ~same] = -2
+        cnt = (
+            ((up == fill_a_tile) & cand & (fill_a_tile >= 0)).astype(np.int8)
+            + ((dn == fill_a_tile) & cand & (fill_a_tile >= 0)).astype(np.int8)
+            + ((lf == fill_a_tile) & cand & (fill_a_tile >= 0)).astype(np.int8)
+            + ((rg == fill_a_tile) & cand & (fill_a_tile >= 0)).astype(np.int8)
+        )
+        notch = cand & (fill_a_tile >= 0) & (cnt >= 3)
+        own = np.where(spur, -1, own)
+        own = np.where(notch, fill_a_tile, own)
+        owner_tile = own.astype(np.int16)
+    owned_t = np.where(in_bounds, owner_tile[ty_px, tx_px], -1)
+    strength_t = np.where(owned_t >= 0, 1.0, 0.0).astype(np.float32)
+    has = owned_t >= 0
+
+    grain = 0.86 + 0.28 * smooth_noise(505, (out_h, out_w), (90, 150))
+    rgba = np.zeros((out_h, out_w, 4), dtype=np.float32)
+    fill_rgb = np.zeros((out_h, out_w, 3), dtype=np.float32)
+    fill_a = np.zeros((out_h, out_w), dtype=np.float32)
+    # The delivered fill tiles carry a darker 1px seam row/column at their outer
+    # edge; crop 4px inside before tiling so no repeating line crosses the realm.
+    FILL_CROP = 4
+    FILL_SIZE = 256 - 2 * FILL_CROP
+    px_s = (np.arange(out_w, dtype=np.float32) * (FILL_SIZE / FILL_PERIOD)).astype(np.int32) % FILL_SIZE
+    py_s = (np.arange(out_h, dtype=np.float32) * (FILL_SIZE / FILL_PERIOD)).astype(np.int32) % FILL_SIZE
+    fill_cache = {}
     for aid, aname in enumerate(alliance_names):
-        mask = owner_tile == aid
+        mask = owned_t == aid
         if not mask.any():
             continue
-        frontier = []
-        ys, xs = np.nonzero(mask)
-        for ty, tx in zip(ys.tolist(), xs.tolist()):
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = tx + dx, ty + dy
-                if nx < 0 or ny < 0 or nx >= W or ny >= H or owner_tile[ny, nx] != aid:
-                    frontier.append((tx, ty))
-                    break
-        # deterministic greedy spacing so posts do not clump
-        frontier.sort(key=lambda t: ((t[0] * 73 + t[1] * 151 + aid * 17) % 997, t[0], t[1]))
-        picked = []
-        for tx, ty in frontier:
-            if all((tx - px_) ** 2 + (ty - py_) ** 2 >= 3.4 ** 2 for px_, py_ in picked):
-                picked.append((tx, ty))
-            if len(picked) >= 6:
-                break
-        # order picked around the territory centroid so kinds alternate.
-        cx_s = float(xs.mean())
-        cy_s = float(ys.mean())
-        picked.sort(key=lambda t: (t[0] - cx_s) * (t[0] - cx_s) + (t[1] - cy_s) * (t[1] - cy_s))
-        ribbon = ALLIANCE_RIBBON.get(aname, "ribbon_gold")
-        kinds = ["border_post", ribbon, "border_corner", "border_post", ribbon, "border_post"]
-        for i, (tx, ty) in enumerate(picked):
-            borders.append({"alliance": aname, "sprite": kinds[i % len(kinds)],
-                            "x": tx + 0.5, "y": ty + 0.5})
-        # heraldic crest (border_emblem) beside the alliance's strongest city
+        fname = ALLIANCE_FILL.get(aname, "territory_fill_crimson")
+        if fname not in fill_cache:
+            arr_f = np.asarray(
+                Image.open(KHIYAR / f"{fname}.png").convert("RGB"), dtype=np.float32) / 255.0
+            fill_cache[fname] = arr_f[FILL_CROP:FILL_CROP + FILL_SIZE, FILL_CROP:FILL_CROP + FILL_SIZE]
+        tile = fill_cache[fname]
+        sample = tile[py_s[:, None], px_s[None, :]]
+        tint = np.array(ALLIANCE_TINT.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
+        fill_rgb[mask] = sample[mask] * tint
+        # heraldic fill: the delivered damask tiled inside the territory, kept
+        # translucent (terrain still reads through) with a soft inward fade
+        # towards the frontier so the border band blends into it.
+        fill_a[mask] = (0.40 + 0.09 * grain[mask])
+    # inward fade over the 6 tiles nearest the frontier
+    pad_own = np.pad(owner_tile, 1, mode="constant", constant_values=-1)
+    edge_t = np.zeros((out_h, out_w), dtype=np.float32)
+    for r in range(1, 7):
+        nb = np.zeros((H, W), dtype=bool)
+        nb[:-r, :] |= owner_tile[r:, :] != owner_tile[:-r, :]
+        nb[r:, :] |= owner_tile[:-r, :] != owner_tile[r:, :]
+        nb[:, :-r] |= owner_tile[:, r:] != owner_tile[:, :-r]
+        nb[:, r:] |= owner_tile[:, :-r] != owner_tile[:, r:]
+        bt = nb[ty_px, tx_px]
+        edge_t = np.maximum(edge_t, np.where(bt, float(7 - r) / 7.0, 0.0))
+    fill_a *= (0.70 + 0.30 * edge_t)
+    # keep the delivered heraldic hues true (crimson reads crimson, turquoise reads teal)
+    fill_rgb = np.clip(fill_rgb * 1.12, 0.0, 1.0)
+    rgba[..., :3] = fill_rgb
+    rgba[..., 3] = fill_a
+
+    # --- Frontier line: Khiyar's tileable border strips along the real tile path.
+    base_img = Image.fromarray(np.clip(rgba * 255.0, 0, 255).astype(np.uint8), "RGBA")
+    layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    band_x = load_band("border_ribbon_tile")  # red carpet ribbon along iso-x runs (down-right)
+    band_y = load_band("border_stone_tile")   # stone wall + flags along iso-y runs (down-left)
+
+    def tile_corner(tx: int, ty: int):
+        ix = (tx - ty) * 64.0
+        iy = (tx + ty + 1) * 32.0
+        return ((ix - min_x) * SCALE, (iy - min_y) * SCALE)
+
+    def stamp_run(band: Image.Image, x0: int, y0: int, x1: int, y1: int):
+        stamp_band(layer, shadow, band, tile_corner(x0, y0), tile_corner(x1, y1))
+
+    def land_border(tx: int, ty: int, aid: int) -> bool:
+        if tx < 0 or ty < 0 or tx >= W or ty >= H:
+            return False
+        other = int(owner_tile[ty, tx])
+        if other == aid:
+            return False
+        # No ribbon/wall floating over water; inter-alliance cliffs still get one.
+        return other >= 0 or int(terrain[ty, tx]) >= 3
+
+    roads = {(int(r[0]), int(r[1])) for r in data.get("road_tiles", [])}
+    runs: list = []  # (axis, aid, a0, a1, line) : axis 0 = iso-x run, 1 = iso-y run
+    for aid in range(len(alliance_names)):
+        # iso-x runs (top / bottom edges of owned tiles)
+        for ty in range(H):
+            for side in (0, 1):
+                nb_ty = ty - 1 if side == 0 else ty + 1
+                row = owner_tile[ty]
+                tx = 0
+                while tx < W:
+                    ok = (row[tx] == aid) and (0 <= nb_ty < H and land_border(tx, nb_ty, aid))
+                    if not ok:
+                        tx += 1
+                        continue
+                    tx0 = tx
+                    while tx < W and row[tx] == aid and (0 <= nb_ty < H and land_border(tx, nb_ty, aid)):
+                        tx += 1
+                    ey = ty + side
+                    stamp_run(band_x, tx0, ey, tx, ey)
+                    runs.append((0, aid, tx0, tx, ey))
+        # iso-y runs (left / right edges of owned tiles)
+        for tx in range(W):
+            for side in (0, 1):
+                nb_tx = tx - 1 if side == 0 else tx + 1
+                ty = 0
+                while ty < H:
+                    ok = (owner_tile[ty, tx] == aid) and (0 <= nb_tx < W and land_border(nb_tx, ty, aid))
+                    if not ok:
+                        ty += 1
+                        continue
+                    ty0 = ty
+                    while ty < H and owner_tile[ty, tx] == aid and (0 <= nb_tx < W and land_border(nb_tx, ty, aid)):
+                        ty += 1
+                    ex = tx + side
+                    stamp_run(band_y, ex, ty0, ex, ty)
+                    runs.append((1, aid, ty0, ty, ex))
+    layer = Image.alpha_composite(shadow, layer)
+    out_img = Image.alpha_composite(base_img, layer)
+
+    # Heraldic crest anchors: one border_emblem per alliance at its strongest city.
+    borders = []
+    for aname in alliance_names:
         best_city = None
         for feat in data.get("features", []):
             if feat.get("kind") != "player_city":
@@ -206,8 +387,49 @@ def main():
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 0.5,
                             "emblem": True})
 
-    out = np.clip(rgba * 255.0, 0, 255).astype(np.uint8)
-    Image.fromarray(out, "RGBA").save(OUT, optimize=True)
+    # Border props along the frontier (border_corner / border_post / border_gate)
+    # so the wall reads as a royal realm boundary, not a painted line.
+    corner_flags: dict = {}
+    for axis, aid, a0, a1, line in runs:
+        pts = [(a0, line), (a1, line)] if axis == 0 else [(line, a0), (line, a1)]
+        for (tx, ty) in pts:
+            cf = corner_flags.setdefault((int(tx), int(ty)), [False, False])
+            cf[axis] = True
+    turn_corners = sorted(k for k, v in corner_flags.items() if v[0] and v[1])
+    end_posts = sorted(k for k, v in corner_flags.items() if v[0] != v[1])
+    # keep posts/corners spread along the whole frontier instead of clustering
+    def thin(items: list, cap: int) -> list:
+        if len(items) <= cap:
+            return items
+        step = len(items) / float(cap)
+        return [items[int(i * step)] for i in range(cap)]
+
+    for (tx, ty) in thin(end_posts, 14):
+        borders.append({"sprite": "border_post", "x": float(tx), "y": float(ty)})
+    for (tx, ty) in thin(turn_corners, 12):
+        borders.append({"sprite": "border_corner", "x": float(tx), "y": float(ty)})
+    # gates where a road crosses a frontier (at most two per alliance)
+    gate_done: dict = {}
+    for axis, aid, a0, a1, line in runs:
+        if gate_done.get(aid, 0) >= 2 or (a1 - a0) < 3:
+            continue
+        hit = False
+        for t in range(a0, a1):
+            if axis == 0:
+                hit = hit or ((t, line - 1) in roads) or ((t, line) in roads)
+            else:
+                hit = hit or ((line - 1, t) in roads) or ((line, t) in roads)
+        if not hit:
+            continue
+        mx = 0.5 * (a0 + a1)
+        gx, gy = (mx, float(line)) if axis == 0 else (float(line), mx)
+        # skip gates almost on top of an existing prop
+        if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 2.5 for b in borders):
+            continue
+        borders.append({"sprite": "border_gate", "x": gx, "y": gy})
+        gate_done[aid] = gate_done.get(aid, 0) + 1
+
+    out_img.save(OUT, optimize=True)
     META.write_text(json.dumps({
         "image": "territory_overlay.png",
         "pixel_size": [out_w, out_h],
@@ -216,8 +438,11 @@ def main():
         "alliances": alliance_names,
         "borders": borders,
     }, indent=2) + "\n")
-    print(f"wrote {OUT.name} {out_w}x{out_h}, owned cities:", int(((owned >= 0).sum()) > 0),
-          "border anchors:", len(borders))
+    owned_tiles = int((owner_tile >= 0).sum())
+    kinds: dict = {}
+    for b in borders:
+        kinds[b["sprite"]] = kinds.get(b["sprite"], 0) + 1
+    print(f"wrote {OUT.name} {out_w}x{out_h}, owned tiles: {owned_tiles}, border props: {kinds}")
 
 
 if __name__ == "__main__":

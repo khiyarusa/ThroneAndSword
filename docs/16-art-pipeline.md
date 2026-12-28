@@ -368,3 +368,53 @@ REQUESTS (item 13 fulfilled, item 11 and 4 partial, items 12/14/15 updated).
   never split.
 - **Panels (`main_menu.gd`)**: the alliance chat column adds a centred faded `border_emblem` heraldic
   crest behind the existing `banner` watermark; the commanders roster is a `ScrollContainer` (8 cards).
+
+## Pass 05 — art iteration (AGENT-SIGNAL v2: grounded city ring, tileable territory border, battle scale, commander text, living motion)
+
+Art iteration only (stage 10+ still frozen). Every graphic is Khiyar's delivered pack (pass-04
+commit `8416b4a`: 13 new PNGs → 154 in `assets/khiyar/`); missing pieces stay in PROGRESS.md →
+KHIYAR ASSET REQUESTS (items 14/10 closed, 11 tileable part delivered, 4 closed, 15 partially
+delivered with `forest_edge` / `rocky_ridge` / `oasis_large` / `barbarian_camp_ruins`).
+
+- **New pack integrated (`scripts/prepare_khiyar.py`)**: `title_lockup`, `border_ribbon_tile`,
+  `border_stone_tile`, `territory_fill_crimson`, `territory_fill_turquoise`,
+  `barbarian_camp_ruins`, `forest_edge`, `rocky_ridge`, `oasis_large`, `commander_march_5..8`
+  copied + weak-scaled; the new static sprites join `ATLAS_WEAK_ONLY` (full atlas stays 4096^2);
+  `CITY_RING_SCENERY` is now a 12-piece ring (8 vignettes + 4 pass-04 pieces) painted onto the
+  city ground sheet in `compose_city_ground()` with contact shadows.
+- **World map territory (`scripts/gen_territory_overlay.py`)**: per-alliance realms painted with
+  the delivered tileable fills (`FILL_CROP=4`, `FILL_SIZE=248`, `FILL_PERIOD=144`, per-alliance
+  tint, warped Euclidean outline, edge fade, highlight ×1.12); the frontier is one continuous
+  band built from `border_ribbon_tile` (rows 25-38, iso-x edges) and `border_stone_tile` (rows
+  20-38, iso-y edges) at native-scale width 113 px with a +1.4 px contact shadow — no flat
+  polygon lines, no grid lines. `border_corner` (turns), `border_post` (endpoints) and
+  `border_gate` (frontier runs ≥3 crossing a road tile, max 2 per alliance) anchors are exported
+  in `territory_overlay.json` (`borders`: 41 props) and drawn with gentle sway/bob in
+  `world_map_view.gd`; `border_emblem` crest stays by each capital. Map cloud shadows drift in
+  the Khiyar 2D path; cities shrink (`_khiyar_feature_spec`), cleared camps switch to
+  `barbarian_camp_ruins`; `forest_edge` / `rocky_ridge` / `oasis_large` ring scenery on the map.
+- **Battle (`world_map_view.gd` `_khiyar_battle_items`, `_draw_khiyar_battles`)**: battle unit
+  `bu = clampf(zoom, 0.9, 1.30)`; battle centred on the tile + (20, 52)·zoom; royal side left
+  (x from 150), warband right; rows stacked by troop type (cavalry / archers / infantry /
+  catapult / siege tower), row step 66·bu, up to 2 squads per row (`_khiyar_battle_squad_w`
+  56-72 royal, 50-60 barb); royal commander at -60·bu (w 82·bu) with its own
+  `commander_march_*`, barbarian chief at +66·bu (w 62·bu, tint 1.10/1.04/0.96) — leaders now
+  scale like squad leaders, not giants; extents clamped (half 284·bu, top/bottom extents,
+  margins 8/112/136) so nothing clips on the top bar or bottom panel; warm scorch + backlight
+  ellipses, dust, small `ring_gold` selection pulse, banners ±262·bu, clash FX and arrow rain
+  scaled by `bu`. No raw yellow diamond anywhere — selection is the royal `ring_gold` only.
+- **Commanders overlay (`main_menu.gd`)**: detail panel is two columns (left: attributes,
+  training/ascension, equipment, divider fill; right: skills, talents). Attribute rows live in
+  one royal card with two label columns; equipment 3 rows share one card; skill cards show
+  title + Lv inline, full description, `PipsBar` (single canvas item) + slim `btn_crimson`
+  (`_compact_button_style`) on the bottom row; talent cards are 2×2 with short desc (`fa/en`
+  `cmd.talent.3.desc` shortened) so both rows fit with no scrollbar. Roster cards 220×59 with
+  stars + level + rarity on one line; all 8 commanders map to matching march sprites
+  (`commander_march_solid_1..4` / `commander_march_5..8` in `khiyar_assets.gd`).
+- **Title screen**: `title_lockup` drawn in `_build_ui` when present, with the game title set
+  inside the plaque (`_fit_lockup_title` auto-fits font size to the plaque width, fa 30 / en 25
+  max).
+- **Weak-tier draw-call fix (no gate weakened)**: the fully visible commanders layout first
+  measured 168 draws (> 150). Fixed on the render side (heading merges, shared cards, PipsBar,
+  slim buttons) → 146; map 123, battle 99 after the atlas/formation changes. See
+  `docs/perf/khiyar-pass-05-weak.md`.

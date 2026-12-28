@@ -31,17 +31,17 @@ var _khiyar_mode: bool = false
 var _khiyar_weak: bool = true
 # Khiyar delivered map sprites: kind -> [sprite, display width in px at zoom 1.0]
 const KHIYAR_FEATURES := {
-    "royal_city": ["city_large", 208.0],
-    "oasis": ["oasis", 140.0],
-    "farm_estate": ["node_food", 130.0],
-    "lumber_camp": ["node_wood", 130.0],
-    "stone_outcrop": ["node_stone", 130.0],
-    "gold_vein": ["node_gold", 130.0],
-    "barbarian_camp": ["barbarian_camp", 162.0],
-    "pass_watchtower": ["watchtower", 132.0],
-    "merchant_village": ["city_small", 136.0],
-    "scout_camp": ["watchtower", 110.0],
-    "player_city": ["city_medium", 138.0],
+    "royal_city": ["city_large", 176.0],
+    "oasis": ["oasis", 118.0],
+    "farm_estate": ["node_food", 108.0],
+    "lumber_camp": ["node_wood", 108.0],
+    "stone_outcrop": ["node_stone", 108.0],
+    "gold_vein": ["node_gold", 108.0],
+    "barbarian_camp": ["barbarian_camp", 138.0],
+    "pass_watchtower": ["watchtower", 108.0],
+    "merchant_village": ["city_small", 114.0],
+    "scout_camp": ["watchtower", 92.0],
+    "player_city": ["city_medium", 120.0],
 }
 var stage3d = null
 var use_3d: bool = true
@@ -754,7 +754,7 @@ func _draw_3d_frame() -> void:
     if territory_tex != null:
         var t_tl := iso_to_screen(territory_iso_min)
         var t_size := territory_iso_size * zoom
-        var t_pulse := 0.84 + 0.06 * sin(elapsed * 1.7)
+        var t_pulse := 0.92 + 0.04 * sin(elapsed * 1.7)
         draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
     _draw_khiyar_territory_borders(vp_size)
     _plates.clear()
@@ -850,7 +850,7 @@ func _draw() -> void:
     if territory_tex != null:
         var t_tl := iso_to_screen(territory_iso_min)
         var t_size := territory_iso_size * zoom
-        var t_pulse := 0.84 + 0.06 * sin(elapsed * 1.7)
+        var t_pulse := 0.92 + 0.04 * sin(elapsed * 1.7)
         draw_texture_rect(territory_tex, Rect2(t_tl, t_size), false, Color(1.0, 1.0, 1.0, t_pulse))
     _draw_khiyar_territory_borders(vp_size)
 
@@ -886,6 +886,7 @@ func _draw() -> void:
         if _khiyar_mode:
             if is_explored and lod <= 1 and feature_at[idx] < 0:
                 sprite_draws += _draw_khiyar_flora(x, y, t, center, idx)
+                sprite_draws += _draw_khiyar_ring_scenery(x, y, t, center)
         elif is_explored and props_tex != null and lod <= 1:
             var pd := _draw_tile_props(x, y, t, center)
             prop_draws += pd
@@ -896,6 +897,13 @@ func _draw() -> void:
                 # Live battle at this camp: the battle lines replace the camp
                 # art so the clash stays readable (camp art returns afterwards).
                 pass
+            elif _khiyar_mode and kind == "barbarian_camp" and _camp_defeated_at(x, y):
+                # Cleared camp shows Khiyar's delivered razed-camp ruins.
+                var rd := center + Vector2(0.0, 18.0 * zoom)
+                _bsp("scorch", rd + Vector2(0, -6.0 * zoom), 150.0 * zoom, Color(0.34, 0.30, 0.26, 0.38))
+                KhiyarAssets.draw_sprite(self, "barbarian_camp_ruins", rd, 156.0 * zoom, _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+                _auras.append({"center": center, "kind": kind, "feat": feat, "full": draw_full_detail})
+                sprite_draws += 1
             else:
                 _draw_feature(center, kind, feat, draw_full_detail)
                 _auras.append({"center": center, "kind": kind, "feat": feat, "full": draw_full_detail})
@@ -952,6 +960,16 @@ func _draw() -> void:
             var sscale := (0.26 + float((dx2 + dy2) % 3) * 0.035) * zoom
             draw_texture_rect_region(sprites_tex, _feature_dest(cx, "palm_cluster", sscale), _sprite_rect("palm_cluster"))
             sprite_draws += 1
+
+    # Pass 05: slow drifting cloud shadows sweep across the kingdom (weak atlas
+    # fx_smoke blobs, same batch as the other map sprites, no extra draw call).
+    if _khiyar_mode and draw_motion and lod <= 1 and KhiyarAssets.has_atlas_sprite("fx_smoke", _khiyar_weak):
+        for ci in 3:
+            var cspan := vp_size.x + 620.0
+            var cloud_x := fposmod(elapsed * (9.0 + float(ci) * 3.5) + float(ci) * cspan * 0.39, cspan) - 310.0
+            var cloud_y := vp_size.y * (0.20 + 0.27 * float(ci)) + sin(elapsed * 0.23 + float(ci) * 1.7) * 26.0
+            var cloud_w := (560.0 + float(ci) * 140.0) * (0.72 + 0.28 * zoom)
+            KhiyarAssets.draw_sprite(self, "fx_smoke", Vector2(cloud_x, cloud_y), cloud_w, _khiyar_weak, false, Color(0.14, 0.13, 0.12, 0.085), Vector2(0.5, 0.5))
 
     # Stage 07: marching columns, real-time battles and camp status overlays.
     if draw_full_detail or lod == 1:
@@ -1185,12 +1203,13 @@ func _draw_feature_auras() -> void:
 func _khiyar_feature_spec(kind: String, feat: Dictionary) -> Array:
     if kind == "player_city":
         var lvl := int(feat.get("level", 3))
-        var growth := 0.86 + minf(float(lvl), 10.0) * 0.03
+        # pass 05: smaller, well-spaced governor cities — no overlap at default zoom
+        var growth := 0.84 + minf(float(lvl), 10.0) * 0.024
         if lvl <= 2:
-            return ["city_small", 124.0 * growth]
+            return ["city_small", 108.0 * growth]
         if lvl <= 5:
-            return ["city_medium", 138.0 * growth]
-        return ["city_large", 152.0 * growth]
+            return ["city_medium", 120.0 * growth]
+        return ["city_large", 132.0 * growth]
     var spec = KHIYAR_FEATURES.get(kind, ["city_small", 150.0])
     return spec
 
@@ -1239,6 +1258,36 @@ func _draw_khiyar_flora(x: int, y: int, t: int, center: Vector2, idx: int) -> in
     var ox := (_hash01(x, y, 25) - 0.5) * 34.0
     KhiyarAssets.draw_sprite(self, "trees", center + Vector2(ox * zoom, 14.0 * zoom), w * zoom, _khiyar_weak, false, tint, Vector2(0.5, 1.0))
     return 1
+
+
+func _draw_khiyar_ring_scenery(x: int, y: int, t: int, center: Vector2) -> int:
+    # Pass-05 pack map scenery scattered on empty explored tiles: forest edges on
+    # grass, rocky ridges on rock/highland, large oases on desert (sparse,
+    # deterministic, weak-atlas batched so they cost no extra draw call).
+    var spr := ""
+    var w := 0.0
+    if t == 4 and _hash01(x, y, 41) > 0.986:
+        spr = "forest_edge"
+        w = 196.0
+    elif t == 5 and _hash01(x, y, 43) > 0.968:
+        spr = "rocky_ridge"
+        w = 190.0
+    elif t == 3 and _hash01(x, y, 45) > 0.988:
+        spr = "oasis_large"
+        w = 204.0
+    if spr == "" or not KhiyarAssets.has_atlas_sprite(spr, _khiyar_weak):
+        return 0
+    var ox := (_hash01(x, y, 47) - 0.5) * 22.0
+    var tint := Color(0.94, 0.96, 0.92).lerp(Color(1.05, 1.0, 0.92), _hash01(x, y, 48))
+    KhiyarAssets.draw_sprite(self, spr, center + Vector2(ox, 20.0) * zoom, w * zoom, _khiyar_weak, _hash01(x, y, 49) > 0.5, tint, Vector2(0.5, 1.0))
+    return 1
+
+
+func _camp_defeated_at(x: int, y: int) -> bool:
+    for c in server_camps:
+        if c is Dictionary and bool(c.get("defeated", false)) and int(c.get("x", -1)) == x and int(c.get("y", -1)) == y:
+            return true
+    return false
 
 
 func _draw_khiyar_mountains(vp_size: Vector2, lod: int, full_detail: bool) -> int:
@@ -1738,50 +1787,64 @@ func _khiyar_barb_frame(kind: String, phase: float) -> String:
     return "barbarian_attack" if strike else "barbarian_idle"
 
 
+func _khiyar_battle_squad_w(kind: String, royal: bool) -> float:
+    if royal:
+        match kind:
+            "catapult":
+                return 66.0
+            "siege_tower":
+                return 72.0
+            "cavalry":
+                return 60.0
+            "archer":
+                return 56.0
+            _:
+                return 58.0
+    if kind == "catapult" or kind == "siege_tower":
+        return 60.0
+    if kind == "cavalry":
+        return 52.0
+    return 50.0
+
+
 func _khiyar_battle_items(items: Array, center: Vector2, bu: float, royal: bool, troops: Dictionary, cid, tag: String) -> void:
-    var dir_x := 1.0 if royal else -1.0
-    var tint := Color(1.04, 1.02, 1.0, 1.0) if royal else Color(1.18, 1.10, 1.02, 1.0)
-    # Royal army holds the left (-x) and faces right; the barbarian warband
-    # holds the right (+x) with Khiyar's delivered barbarian strike frames.
-    # Two blocks face each other with the mounted commander / barbarian chief
-    # leading at the front, troop rows ordered cavalry / archers / infantry / siege.
-    # Every Khiyar unit frame is already a multi-figure group, so one sprite per row.
-    var front_x := -92.0 if royal else 92.0
-    var row_step := 94.0 if royal else 102.0
+    # Pass 05: two facing formations with a clear central gap; the mounted
+    # commander / barbarian chief leads from the inner edge at squad scale (a
+    # head taller, never a giant). Each army type owns one horizontal row
+    # (cavalry top -> archers -> infantry -> siege) and squads are laid out with
+    # a gap proportional to their own width so rows read by type, never a blob.
+    var tint := Color(1.03, 1.01, 0.98, 1.0) if royal else Color(1.07, 1.01, 0.94, 1.0)
+    var side := -1.0 if royal else 1.0
     var rows := _khiyar_troop_rows(troops)
-    for r_i in rows.size():
+    var n_rows := rows.size()
+    for r_i in n_rows:
         var kind := str(rows[r_i][0])
         var n := int(rows[r_i][1])
-        var w := _khiyar_unit_width(kind) * bu * (0.84 if royal else 0.70)
-        if not royal and (kind == "catapult" or kind == "siege_tower"):
-            w = 116.0 * bu
-        # iso echelon: ranks deeper from the clash step further along the tile
-        # axis (west = up-left for the royal line, east = down-right for the warband)
-        var y_off := (16.0 - float(r_i) * 17.0) if royal else (16.0 + float(r_i) * 17.0)
+        var w := _khiyar_battle_squad_w(kind, royal) * bu
+        var row_y := (float(r_i) - float(n_rows - 1) * 0.5) * 66.0 + 12.0
+        var sx := 150.0
         for k in n:
-            var row_x := front_x - dir_x * (float(r_i) * row_step + float(k) * 54.0)
             var phase := float(r_i) * 0.7 + float(k) * 1.31 + (0.0 if royal else 1.7)
             var spr := _khiyar_unit_frame(kind, "battle", phase) if royal else _khiyar_barb_frame(kind, phase)
-            var base := center + Vector2(row_x, y_off + float(k) * 8.0) * bu
+            var base := center + Vector2(side * sx * bu, row_y * bu)
             items.append({
                 "y": base.y, "base": base, "spr": spr,
                 "w": w, "flip": not royal, "tint": tint, "bob": phase, "cmd": false,
             })
-    # mounted commander / barbarian chief, big, at the front of the formation
-    var lead_x := front_x + dir_x * 30.0
+            sx += _khiyar_battle_squad_w(kind, royal) + 10.0
     if royal:
-        var cmd_base := center + Vector2(lead_x, 26.0) * bu
+        var cmd_base := center + Vector2(side * 60.0 * bu, 12.0 * bu)
         var tmpl := _khiyar_cmd_template(cid) if cid != null else "ardeshir"
         items.append({
             "y": cmd_base.y + 2.0, "base": cmd_base, "spr": KhiyarAssets.commander_march_name(tmpl),
-            "w": 144.0 * bu, "flip": false, "tint": Color(1, 1, 1, 1), "bob": 0.0, "cmd": true, "cid": cid,
+            "w": 82.0 * bu, "flip": false, "tint": Color(1.03, 1.02, 1.0, 1.0), "bob": 0.0, "cmd": true, "cid": cid,
         })
     else:
-        var chief_base := center + Vector2(lead_x, 26.0) * bu
+        var chief_base := center + Vector2(side * 66.0 * bu, 12.0 * bu)
         items.append({
             "y": chief_base.y, "base": chief_base,
             "spr": "barbarian_chief" if KhiyarAssets.has_atlas_sprite("barbarian_chief", _khiyar_weak) else "commander_march_3",
-            "w": 128.0 * bu, "flip": true, "tint": Color(1.20, 1.10, 1.0, 1.0), "bob": 0.5, "cmd": true, "cid": null,
+            "w": 62.0 * bu, "flip": true, "tint": Color(1.10, 1.04, 0.96, 1.0), "bob": 0.5, "cmd": true, "cid": null,
         })
 
 
@@ -1793,29 +1856,42 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         var cy := float(b.get("y", 0)) + 0.5
         # Armies clash just in front of the tile's feature (camp/city art sits
         # behind and above), so both battle lines read clearly.
-        var center := _tile_center_screen(cx, cy) + Vector2(0.0, 26.0 * zoom)
-        if center.x < -320.0 or center.y < -320.0 or center.x > vp.x + 320.0 or center.y > vp.y + 320.0:
+        var center := _tile_center_screen(cx, cy) + Vector2(20.0, 52.0) * zoom
+        if center.x < -340.0 or center.y < -340.0 or center.x > vp.x + 340.0 or center.y > vp.y + 340.0:
             continue
         var round_n := int(b.get("round", 0))
         var skill_on := bool(b.get("skill_round", false)) or (round_n > 0 and round_n % 3 == 0)
-        var bu := minf(zoom, 1.42) * 1.02
+        # pass 05: compact stacked-row formations; cap the scale and keep the
+        # whole clash box on screen, clear of the HUD / minimap panels.
+        var bu := clampf(zoom, 0.9, 1.30)
+        var atk_rows := _khiyar_troop_rows(b.get("attacker", {}))
+        var def_rows := _khiyar_troop_rows(b.get("defender", {}))
+        var max_rows := maxf(float(atk_rows.size()), float(def_rows.size()))
+        var half_w := 284.0 * bu
+        var top_ext := ((max_rows - 1.0) * 33.0 + 86.0) * bu
+        var bot_ext := ((max_rows - 1.0) * 33.0 + 18.0) * bu
+        center.x = clampf(center.x, 8.0 + half_w, vp.x - 8.0 - half_w)
+        center.y = clampf(center.y, 112.0 + top_ext, vp.y - 136.0 - bot_ext)
         var pulse := 0.5 + 0.5 * sin(elapsed * 6.5)
-        # scorched field, warm haze, rolling dust
-        _bsp("scorch", center + Vector2(0, 16.0 * bu), 440.0 * bu, Color(0.86, 0.74, 0.56, 0.40))
-        _bsp("glow", center + Vector2(0, 8.0 * bu), 360.0 * bu, Color(0.72, 0.46, 0.22, 0.13))
-        # warm backlight behind the warband so the dark barbarian frames separate
-        _bsp("glow", center + Vector2(96.0, -26.0) * bu, 200.0 * bu, Color(0.95, 0.62, 0.30, 0.16))
-        for i in 6:
-            var ph := fposmod(elapsed * 0.55 + float(i) * 0.17, 1.0)
-            var ang := float(i) * 1.05
-            var dp := center + Vector2(cos(ang) * (190.0 + ph * 46.0) * bu, sin(ang) * 30.0 * bu + 10.0 * bu - ph * 12.0 * bu)
-            KhiyarAssets.draw_sprite(self, "fx_march_dust", dp, (40.0 + ph * 32.0) * bu, _khiyar_weak, false, Color(1, 1, 1, (1.0 - ph) * 0.26), Vector2(0.5, 0.5))
-        _bsp("ring_gold", center + Vector2(0, 16.0 * bu), (380.0 + pulse * 8.0) * bu, Color(1.0, 0.86, 0.52, 0.10 + pulse * 0.05))
+        var body_h := ((max_rows - 1.0) * 66.0 + 84.0) * bu
+        # soft earth contact shadow under each formation (grounds the armies)
+        _bsp("scorch", center + Vector2(-190.0, 14.0) * bu, 380.0 * bu, Color(0.82, 0.72, 0.56, 0.30))
+        _bsp("scorch", center + Vector2(190.0, 14.0) * bu, 360.0 * bu, Color(0.82, 0.72, 0.56, 0.30))
+        # warm backlights so both armies separate from the terrain
+        _bsp("glow", center + Vector2(-150.0, -body_h * 0.30), 290.0 * bu, Color(0.95, 0.80, 0.50, 0.12))
+        _bsp("glow", center + Vector2(150.0, -body_h * 0.30), 300.0 * bu, Color(0.95, 0.62, 0.30, 0.17))
+        for i in 5:
+            var ph := fposmod(elapsed * 0.5 + float(i) * 0.19, 1.0)
+            var ang := float(i) * 1.25 + 0.4
+            var dp := center + Vector2(cos(ang) * (150.0 + ph * 120.0) * bu, sin(ang) * 0.45 * body_h + 12.0 * bu - ph * 10.0 * bu)
+            KhiyarAssets.draw_sprite(self, "fx_march_dust", dp, (34.0 + ph * 26.0) * bu, _khiyar_weak, false, Color(1, 1, 1, (1.0 - ph) * 0.18), Vector2(0.5, 0.5))
+        # golden ring of the clash sits in the gap between the two front lines
+        _bsp("ring_gold", center + Vector2(0, 12.0 * bu), (120.0 + pulse * 8.0) * bu, Color(1.0, 0.86, 0.52, 0.16 + pulse * 0.08))
         var atk_troops: Dictionary = b.get("attacker", {})
         var def_troops: Dictionary = b.get("defender", {})
         var cid = b.get("commander", null)
-        KhiyarAssets.draw_sprite(self, "banner", center + Vector2(-206.0, 14.0) * bu, 68.0 * bu, _khiyar_weak, false, Color(1, 1, 1, 0.96), Vector2(0.5, 1.0))
-        KhiyarAssets.draw_sprite(self, "banner", center + Vector2(206.0, 14.0) * bu, 64.0 * bu, _khiyar_weak, true, Color(0.74, 0.56, 0.46, 0.96), Vector2(0.5, 1.0))
+        KhiyarAssets.draw_sprite(self, "banner", center + Vector2(-262.0, -50.0) * bu, 54.0 * bu, _khiyar_weak, false, Color(1, 1, 1, 0.96), Vector2(0.5, 1.0))
+        KhiyarAssets.draw_sprite(self, "banner", center + Vector2(262.0, -50.0) * bu, 50.0 * bu, _khiyar_weak, true, Color(0.74, 0.56, 0.46, 0.96), Vector2(0.5, 1.0))
         var items: Array = []
         _khiyar_battle_items(items, center, bu, true, atk_troops, cid, "atk")
         _khiyar_battle_items(items, center, bu, false, def_troops, null, "def")
@@ -1823,32 +1899,32 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         for it in items:
             var base: Vector2 = it["base"]
             var is_cmd: bool = bool(it["cmd"])
-            var bob := absf(sin(elapsed * 8.6 + float(it["bob"]))) * (3.0 if is_cmd else 2.0) * bu
+            var bob := absf(sin(elapsed * 8.6 + float(it["bob"]))) * (2.6 if is_cmd else 1.8) * bu
             if is_cmd:
-                var g_alpha := 0.13 if bool(it["flip"]) == false else 0.08
-                _bsp("glow", base + Vector2(0, -26.0 * bu), 104.0 * bu, Color(0.96, 0.68, 0.28, g_alpha + pulse * 0.04))
+                var g_alpha := 0.15 if bool(it["flip"]) == false else 0.11
+                _bsp("glow", base + Vector2(0, -24.0 * bu), 88.0 * bu, Color(0.96, 0.68, 0.28, g_alpha + pulse * 0.04))
             KhiyarAssets.draw_sprite(self, str(it["spr"]), base + Vector2(0, 8.0 * bu - bob), float(it["w"]), _khiyar_weak, bool(it["flip"]), it["tint"], Vector2(0.5, 1.0))
         # clash line: impacts between the two front lines (fx_battle_impact)
         for c in 2:
             if int(elapsed * 4.0 + float(c) * 1.3) % 2 != 0:
                 continue
             var fl := 0.5 + 0.5 * sin(elapsed * 13.0 + float(c) * 1.7)
-            var meet := center + Vector2((float(c) - 0.5) * 14.0, -4.0 + (float(c) - 0.5) * 22.0) * bu
-            _bsp("slash", meet, (26.0 + fl * 12.0) * bu, Color(1.0, 0.94, 0.72, 0.36 + 0.28 * fl))
-            KhiyarAssets.draw_sprite(self, "fx_battle_impact", meet, (26.0 + fl * 16.0) * bu, _khiyar_weak, false, Color(1, 1, 1, 0.36 + 0.22 * fl), Vector2(0.5, 0.5))
+            var meet := center + Vector2((float(c) - 0.5) * 10.0, 2.0 + (float(c) - 0.5) * 26.0) * bu
+            _bsp("slash", meet, (22.0 + fl * 10.0) * bu, Color(1.0, 0.94, 0.72, 0.34 + 0.26 * fl))
+            KhiyarAssets.draw_sprite(self, "fx_battle_impact", meet, (24.0 + fl * 14.0) * bu, _khiyar_weak, false, Color(1, 1, 1, 0.34 + 0.20 * fl), Vector2(0.5, 0.5))
         # archer volley arcs onto the defender line (fx_arrow_rain)
         if int(atk_troops.get("archer", 0)) > 0:
             var vol := fposmod(elapsed * 0.5, 1.0)
             if vol < 0.8:
                 var va := sin(vol / 0.8 * PI)
-                KhiyarAssets.draw_sprite(self, "fx_arrow_rain", center + Vector2(104.0, -64.0 - vol * 16.0) * bu, 116.0 * bu, _khiyar_weak, false, Color(1, 1, 1, va * 0.55), Vector2(0.5, 0.5))
+                KhiyarAssets.draw_sprite(self, "fx_arrow_rain", center + Vector2(40.0, -body_h * 0.42 - vol * 12.0) * bu, 96.0 * bu, _khiyar_weak, false, Color(1, 1, 1, va * 0.46), Vector2(0.5, 0.5))
         # commander skill: golden lightning burst over the clash + rune ring
         if skill_on:
             var burst := 0.55 + 0.45 * sin(elapsed * 5.2)
-            var fx_c := center + Vector2(0, -30.0 * bu)
-            _bsp("glow", fx_c, (170.0 + burst * 30.0) * bu, Color(1.0, 0.74, 0.26, 0.18 + burst * 0.12))
-            KhiyarAssets.draw_sprite(self, "fx_golden_lightning", fx_c, (176.0 + burst * 28.0) * bu, _khiyar_weak, false, Color(1, 1, 1, 0.55 + burst * 0.35), Vector2(0.5, 0.5))
-            _bsp("ring_gold", center + Vector2(0, 12.0 * bu), (300.0 + burst * 26.0) * bu, Color(1.0, 0.92, 0.66, 0.36 + burst * 0.20))
+            var fx_c := center + Vector2(0, -body_h * 0.36)
+            _bsp("glow", fx_c, (150.0 + burst * 26.0) * bu, Color(1.0, 0.74, 0.26, 0.16 + burst * 0.10))
+            KhiyarAssets.draw_sprite(self, "fx_golden_lightning", fx_c, (154.0 + burst * 26.0) * bu, _khiyar_weak, false, Color(1, 1, 1, 0.50 + burst * 0.32), Vector2(0.5, 0.5))
+            _bsp("ring_gold", center + Vector2(0, 12.0 * bu), 190.0 * bu, Color(1.0, 0.92, 0.66, 0.34 + burst * 0.18))
         # The royal commander rides at the front of the battle formation; no
         # floating portrait medallion above the clash.
 
@@ -1869,7 +1945,11 @@ func _draw_camp_status(vp: Vector2, lod: int) -> void:
             if lod == 0:
                 for i in 2:
                     var ph := fposmod(elapsed * 0.25 + float(i) * 0.5, 1.0)
-                    _bsp("dust", center + Vector2(4.0, -24.0 - ph * 28.0) * zoom, (18.0 + ph * 14.0) * zoom, Color(0.55, 0.56, 0.62, (1.0 - ph) * 0.6))
+                    var dcol := Color(0.55, 0.56, 0.62, (1.0 - ph) * 0.6)
+                    if _khiyar_mode:
+                        # thin smoke rising from the razed camp ruins
+                        dcol = Color(0.30, 0.28, 0.26, (1.0 - ph) * 0.42)
+                    _bsp("dust", center + Vector2(4.0, -24.0 - ph * 28.0) * zoom, (18.0 + ph * 14.0) * zoom, dcol)
         elif total < max_t:
             var bw := 46.0 * zoom
             var bp := center + Vector2(-bw * 0.5, 12.0 * zoom)
@@ -2220,8 +2300,21 @@ func _draw_khiyar_territory_borders(vp: Vector2) -> void:
             draw_set_transform(pos + Vector2(0.0, 6.0 * zoom), sway, Vector2.ONE)
             KhiyarAssets.draw_sprite(self, spr, Vector2.ZERO, 40.0 * zoom, _khiyar_weak, false, Color(1, 1, 1, 0.96), Vector2(0.5, 1.0))
             draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-        else:
+        elif spr == "border_emblem":
             KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 10.0 * zoom), 58.0 * zoom, _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+        else:
+            # pass 05: wall corner / watch post / realm gate standing on the
+            # frontier, with gentle flag sway so the border feels alive.
+            var w_prop := 66.0
+            if spr == "border_gate":
+                w_prop = 84.0
+            elif spr == "border_post":
+                w_prop = 62.0
+            var sway2 := sin(elapsed * 1.6 + pos.x * 0.012 + pos.y * 0.007) * 0.028
+            var bob2 := sin(elapsed * 1.3 + pos.x * 0.02) * 0.9 * zoom
+            draw_set_transform(pos + Vector2(0.0, 9.0 * zoom + bob2), sway2, Vector2.ONE)
+            KhiyarAssets.draw_sprite(self, spr, Vector2.ZERO, w_prop * zoom, _khiyar_weak, false, Color(1.02, 1.0, 0.94, 1), Vector2(0.5, 1.0))
+            draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_tile_outline(tile: Vector2i, color: Color, width: float) -> void:

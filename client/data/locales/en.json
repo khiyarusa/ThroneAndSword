@@ -240,7 +240,7 @@
   "cmd.talent.2.name": "Lion Heart",
   "cmd.talent.2.desc": "Raises troop health by 8%.",
   "cmd.talent.3.name": "Swift Advance",
-  "cmd.talent.3.desc": "Raises march speed by 5% and command capacity by 10%.",
+  "cmd.talent.3.desc": "March speed +5%, command capacity +10%.",
   "cmd.stars": "Stars",
   "map.send_march": "Send march",
   "map.march_sent": "The army left the gate; watch the march and battle on the map.",

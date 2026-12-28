@@ -22,82 +22,10 @@
   "borders": [
     {
       "alliance": "Lions",
-      "sprite": "border_post",
-      "x": 14.5,
-      "y": 33.5
-    },
-    {
-      "alliance": "Lions",
-      "sprite": "ribbon_crimson",
-      "x": 24.5,
-      "y": 15.5
-    },
-    {
-      "alliance": "Lions",
-      "sprite": "border_corner",
-      "x": 15.5,
-      "y": 39.5
-    },
-    {
-      "alliance": "Lions",
-      "sprite": "border_post",
-      "x": 11.5,
-      "y": 8.5
-    },
-    {
-      "alliance": "Lions",
-      "sprite": "ribbon_crimson",
-      "x": 7.5,
-      "y": 10.5
-    },
-    {
-      "alliance": "Lions",
-      "sprite": "border_post",
-      "x": 6.5,
-      "y": 4.5
-    },
-    {
-      "alliance": "Lions",
       "sprite": "border_emblem",
       "x": 23.5,
       "y": 15.5,
       "emblem": true
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "border_post",
-      "x": 17.5,
-      "y": 5.5
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "ribbon_turquoise",
-      "x": 26.5,
-      "y": 8.5
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "border_corner",
-      "x": 13.5,
-      "y": 7.5
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "border_post",
-      "x": 12.5,
-      "y": 1.5
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "ribbon_turquoise",
-      "x": 32.5,
-      "y": 5.5
-    },
-    {
-      "alliance": "Eagles",
-      "sprite": "border_post",
-      "x": 16.5,
-      "y": 21.5
     },
     {
       "alliance": "Eagles",
@@ -108,82 +36,10 @@
     },
     {
       "alliance": "Sun Shield",
-      "sprite": "border_post",
-      "x": 19.5,
-      "y": 24.5
-    },
-    {
-      "alliance": "Sun Shield",
-      "sprite": "ribbon_gold",
-      "x": 22.5,
-      "y": 16.5
-    },
-    {
-      "alliance": "Sun Shield",
-      "sprite": "border_corner",
-      "x": 32.5,
-      "y": 24.5
-    },
-    {
-      "alliance": "Sun Shield",
-      "sprite": "border_post",
-      "x": 26.5,
-      "y": 14.5
-    },
-    {
-      "alliance": "Sun Shield",
-      "sprite": "ribbon_gold",
-      "x": 12.5,
-      "y": 27.5
-    },
-    {
-      "alliance": "Sun Shield",
-      "sprite": "border_post",
-      "x": 8.5,
-      "y": 29.5
-    },
-    {
-      "alliance": "Sun Shield",
       "sprite": "border_emblem",
       "x": 35.5,
       "y": 22.5,
       "emblem": true
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "border_post",
-      "x": 23.5,
-      "y": 22.5
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "ribbon_crimson",
-      "x": 8.5,
-      "y": 36.5
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "border_corner",
-      "x": 31.5,
-      "y": 31.5
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "border_post",
-      "x": 33.5,
-      "y": 37.5
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "ribbon_crimson",
-      "x": 2.5,
-      "y": 32.5
-    },
-    {
-      "alliance": "Crown",
-      "sprite": "border_post",
-      "x": 3.5,
-      "y": 38.5
     },
     {
       "alliance": "Crown",
@@ -194,46 +50,190 @@
     },
     {
       "alliance": "Star",
-      "sprite": "border_post",
-      "x": 24.5,
-      "y": 21.5
-    },
-    {
-      "alliance": "Star",
-      "sprite": "ribbon_turquoise",
-      "x": 31.5,
-      "y": 11.5
-    },
-    {
-      "alliance": "Star",
-      "sprite": "border_corner",
-      "x": 30.5,
-      "y": 25.5
-    },
-    {
-      "alliance": "Star",
-      "sprite": "border_post",
-      "x": 37.5,
-      "y": 15.5
-    },
-    {
-      "alliance": "Star",
-      "sprite": "ribbon_turquoise",
-      "x": 36.5,
-      "y": 9.5
-    },
-    {
-      "alliance": "Star",
-      "sprite": "border_post",
-      "x": 7.5,
-      "y": 16.5
-    },
-    {
-      "alliance": "Star",
       "sprite": "border_emblem",
       "x": 26.5,
       "y": 20.5,
       "emblem": true
+    },
+    {
+      "sprite": "border_post",
+      "x": 11.0,
+      "y": 32.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 12.0,
+      "y": 0.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 12.0,
+      "y": 31.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 14.0,
+      "y": 0.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 14.0,
+      "y": 17.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 14.0,
+      "y": 18.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 15.0,
+      "y": 1.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 15.0,
+      "y": 18.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 16.0,
+      "y": 40.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 17.0,
+      "y": 3.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 17.0,
+      "y": 22.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 18.0,
+      "y": 23.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 18.0,
+      "y": 40.0
+    },
+    {
+      "sprite": "border_post",
+      "x": 24.0,
+      "y": 40.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 1.0,
+      "y": 33.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 5.0,
+      "y": 11.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 8.0,
+      "y": 4.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 11.0,
+      "y": 4.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 16.0,
+      "y": 6.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 19.0,
+      "y": 21.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 22.0,
+      "y": 21.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 25.0,
+      "y": 13.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 27.0,
+      "y": 7.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 28.0,
+      "y": 36.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 32.0,
+      "y": 8.0
+    },
+    {
+      "sprite": "border_corner",
+      "x": 34.0,
+      "y": 32.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 8.5,
+      "y": 11.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 17.5,
+      "y": 20.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 14.0,
+      "y": 7.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 29.5,
+      "y": 9.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 35.0,
+      "y": 18.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 11.0,
+      "y": 27.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 30.5,
+      "y": 31.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 5.0,
+      "y": 32.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 7.0,
+      "y": 15.0
+    },
+    {
+      "sprite": "border_gate",
+      "x": 34.5,
+      "y": 15.0
     }
   ]
 }
