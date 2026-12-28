@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Capture real fa/en shell screenshots from the running Godot client.
-# Usage: scripts/capture_screenshots.sh [out_dir] [sim|gate]
+# Usage: scripts/capture_screenshots.sh [out_dir] [shell|sim|gate|map|city|citylive|commanderslive|battle|alliancelive|march]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-$ROOT/screenshots/stage-00}"
@@ -98,6 +98,46 @@ if [ "$SCREEN_MODE" = "battle" ]; then
       exit 1
     fi
     test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
+  done
+  exit 0
+fi
+
+if [ "$SCREEN_MODE" = "march" ]; then
+  SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
+  if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
+  for lang in fa en; do
+    PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+    DB_PATH="$(mktemp /tmp/tns_march_XXXXXX.sqlite)"
+    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=900 > /tmp/tns_march_server.log 2>&1 &
+    SERVER_PID=$!
+    for _ in $(seq 1 50); do
+      grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log 2>/dev/null && break
+      sleep 0.1
+    done
+    grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log || { echo "server failed to start" >&2; exit 1; }
+    for focus in city mid; do
+      target="$OUT_DIR/${lang}_march_${focus}.png"
+      set +e
+      output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
+        "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
+        -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
+        --gate-user="march_${lang}_${focus}" --gate-pass="sword-of-royal" --gate-action=register \
+        --map-march=camp --map-focus="$focus" --map-wait=0.05 --shot="$target" 2>&1)"
+      status=$?
+      set -e
+      echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
+      if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
+        echo "march screenshot failed lang=$lang focus=$focus" >&2
+        echo "$output" | tail -20 >&2
+        exit 1
+      fi
+      test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
+    done
+    kill "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null || true
+    SERVER_PID=""
+    rm -f "$DB_PATH"
+    DB_PATH=""
   done
   exit 0
 fi
