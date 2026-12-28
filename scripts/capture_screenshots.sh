@@ -83,7 +83,7 @@ if [ "$SCREEN_MODE" = "battle" ]; then
       "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
       -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
       --gate-user="bat_${lang}" --gate-pass="sword-of-royal" --gate-action=register \
-      --map-march=camp --map-wait-battle --map-wait=0.05 --shot="$target" 2>&1)"
+      --map-march=camp --map-wait-battle --map-focus=battle --map-wait=0.05 --shot="$target" 2>&1)"
     status=$?
     set -e
     kill "$SERVER_PID" 2>/dev/null || true
@@ -105,19 +105,21 @@ fi
 if [ "$SCREEN_MODE" = "march" ]; then
   SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
   if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
+  # Fresh server/db per shot: both focuses must see the same first march to camp 1
+  # (a shared db left camp 1 defeated for the second focus, so no column was sent).
   for lang in fa en; do
-    PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
-    DB_PATH="$(mktemp /tmp/tns_march_XXXXXX.sqlite)"
-    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=200 > /tmp/tns_march_server.log 2>&1 &
-    SERVER_PID=$!
-    for _ in $(seq 1 50); do
-      grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log 2>/dev/null && break
-      sleep 0.1
-    done
-    grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log || { echo "server failed to start" >&2; exit 1; }
     for focus in city mid; do
-      wait_s="0.05"
-      if [ "$focus" = "mid" ]; then wait_s="2.4"; fi
+      wait_s="0.55"
+      if [ "$focus" = "mid" ]; then wait_s="1.05"; fi
+      PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+      DB_PATH="$(mktemp /tmp/tns_march_XXXXXX.sqlite)"
+      "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=200 > /tmp/tns_march_server.log 2>&1 &
+      SERVER_PID=$!
+      for _ in $(seq 1 50); do
+        grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log 2>/dev/null && break
+        sleep 0.1
+      done
+      grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log || { echo "server failed to start" >&2; exit 1; }
       target="$OUT_DIR/${lang}_march_${focus}.png"
       set +e
       output="$(xvfb-run -a -s "-screen 0 1280x720x24" \
@@ -127,6 +129,11 @@ if [ "$SCREEN_MODE" = "march" ]; then
         --map-march=camp --map-focus="$focus" --map-wait="$wait_s" --shot="$target" 2>&1)"
       status=$?
       set -e
+      kill "$SERVER_PID" 2>/dev/null || true
+      wait "$SERVER_PID" 2>/dev/null || true
+      SERVER_PID=""
+      rm -f "$DB_PATH"
+      DB_PATH=""
       echo "$output" | grep -E "SCREENSHOT_SAVED|SCRIPT ERROR|Failed to load" || true
       if [ "$status" -ne 0 ] || ! grep -q "SCREENSHOT_SAVED" <<<"$output"; then
         echo "march screenshot failed lang=$lang focus=$focus" >&2
@@ -135,11 +142,6 @@ if [ "$SCREEN_MODE" = "march" ]; then
       fi
       test -s "$target" || { echo "screenshot missing: $target" >&2; exit 1; }
     done
-    kill "$SERVER_PID" 2>/dev/null || true
-    wait "$SERVER_PID" 2>/dev/null || true
-    SERVER_PID=""
-    rm -f "$DB_PATH"
-    DB_PATH=""
   done
   exit 0
 fi

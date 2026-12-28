@@ -324,7 +324,7 @@ var city_training_title: Label
 var city_train_buttons: Dictionary = {}
 var city_training_queue_label: Label
 var cmd_equip_title: Label
-var cmd_equip_box: HBoxContainer
+var cmd_equip_box: VBoxContainer
 var cmd_equip_labels: Dictionary = {}
 var cmd_equip_buttons: Dictionary = {}
 var ally_tech_title: Label
@@ -740,24 +740,36 @@ func _handle_cli() -> void:
                         await _city_sync_async()
                     else:
                         await get_tree().create_timer(0.18).timeout
+                    if map_view != null and map_focus == "battle":
+                        # Capture aid: centre the camera on the live battle at a
+                        # readable zoom so both battle lines are visible.
+                        var blist: Array = sim_data.get("battles", [])
+                        if blist.size() > 0 and blist[0] is Dictionary:
+                            var bx := float(blist[0].get("x", 0)) + 0.5
+                            var by := float(blist[0].get("y", 0)) + 0.5
+                            map_view.cam_iso = Vector2((bx - by) * 64.0, (bx + by + 1.0) * 32.0)
+                            map_view.cam_iso.y -= 44.0
+                            map_view.zoom = 1.7
+                            map_view.queue_redraw()
                 elif map_wait > 0.0:
                     await get_tree().create_timer(map_wait).timeout
                     await _city_sync_async()
-                    if map_view != null and sent_ok and map_focus == "mid":
-                        # Capture aid: keep the mid-route frame centred on the column.
+                    if map_view != null and sent_ok and (map_focus == "mid" or map_focus == "city"):
+                        # Capture aid: follow the marching column. The mounted
+                        # commander sits right-of-centre so the troop rows, banner
+                        # and dust trail behind the front stay in frame.
                         for m in map_view.live_marches:
                             if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
                                 continue
                             var fd: Dictionary = m.get("from", {})
                             var td: Dictionary = m.get("to", {})
                             var recv := float(m.get("recv_at", map_view.elapsed))
-                            var fprog := clampf((map_view.elapsed - recv) / 0.75, 0.0, 1.0)
+                            var fprog := 1.0 if CaptureFreeze.enabled else clampf((map_view.elapsed - recv) / 0.75, 0.0, 1.0)
                             var prog := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog) / 1000.0
                             var pf := Vector2(float(fd.get("x", 0)) + 0.5, float(fd.get("y", 0)) + 0.5).lerp(
                                 Vector2(float(td.get("x", 0)) + 0.5, float(td.get("y", 0)) + 0.5), clampf(prog, 0.0, 1.0))
-                            map_view.cam_iso = Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0)
-                            map_view.cam_iso.y -= 30.0
-                            map_view.zoom = 1.45
+                            map_view.zoom = 1.5
+                            map_view.cam_iso = Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0) - Vector2(58.0, 56.0) / map_view.zoom
                             map_view.queue_redraw()
                             break
             if playtest_battle:
@@ -1131,15 +1143,33 @@ func _roundify(btn: Button) -> void:
     btn.add_theme_font_size_override("font_size", 18)
 
 
+func _khiyar_button_styles(ui_name: String, pad_h: int = 22, pad_v: int = 8) -> Dictionary:
+    var out := {}
+    for pair in [["normal", Color(1.0, 1.0, 1.0, 1.0)],
+            ["hover", Color(1.14, 1.08, 1.0, 1.0)],
+            ["pressed", Color(0.86, 0.82, 0.78, 1.0)],
+            ["disabled", Color(0.56, 0.54, 0.52, 1.0)]]:
+        var sb := KhiyarAssets.ui9_style(ui_name, 34, 34, 16, 16, pad_h, pad_v)
+        sb.modulate_color = pair[1]
+        out[pair[0]] = sb
+    return out
+
+
 func _build_theme(rtl: bool) -> Theme:
     var th := Theme.new()
     var ui_font := _font("fa_ui" if rtl else "en_ui")
     th.default_font = ui_font
     th.default_font_size = 18
-    th.set_stylebox("normal", "Button", _texture_style("res://assets/theme/button_gold.png", 20, 16, 9))
-    th.set_stylebox("hover", "Button", _texture_style("res://assets/theme/button_gold_hover.png", 20, 16, 9))
-    th.set_stylebox("pressed", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
-    th.set_stylebox("disabled", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
+    if _menu_ui9_ok("btn_crimson"):
+        # Khiyar 9-slice button (crimson gem button; hover/pressed via modulate).
+        var bs := _khiyar_button_styles("btn_crimson")
+        for st_name in bs:
+            th.set_stylebox(st_name, "Button", bs[st_name])
+    else:
+        th.set_stylebox("normal", "Button", _texture_style("res://assets/theme/button_gold.png", 20, 16, 9))
+        th.set_stylebox("hover", "Button", _texture_style("res://assets/theme/button_gold_hover.png", 20, 16, 9))
+        th.set_stylebox("pressed", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
+        th.set_stylebox("disabled", "Button", _texture_style("res://assets/theme/button_gold_pressed.png", 20, 16, 9))
     th.set_stylebox("focus", "Button", StyleBoxEmpty.new())
     th.set_stylebox("panel", "PanelContainer", _texture_style("res://assets/theme/panel_royal.png", 26, 16, 12))
     th.set_stylebox("panel", "Panel", _texture_style("res://assets/theme/panel_royal.png", 26, 14, 10))
@@ -1428,7 +1458,7 @@ func _build_ui() -> void:
 
     top_bar = HBoxContainer.new()
     top_bar.name = "TopBar"
-    top_bar.add_theme_constant_override("separation", 14)
+    top_bar.add_theme_constant_override("separation", 10 if _menu_ui9_ok("btn_crimson") else 14)
     top_margin.add_child(top_bar)
 
     stage_badge = Label.new()
@@ -1487,6 +1517,13 @@ func _build_ui() -> void:
     settings_button.focus_mode = Control.FOCUS_NONE
     settings_button.pressed.connect(open_settings)
     top_bar.add_child(settings_button)
+    if _menu_ui9_ok("btn_crimson"):
+        # Khiyar gem buttons have wider framed ends: smaller nav labels keep
+        # every shell nav button label fully inside its frame.
+        for nav_btn in [alliance_button, commanders_button, city_button, map_button,
+                chronicle_button, court_button, language_button_top, settings_button]:
+            nav_btn.add_theme_font_size_override("font_size", 15)
+            nav_btn.clip_text = false
 
     # Center composition
     var center := CenterContainer.new()
@@ -1624,8 +1661,12 @@ func _build_hud() -> void:
     hud_bar_panel.offset_left = 16
     hud_bar_panel.offset_right = -16
     hud_bar_panel.offset_top = 6
-    hud_bar_panel.offset_bottom = 58
-    hud_bar_panel.add_theme_stylebox_override("panel", _texture_style("res://assets/theme/hud_bar.png", 24, 18, 4))
+    hud_bar_panel.offset_bottom = 66 if _menu_ui9_ok("panel_bar") else 58
+    if _menu_ui9_ok("panel_bar"):
+        # Khiyar panel_bar caps are 44px: content margins must clear the frame.
+        hud_bar_panel.add_theme_stylebox_override("panel", KhiyarAssets.ui9_style("panel_bar", 44, 44, 20, 20, 46, 7))
+    else:
+        hud_bar_panel.add_theme_stylebox_override("panel", _texture_style("res://assets/theme/hud_bar.png", 24, 18, 4))
     hud_bar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(hud_bar_panel)
     var hrow := HBoxContainer.new()
@@ -1634,20 +1675,23 @@ func _build_hud() -> void:
     hrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hud_bar_panel.add_child(hrow)
     hud_avatar_frame = TextureRect.new()
-    hud_avatar_frame.texture = _tex("res://assets/theme/avatar_frame.png")
-    hud_avatar_frame.custom_minimum_size = Vector2(40, 40)
+    if _menu_ui9_ok("avatar_ring"):
+        hud_avatar_frame.texture = KhiyarAssets.ui9_texture("avatar_ring")
+    else:
+        hud_avatar_frame.texture = _tex("res://assets/theme/avatar_frame.png")
+    hud_avatar_frame.custom_minimum_size = Vector2(46, 46) if _menu_ui9_ok("avatar_ring") else Vector2(40, 40)
     hud_avatar_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     hud_avatar_frame.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     hud_avatar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hrow.add_child(hud_avatar_frame)
     var pcol := VBoxContainer.new()
-    pcol.add_theme_constant_override("separation", 0)
+    pcol.add_theme_constant_override("separation", 1)
     pcol.custom_minimum_size = Vector2(330, 0)
     pcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hrow.add_child(pcol)
     hud_player_name = Label.new()
     hud_player_name.add_theme_color_override("font_color", _color("parchment_200"))
-    hud_player_name.add_theme_font_size_override("font_size", 14)
+    hud_player_name.add_theme_font_size_override("font_size", 13)
     hud_player_name.clip_text = false
     pcol.add_child(hud_player_name)
     var prow := HBoxContainer.new()
@@ -1661,7 +1705,7 @@ func _build_hud() -> void:
     prow.add_child(picon)
     hud_power_label = Label.new()
     hud_power_label.add_theme_color_override("font_color", _color("gold_400"))
-    hud_power_label.add_theme_font_size_override("font_size", 13)
+    hud_power_label.add_theme_font_size_override("font_size", 12)
     prow.add_child(hud_power_label)
     var vicon := TextureRect.new()
     vicon.texture = _icon_tex("icon_vip")
@@ -1671,7 +1715,7 @@ func _build_hud() -> void:
     prow.add_child(vicon)
     hud_vip_label = Label.new()
     hud_vip_label.add_theme_color_override("font_color", _color("turquoise_400"))
-    hud_vip_label.add_theme_font_size_override("font_size", 13)
+    hud_vip_label.add_theme_font_size_override("font_size", 12)
     prow.add_child(hud_vip_label)
     var sp := Control.new()
     sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2170,7 +2214,18 @@ func _make_progress_bar(fill: Color) -> ProgressBar:
     bar.max_value = 1.0
     bar.value = 0.0
     bar.show_percentage = false
-    bar.custom_minimum_size = Vector2(0, 8)
+    bar.custom_minimum_size = Vector2(0, 16 if _menu_ui9_ok("bar_slot") else 8)
+    if _menu_ui9_ok("bar_slot"):
+        bar.add_theme_stylebox_override("background", KhiyarAssets.ui9_style("bar_slot", 44, 44, 8, 8, 2, 2))
+        var kfg := StyleBoxFlat.new()
+        kfg.bg_color = fill
+        kfg.set_corner_radius_all(3)
+        kfg.content_margin_left = 5
+        kfg.content_margin_right = 5
+        kfg.content_margin_top = 5
+        kfg.content_margin_bottom = 5
+        bar.add_theme_stylebox_override("fill", kfg)
+        return bar
     var bg := StyleBoxFlat.new()
     bg.bg_color = Color(0.03, 0.06, 0.10, 0.95)
     bg.set_corner_radius_all(4)
@@ -2182,7 +2237,12 @@ func _make_progress_bar(fill: Color) -> ProgressBar:
     return bar
 
 
-func _small_panel_style(border: Color) -> StyleBoxFlat:
+func _small_panel_style(border: Color) -> StyleBox:
+    if _menu_ui9_ok("panel_card"):
+        # panel_card's baked gold frame is ~16px thick: keep text off it.
+        var sb := KhiyarAssets.ui9_style("panel_card", 24, 24, 16, 16, 20, 11)
+        sb.modulate_color = Color(1.08, 1.03, 0.95) if border == _color("gold_400") else Color(0.84, 0.84, 0.86)
+        return sb
     var box := StyleBoxFlat.new()
     box.bg_color = Color(0.07, 0.13, 0.20, 0.72)
     box.border_color = border
@@ -2466,7 +2526,7 @@ func _build_map_overlay() -> void:
 
     var title_panel := PanelContainer.new()
     title_panel.name = "MapTitlePanel"
-    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    title_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(title_panel)
     var title_col := VBoxContainer.new()
     title_col.add_theme_constant_override("separation", 0)
@@ -2489,7 +2549,7 @@ func _build_map_overlay() -> void:
 
     var metrics_panel := PanelContainer.new()
     metrics_panel.name = "MapMetricsPanel"
-    metrics_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    metrics_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(metrics_panel)
     var metrics_col := VBoxContainer.new()
     metrics_col.add_theme_constant_override("separation", 0)
@@ -2507,7 +2567,7 @@ func _build_map_overlay() -> void:
 
     var controls_panel := PanelContainer.new()
     controls_panel.name = "MapControlsPanel"
-    controls_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    controls_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(controls_panel)
     var controls_row := HBoxContainer.new()
     controls_row.name = "MapControlsRow"
@@ -2545,7 +2605,8 @@ func _build_map_overlay() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -142
+    bottom_margin.offset_top = -126 if _menu_ui9_ok("panel_big") else -142
+    bottom_margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     bottom_margin.add_theme_constant_override("margin_left", 24)
     bottom_margin.add_theme_constant_override("margin_right", 24)
@@ -2663,8 +2724,33 @@ func _build_map_overlay() -> void:
     _wire_button_motion(map_overlay)
 
 
-func _map_hud_style() -> StyleBoxTexture:
+func _menu_ui9_ok(ui_name: String) -> bool:
+    return _khiyar_mode and KhiyarAssets.ui9_available(ui_name)
+
+
+func _panel_bar_style(pad_h: int = 16, pad_v: int = 7) -> StyleBox:
+    # Khiyar 9-slice HUD bar (top title / resource / close strips).
+    if _menu_ui9_ok("panel_bar"):
+        return KhiyarAssets.ui9_style("panel_bar", 44, 44, 20, 20, pad_h, pad_v)
     return _texture_style("res://assets/theme/panel_royal.png", 26, 14, 9)
+
+
+func _panel_big_style(pad_h: int = 30, pad_v: int = 14) -> StyleBox:
+    # Khiyar 9-slice large panel (bottom bars, rosters, detail panels).
+    # The baked art carries ~16px transparent padding plus a gold frame: keep
+    # content margins clear of the visible border.
+    if _menu_ui9_ok("panel_big"):
+        return KhiyarAssets.ui9_style("panel_big", 44, 44, 20, 20, pad_h, pad_v)
+    return _texture_style("res://assets/theme/panel_royal.png", 26, 14, 9)
+
+
+func _map_hud_style() -> StyleBox:
+    return _panel_big_style()
+
+
+func _map_title_style() -> StyleBox:
+    # Khiyar panel_bar caps are 44px wide: keep content clear of the frame.
+    return _panel_bar_style(46, 6)
 
 
 func _on_map_tile_selected(tile: Vector2i) -> void:
@@ -3099,11 +3185,11 @@ func _build_city_overlay() -> void:
     top_margin.anchor_right = 1.0
     top_margin.anchor_top = 0.0
     top_margin.anchor_bottom = 0.0
-    top_margin.offset_bottom = 92
+    top_margin.offset_bottom = 108
     top_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     top_margin.add_theme_constant_override("margin_left", 24)
     top_margin.add_theme_constant_override("margin_right", 24)
-    top_margin.add_theme_constant_override("margin_top", 16)
+    top_margin.add_theme_constant_override("margin_top", 14)
     city_overlay.add_child(top_margin)
 
     var top_row := HBoxContainer.new()
@@ -3113,7 +3199,7 @@ func _build_city_overlay() -> void:
     top_margin.add_child(top_row)
 
     var title_panel := PanelContainer.new()
-    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    title_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(title_panel)
     var title_col := VBoxContainer.new()
     title_col.add_theme_constant_override("separation", 0)
@@ -3136,7 +3222,9 @@ func _build_city_overlay() -> void:
 
     var res_panel := PanelContainer.new()
     res_panel.name = "CityResourcesPanel"
-    res_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    # Resource stores strip: narrower side margins (the panel_bar caps carry
+    # transparent padding) and taller vertical margins so the title clears the frame.
+    res_panel.add_theme_stylebox_override("panel", _panel_bar_style(34, 12))
     top_row.add_child(res_panel)
     var res_col := VBoxContainer.new()
     res_col.add_theme_constant_override("separation", 2)
@@ -3145,14 +3233,16 @@ func _build_city_overlay() -> void:
     city_resources_title.name = "CityResourcesTitle"
     city_resources_title.add_theme_color_override("font_color", _color("gold_500"))
     city_resources_title.add_theme_font_size_override("font_size", 12)
+    city_resources_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    city_resources_title.set_meta("align_center", true)
     res_col.add_child(city_resources_title)
     var res_row := HBoxContainer.new()
     res_row.name = "CityResourcesRow"
-    res_row.add_theme_constant_override("separation", 12)
+    res_row.add_theme_constant_override("separation", 8)
     res_col.add_child(res_row)
     for kind in ["food", "wood", "stone", "gold"]:
         var chip := HBoxContainer.new()
-        chip.add_theme_constant_override("separation", 5)
+        chip.add_theme_constant_override("separation", 4)
         res_row.add_child(chip)
         var ric := TextureRect.new()
         ric.texture = _icon_tex("icon_" + kind)
@@ -3170,13 +3260,13 @@ func _build_city_overlay() -> void:
         chip_col.add_child(rn)
         var ra := Label.new()
         ra.add_theme_color_override("font_color", _color("gold_400"))
-        ra.add_theme_font_size_override("font_size", 18)
+        ra.add_theme_font_size_override("font_size", 17)
         chip_col.add_child(ra)
         city_res_name[kind] = rn
         city_res_amount[kind] = ra
 
     var close_panel := PanelContainer.new()
-    close_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    close_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(close_panel)
     city_close_button = Button.new()
     city_close_button.name = "CityCloseButton"
@@ -3191,7 +3281,8 @@ func _build_city_overlay() -> void:
     bottom_margin.anchor_right = 1.0
     bottom_margin.anchor_top = 1.0
     bottom_margin.anchor_bottom = 1.0
-    bottom_margin.offset_top = -216
+    bottom_margin.offset_top = -158 if _menu_ui9_ok("panel_big") else -216
+    bottom_margin.grow_vertical = Control.GROW_DIRECTION_BEGIN
     bottom_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
     bottom_margin.add_theme_constant_override("margin_left", 24)
     bottom_margin.add_theme_constant_override("margin_right", 24)
@@ -3207,42 +3298,42 @@ func _build_city_overlay() -> void:
     bottom_panel.add_child(bottom_row)
     var sel_col := VBoxContainer.new()
     sel_col.name = "CitySelectedCol"
-    sel_col.custom_minimum_size = Vector2(400, 0)
-    sel_col.add_theme_constant_override("separation", 2)
+    sel_col.custom_minimum_size = Vector2(380 if _menu_ui9_ok("panel_big") else 400, 0)
+    sel_col.add_theme_constant_override("separation", 1)
     bottom_row.add_child(sel_col)
     city_sel_name = Label.new()
     city_sel_name.name = "CitySelectedName"
     city_sel_name.add_theme_color_override("font_color", _color("gold_400"))
-    city_sel_name.add_theme_font_size_override("font_size", 18)
+    city_sel_name.add_theme_font_size_override("font_size", 17)
     sel_col.add_child(city_sel_name)
     city_sel_detail = Label.new()
     city_sel_detail.name = "CitySelectedDetail"
     city_sel_detail.add_theme_color_override("font_color", _color("parchment_200"))
-    city_sel_detail.add_theme_font_size_override("font_size", 13)
+    city_sel_detail.add_theme_font_size_override("font_size", 12)
     sel_col.add_child(city_sel_detail)
     city_sel_prod = Label.new()
     city_sel_prod.name = "CitySelectedProd"
     city_sel_prod.add_theme_color_override("font_color", _color("sandstone_400"))
-    city_sel_prod.add_theme_font_size_override("font_size", 13)
+    city_sel_prod.add_theme_font_size_override("font_size", 12)
     sel_col.add_child(city_sel_prod)
     city_cost_label = Label.new()
     city_cost_label.name = "CityCostLabel"
     city_cost_label.add_theme_color_override("font_color", _color("gold_500"))
-    city_cost_label.add_theme_font_size_override("font_size", 12)
+    city_cost_label.add_theme_font_size_override("font_size", 11)
     city_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     sel_col.add_child(city_cost_label)
     city_sel_bar = _make_progress_bar(_color("gold_500"))
-    city_sel_bar.custom_minimum_size = Vector2(0, 10)
+    city_sel_bar.custom_minimum_size = Vector2(0, 14 if _menu_ui9_ok("bar_slot") else 10)
     sel_col.add_child(city_sel_bar)
     city_build_queue_label = Label.new()
     city_build_queue_label.name = "CityBuildQueueLabel"
     city_build_queue_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    city_build_queue_label.add_theme_font_size_override("font_size", 11)
+    city_build_queue_label.add_theme_font_size_override("font_size", 10)
     city_build_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     sel_col.add_child(city_build_queue_label)
     city_training_title = Label.new()
     city_training_title.add_theme_color_override("font_color", _color("gold_500"))
-    city_training_title.add_theme_font_size_override("font_size", 12)
+    city_training_title.add_theme_font_size_override("font_size", 11)
     city_training_title.visible = false
     sel_col.add_child(city_training_title)
     city_training_row = HBoxContainer.new()
@@ -3259,7 +3350,7 @@ func _build_city_overlay() -> void:
         city_train_buttons[arm] = tb
     city_training_queue_label = Label.new()
     city_training_queue_label.add_theme_color_override("font_color", _color("text_muted"))
-    city_training_queue_label.add_theme_font_size_override("font_size", 11)
+    city_training_queue_label.add_theme_font_size_override("font_size", 10)
     city_training_queue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_training_queue_label.visible = false
     sel_col.add_child(city_training_queue_label)
@@ -3270,13 +3361,14 @@ func _build_city_overlay() -> void:
     bottom_row.add_child(action_col)
     city_upgrade_button = Button.new()
     city_upgrade_button.name = "CityUpgradeButton"
-    city_upgrade_button.custom_minimum_size = Vector2(180, 40)
+    city_upgrade_button.custom_minimum_size = Vector2(184, 36)
     city_upgrade_button.focus_mode = Control.FOCUS_NONE
+    city_upgrade_button.add_theme_font_size_override("font_size", 15)
     city_upgrade_button.pressed.connect(_on_city_upgrade_pressed)
     action_col.add_child(city_upgrade_button)
     city_move_button = Button.new()
     city_move_button.name = "CityMoveButton"
-    city_move_button.custom_minimum_size = Vector2(180, 32)
+    city_move_button.custom_minimum_size = Vector2(184, 28)
     city_move_button.focus_mode = Control.FOCUS_NONE
     city_move_button.add_theme_font_size_override("font_size", 12)
     city_move_button.pressed.connect(_on_city_move_pressed)
@@ -3285,11 +3377,12 @@ func _build_city_overlay() -> void:
     city_status_label.name = "CityStatusLabel"
     city_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_status_label.add_theme_color_override("font_color", _color("text_muted"))
-    city_status_label.add_theme_font_size_override("font_size", 11)
+    city_status_label.add_theme_font_size_override("font_size", 10)
     action_col.add_child(city_status_label)
     city_hint = Label.new()
     city_hint.name = "CityHint"
     city_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    city_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     city_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     city_hint.add_theme_color_override("font_color", _color("text_muted"))
     city_hint.add_theme_font_size_override("font_size", 12)
@@ -3738,7 +3831,7 @@ func _build_commanders_overlay() -> void:
     top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
     top_margin.add_child(top_row)
     var title_panel := PanelContainer.new()
-    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    title_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(title_panel)
     var title_col := VBoxContainer.new()
     title_col.add_theme_constant_override("separation", 0)
@@ -3756,7 +3849,7 @@ func _build_commanders_overlay() -> void:
     spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     top_row.add_child(spacer)
     var close_panel := PanelContainer.new()
-    close_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    close_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(close_panel)
     cmd_close_button = Button.new()
     cmd_close_button.name = "CommandersCloseButton"
@@ -3926,7 +4019,7 @@ func _build_commanders_overlay() -> void:
     detail_outer.add_child(scroll)
     cmd_detail_col = VBoxContainer.new()
     cmd_detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    cmd_detail_col.add_theme_constant_override("separation", 6)
+    cmd_detail_col.add_theme_constant_override("separation", 3)
     scroll.add_child(cmd_detail_col)
 
     cmd_stats_title = Label.new()
@@ -3946,43 +4039,51 @@ func _build_commanders_overlay() -> void:
         card.add_child(ccol)
         var sl := Label.new()
         sl.add_theme_color_override("font_color", _color("text_muted"))
-        sl.add_theme_font_size_override("font_size", 10)
-        sl.clip_text = true
-        sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        sl.add_theme_font_size_override("font_size", 9)
+        # Wrap long stat names ("Command capacity") instead of clipping them.
+        sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         ccol.add_child(sl)
         var sv := Label.new()
         sv.add_theme_color_override("font_color", _color("gold_400"))
-        sv.add_theme_font_size_override("font_size", 17)
+        sv.add_theme_font_size_override("font_size", 15)
         sv.clip_text = true
         sv.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         ccol.add_child(sv)
         sl.set_meta("stat_key", stat_key)
         cmd_stat_value[stat_key] = sv
 
+    # Training & ascension: title row carries the compact active-commander
+    # toggle; Train and Star action sit side by side with their costs below,
+    # so the equipment and skill cards stay above the fold at 720p.
+    var actions_head := HBoxContainer.new()
+    actions_head.add_theme_constant_override("separation", 8)
+    cmd_detail_col.add_child(actions_head)
     cmd_actions_title = Label.new()
     cmd_actions_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_actions_title.add_theme_font_size_override("font_size", 15)
-    cmd_detail_col.add_child(cmd_actions_title)
+    cmd_actions_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    actions_head.add_child(cmd_actions_title)
+    cmd_active_button = Button.new()
+    cmd_active_button.custom_minimum_size = Vector2(0, 22)
+    cmd_active_button.clip_text = false
+    cmd_active_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+    cmd_active_button.focus_mode = Control.FOCUS_NONE
+    cmd_active_button.add_theme_font_size_override("font_size", 11)
+    cmd_active_button.pressed.connect(_on_cmd_active_pressed)
+    actions_head.add_child(cmd_active_button)
     var actions_row := HBoxContainer.new()
     actions_row.add_theme_constant_override("separation", 8)
     cmd_detail_col.add_child(actions_row)
-    var act_col := VBoxContainer.new()
-    act_col.add_theme_constant_override("separation", 3)
-    actions_row.add_child(act_col)
-    cmd_active_button = Button.new()
-    cmd_active_button.custom_minimum_size = Vector2(164, 38)
-    cmd_active_button.clip_text = true
-    cmd_active_button.focus_mode = Control.FOCUS_NONE
-    cmd_active_button.pressed.connect(_on_cmd_active_pressed)
-    act_col.add_child(cmd_active_button)
     var train_col := VBoxContainer.new()
     train_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     train_col.add_theme_constant_override("separation", 2)
     actions_row.add_child(train_col)
     cmd_train_button = Button.new()
-    cmd_train_button.custom_minimum_size = Vector2(172, 38)
+    cmd_train_button.custom_minimum_size = Vector2(0, 32)
+    cmd_train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_train_button.clip_text = true
     cmd_train_button.focus_mode = Control.FOCUS_NONE
+    cmd_train_button.add_theme_font_size_override("font_size", 13)
     cmd_train_button.pressed.connect(_on_cmd_train_pressed)
     train_col.add_child(cmd_train_button)
     cmd_train_cost_label = Label.new()
@@ -3995,9 +4096,11 @@ func _build_commanders_overlay() -> void:
     star_col.add_theme_constant_override("separation", 2)
     actions_row.add_child(star_col)
     cmd_star_button = Button.new()
-    cmd_star_button.custom_minimum_size = Vector2(172, 38)
+    cmd_star_button.custom_minimum_size = Vector2(0, 32)
+    cmd_star_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_star_button.clip_text = true
     cmd_star_button.focus_mode = Control.FOCUS_NONE
+    cmd_star_button.add_theme_font_size_override("font_size", 13)
     cmd_star_button.pressed.connect(_on_cmd_star_pressed)
     star_col.add_child(cmd_star_button)
     cmd_star_cost_label = Label.new()
@@ -4010,25 +4113,27 @@ func _build_commanders_overlay() -> void:
     cmd_equip_title.add_theme_color_override("font_color", _color("gold_500"))
     cmd_equip_title.add_theme_font_size_override("font_size", 15)
     cmd_detail_col.add_child(cmd_equip_title)
-    cmd_equip_box = HBoxContainer.new()
-    cmd_equip_box.add_theme_constant_override("separation", 6)
+    cmd_equip_box = VBoxContainer.new()
+    cmd_equip_box.add_theme_constant_override("separation", 3)
     cmd_detail_col.add_child(cmd_equip_box)
     for slot in 3:
         var epanel := PanelContainer.new()
         epanel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         epanel.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
         cmd_equip_box.add_child(epanel)
-        var ecol := VBoxContainer.new()
-        ecol.add_theme_constant_override("separation", 2)
+        var ecol := HBoxContainer.new()
+        ecol.add_theme_constant_override("separation", 6)
         epanel.add_child(ecol)
         var elbl := Label.new()
         elbl.add_theme_color_override("font_color", _color("parchment_200"))
         elbl.add_theme_font_size_override("font_size", 12)
         elbl.clip_text = true
         elbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        elbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         ecol.add_child(elbl)
         var ebtn := Button.new()
-        ebtn.custom_minimum_size = Vector2(0, 30)
+        ebtn.custom_minimum_size = Vector2(0, 28)
+        ebtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         ebtn.focus_mode = Control.FOCUS_NONE
         ebtn.add_theme_font_size_override("font_size", 10)
         ebtn.clip_text = true
@@ -4279,13 +4384,15 @@ func _refresh_commanders_ui() -> void:
         var nm := Label.new()
         nm.text = t("cmd.skill.%s.%d.name" % [template_sel, idx])
         nm.add_theme_color_override("font_color", _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 13)
+        nm.add_theme_font_size_override("font_size", 12)
         nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        nm.clip_text = true
+        nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         head.add_child(nm)
         var lvl_lbl := Label.new()
         lvl_lbl.text = "%s %s/%s" % [t("cmd.level_short"), _fmt_int(lvl), _fmt_int(int(cur.get("skill_max_level", 5)))]
         lvl_lbl.add_theme_color_override("font_color", _color("gold_400"))
-        lvl_lbl.add_theme_font_size_override("font_size", 11)
+        lvl_lbl.add_theme_font_size_override("font_size", 10)
         head.add_child(lvl_lbl)
         var desc := Label.new()
         desc.text = t("cmd.skill.%s.%d.desc" % [template_sel, idx])
@@ -4294,7 +4401,6 @@ func _refresh_commanders_ui() -> void:
         desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         desc.max_lines_visible = 2
         desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        desc.custom_minimum_size = Vector2(0, 28)
         info.add_child(desc)
         var bottom_row := HBoxContainer.new()
         bottom_row.add_theme_constant_override("separation", 6)
@@ -4308,13 +4414,12 @@ func _refresh_commanders_ui() -> void:
             pip.color = _color("gold_400") if i < lvl else Color(0.16, 0.15, 0.13, 0.9)
             pips.add_child(pip)
         bottom_row.add_child(pips)
-        var spacer2 := Control.new()
-        spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        bottom_row.add_child(spacer2)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(166, 28)
+        btn.custom_minimum_size = Vector2(0, 28)
+        btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
+        btn.add_theme_font_size_override("font_size", 11)
         btn.pressed.connect(_on_cmd_skill_pressed.bind(idx))
         if lvl >= int(cur.get("skill_max_level", 5)):
             btn.text = t("cmd.maxed")
@@ -4325,7 +4430,7 @@ func _refresh_commanders_ui() -> void:
         else:
             btn.text = "%s • %s %s" % [t("cmd.upgrade"), _fmt_int(int(upg.get("gold_cost", 0))), t("sim.resource_gold")]
             btn.disabled = cmd_busy
-        bottom_row.add_child(btn)
+        info.add_child(btn)
     _wire_button_motion(cmd_skills_box)
 
     # Talent cards
@@ -4340,7 +4445,8 @@ func _refresh_commanders_ui() -> void:
         var card := PanelContainer.new()
         card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         var card_style := _small_panel_style(_color("gold_400") if unlocked else _color("gold_700"))
-        card_style.bg_color = Color(0.11, 0.10, 0.055, 0.88) if unlocked else Color(0.05, 0.09, 0.14, 0.75)
+        if card_style is StyleBoxFlat:
+            (card_style as StyleBoxFlat).bg_color = Color(0.11, 0.10, 0.055, 0.88) if unlocked else Color(0.05, 0.09, 0.14, 0.75)
         card.add_theme_stylebox_override("panel", card_style)
         cmd_talents_grid.add_child(card)
         var col := VBoxContainer.new()
@@ -4808,7 +4914,7 @@ func _build_alliance_overlay() -> void:
     top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
     top_margin.add_child(top_row)
     var title_panel := PanelContainer.new()
-    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    title_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(title_panel)
     var tcol := VBoxContainer.new()
     tcol.add_theme_constant_override("separation", 0)
@@ -4826,7 +4932,7 @@ func _build_alliance_overlay() -> void:
     spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     top_row.add_child(spacer)
     var cp := PanelContainer.new()
-    cp.add_theme_stylebox_override("panel", _map_hud_style())
+    cp.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(cp)
     ally_close_button = Button.new()
     ally_close_button.custom_minimum_size = Vector2(72, 40)
@@ -5140,6 +5246,7 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
     ally_join_button.visible = my_id <= 0
     ally_leave_button.visible = my_id > 0
     ally_leave_button.disabled = _gate_token == ""
+    ally_leave_button.text = t("ally.leave")
     if not other.is_empty():
         ally_join_button.text = "%s: %s [%s]" % [t("ally.join"), _loc_text(str(other.get("name", ""))), str(other.get("tag", ""))]
         ally_join_button.disabled = _gate_token == ""
@@ -5174,7 +5281,10 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
                 var row2 := PanelContainer.new()
                 var own := str(m.get("sender_name", "")) != "" and not str(m.get("sender_name", "")).begins_with("npc.")
                 var st := _small_panel_style(_color("gold_700"))
-                st.bg_color = Color(0.09, 0.08, 0.045, 0.82) if own else Color(0.05, 0.09, 0.14, 0.72)
+                if st is StyleBoxFlat:
+                    (st as StyleBoxFlat).bg_color = Color(0.09, 0.08, 0.045, 0.82) if own else Color(0.05, 0.09, 0.14, 0.72)
+                else:
+                    (st as StyleBoxTexture).modulate_color = Color(1.08, 1.0, 0.88) if own else Color(0.84, 0.86, 0.90)
                 row2.add_theme_stylebox_override("panel", st)
                 ally_messages_box.add_child(row2)
                 var mc := VBoxContainer.new()
@@ -6578,7 +6688,9 @@ func _apply_direction(node: Node) -> void:
             if lbl.has_meta("align_center") or lbl in [title_label, subtitle_label, tagline_label, enter_note]:
                 lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
             elif not lbl.has_meta("ltr_always"):
-                lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if _is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
+                # Godot flips LEFT/RIGHT for RTL text direction: LEFT renders at
+                # the right (start) edge for fa, so the UI reads start-aligned.
+                lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _is_rtl() else HORIZONTAL_ALIGNMENT_LEFT
         elif ctrl is Button:
             (ctrl as Button).text_direction = _direction()
         elif ctrl is LineEdit:
@@ -6781,7 +6893,7 @@ func _build_court_overlay() -> void:
     top_row.add_theme_constant_override("separation", 12)
     top_margin.add_child(top_row)
     var title_panel := PanelContainer.new()
-    title_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    title_panel.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(title_panel)
     var tcol := VBoxContainer.new()
     tcol.add_theme_constant_override("separation", 0)
@@ -6798,7 +6910,7 @@ func _build_court_overlay() -> void:
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     top_row.add_child(spacer)
     var cp := PanelContainer.new()
-    cp.add_theme_stylebox_override("panel", _map_hud_style())
+    cp.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(cp)
     court_close_button = Button.new()
     court_close_button.custom_minimum_size = Vector2(72, 40)

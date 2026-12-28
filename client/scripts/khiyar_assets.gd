@@ -204,3 +204,54 @@ static func building_sprite(kind: String) -> String:
 		"temple":
 			return "temple"
 	return "keep"
+
+## --- Pass 02 pieces (UI 9-slice crops, city ground, city life, barbarians) ---
+
+static func ui9_texture(ui_name: String) -> Texture2D:
+	var key := "ui9:" + ui_name
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var path := DIR + "ui9/" + ui_name + ".png"
+	var tx: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	if tx == null:
+		tx = texture(ui_name, false)
+	_tex_cache[key] = tx
+	return tx
+
+
+static func ui9_style(ui_name: String, ml: int, mr: int, mt: int, mb: int, pad_h: int, pad_v: int) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	var tx := ui9_texture(ui_name)
+	if tx != null:
+		sb.texture = tx
+		sb.texture_margin_left = ml
+		sb.texture_margin_right = mr
+		sb.texture_margin_top = mt
+		sb.texture_margin_bottom = mb
+	sb.content_margin_left = pad_h
+	sb.content_margin_right = pad_h
+	sb.content_margin_top = pad_v
+	sb.content_margin_bottom = pad_v
+	return sb
+
+
+static func ui9_available(ui_name: String) -> bool:
+	return ResourceLoader.exists(DIR + "ui9/" + ui_name + ".png")
+
+
+static func city_ground_texture() -> Texture2D:
+	var path := DIR + "city_ground_khiyar.png"
+	if ResourceLoader.exists(path):
+		if not _tex_cache.has("city_ground"):
+			_tex_cache["city_ground"] = load(path)
+		return _tex_cache["city_ground"]
+	return null
+
+
+static func city_ground_meta() -> Dictionary:
+	var path := DIR + "city_ground_khiyar.json"
+	if FileAccess.file_exists(path):
+		var m = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if m is Dictionary:
+			return m
+	return {}

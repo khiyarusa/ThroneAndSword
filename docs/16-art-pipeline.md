@@ -219,3 +219,66 @@ Every asset row in SOURCES.md: source, URL, licence + proof, date, SHA-256, modi
   sprites, extra commander portraits + mounted counterparts, extra buildings, skill/equipment icons,
   9-slice UI frame/button pieces (delivered `panel_frame.png` / `button.png` are single large images),
   FX/map extras, title lockup.
+  *(Pass 02 delivered tile2_* terrain diamonds, city-life sprites, ui9_* 9-slice pieces and barbarian
+  unit frames — see below; remaining open asks are listed in PROGRESS.md.)*
+
+## Khiyar pass 02 — tiles, city life, UI 9-slice, barbarian frames (2026-12-28, pre-approval)
+Pack: `assets/khiyar/` now 117 PNG sprites (pass-01 84 + pass-02 40 additions, a few names overlap,
+plus `MANIFEST.md`, `models/`): 8 `tile2_*` diamonds 512x256, 12 city-life sprites, 12 `ui9_*`
+9-slice sheets, 8 `barbarian_*` frames, updated `MANIFEST.md`.
+`SOURCES.md` + `assets/khiyar/SHA256SUMS` refreshed for every added file; `prepare_khiyar.py` prints
+`KHIYAR_PREPARE_OK files=117 atlas_full=(4096, 4096) atlas_weak=(2048, 2048) ui9=12 ground=...`.
+
+- **Build step additions (`scripts/prepare_khiyar.py`)**:
+  - `client/assets/khiyar/ui9/<name>.png` — each delivered `ui9_*` sheet is cropped to its largest
+    connected opaque piece (`crop_main_piece`) so stray sheet fragments do not stretch into widgets;
+    interior-filled panels (`panel_large`, `panel_small`, `commander_card`, `emblem_frame`,
+    `name_plate`, `title_bar`) get `fill_panel_interior` (navy `#090F1A` @ 240 alpha) so the
+    translucent centre reads as a solid royal panel; also emits `label_plate` from the delivered
+    name_plate piece for navy-on-gold city labels. Weak-tier variants keep the same crops.
+  - `client/assets/khiyar/city_ground_khiyar.png` + `.json` — one continuous city ground sheet
+    composed from the delivered `tile2_paving/plaza/road/dirt/grass/sand` diamonds on the city's
+    isometric grid (paving/plaza inside the walls, roads along the avenues, dirt ring outside,
+    grass/sand fringe), stored as meta (`image`, size, grid) for the city composer.
+  - `tile2_*`, `citylife` and `barbarian_*` sprites join the shelf atlas (full 4096² / weak 2048²)
+    so map/city frames stay batched.
+- **Runtime API (`khiyar_assets.gd`)** — `ui9_texture(name)`, `ui9_style(name, ml, mr, mt, mb,
+  pad_h, pad_v)` (StyleBoxTexture with texture margins + content margins so text never sits on the
+  baked gold frame), `ui9_available(name)`, `city_ground_texture()`, `city_ground_meta()`.
+  **9-slice margin rule learned from the delivered sheets:** caps carry ~16-17 px transparent
+  padding *inside* the cap plus a ~10-14 px baked gold frame, so content margins must be larger
+  than pad+frame (e.g. `panel_large` pads 30/14, `panel_card` pads 24/16, title bar 46/6, resource
+  bar 34/12). PanelContainer does not clip overflowing children — squeeze shows as text over the
+  border, so margins (not clipping) are the fix.
+- **City (`city_view.gd`)**: ground drawn from `city_ground_khiyar.png` (replaces the painted
+  ground in Khiyar mode); 32 placed city-life props from the delivered 12 sprites (fountain, 2 lion
+  statues, 5 street lamps, 5 palms, 4 cypresses, 2 bazaar stalls, well, 2 crate piles, 2 carts,
+  2 bunting lines, 2 braziers, 4 citizen groups) with contact shadows, palm/cypress/bunting sway;
+  building labels use the navy Khiyar label plate (no black boxes).
+- **World map (`world_map_view.gd`)**: barbarian camps use `barbarian_campfire` + `barbarian_idle`
+  sentry (full detail) and hide barbarian sprites while a battle is active; battles use delivered
+  barbarian frames (`barbarian_chief` mounted leader, `barbarian_spearmen`, `barbarian_archers`,
+  `barbarian_ram`, `barbarian_run`/`barbarian_idle` march loop, `barbarian_attack` strike) instead
+  of darkened royal frames. Cities slightly smaller with more spacing so name plates don't collide.
+  **March formation** draw order rewritten: scorch shadow → troop rows rear-to-front (cavalry →
+  archers → infantry → siege) → dust puffs → banner → mounted commander drawn last, big at the
+  front (`commander_march_*` at 190 px × zoom, gold ring + glow, portrait medallion raised above
+  the head). March progress snaps to the latest authoritative server value under `CaptureFreeze`
+  (`f = 1.0` when frozen) so determinism does not stall the column mid-route.
+- **Main menu (`main_menu.gd`)**: bottom/upper panels rebuilt with the delivered 9-slice pieces
+  (`panel_large` for major panels, `panel_card` for cards/rows, `button_crimson`/`button_gold` for
+  primary/secondary buttons, `title_bar`, `progress_bar`, `avatar_frame`, `commander_card`,
+  `divider`, `emblem_frame`, `name_plate`) via `KhiyarAssets.ui9_style`; panels made smaller and
+  filled (city stores resource strip, alliance columns, chronicle cards, commander detail column).
+  Text-clipping fixes: HUD/map/city title bars get dedicated content margins; commander detail
+  column re-laid out (active toggle in the header row, Train + Star ascension side by side) so
+  equipment rows and both skill cards sit above the fold at 720p unclipped.
+- **Capture determinism**: `scripts/capture_screenshots.sh` `march` mode now starts a fresh
+  authoritative server + SQLite DB per (lang, focus) shot (city 0.55 s, mid 1.05 s after send) so
+  each march screenshot shows a live outbound column; `main_menu.gd` capture camera follows the
+  outbound march for both focuses (`--map-focus=city|mid`).
+- **Still open** (KHIYAR ASSET REQUESTS in PROGRESS.md): mounted/barbarian cavalry rider frame,
+  `commander_5..8` + `commander_march_5..8`, extra buildings, skill/equipment icons, extra battle
+  FX, map extras (bridge/ford/ruins/alliance flag), title lockup; `corner_ornament` arrives as a
+  vertical strip whose cropped main piece is a different ornament than the corner — logged, not
+  used as a corner yet.

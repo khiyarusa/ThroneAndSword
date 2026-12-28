@@ -21,6 +21,9 @@ var use_3d: bool = true
 var _3d_ready: bool = false
 var _khiyar_mode: bool = false
 var _khiyar_weak: bool = true
+var khiyar_ground_tex: Texture2D = null
+var khiyar_ground_iso_min: Vector2 = Vector2(-1536.0, -288.0)
+var khiyar_ground_iso_size: Vector2 = Vector2(3072.0, 1536.0)
 var quality_tier: String = "weak"
 const GROUND_META := "res://assets/city/city_ground_atlas.json"
 const CITY_ATLAS := "res://assets/city/city_sprites_atlas.png"
@@ -103,6 +106,16 @@ func setup(data: Dictionary, all_strings: Dictionary, font_ui: Font, font_semi: 
         use_3d = false
         zoom = 0.68
         cam_iso = Vector2(0.0, 440.0)
+    if _khiyar_mode:
+        var kg_tex := KhiyarAssets.city_ground_texture()
+        if kg_tex != null:
+            khiyar_ground_tex = kg_tex
+            var kgm := KhiyarAssets.city_ground_meta()
+            if not kgm.is_empty():
+                var kmin: Array = kgm.get("iso_min", [-1536.0, -288.0])
+                var ksize: Array = kgm.get("iso_size", [3072.0, 1536.0])
+                khiyar_ground_iso_min = Vector2(float(kmin[0]), float(kmin[1]))
+                khiyar_ground_iso_size = Vector2(float(ksize[0]), float(ksize[1]))
     ground_tex = load(GROUND_ATLAS)
     city_tex = load(CITY_ATLAS)
     var gm = JSON.parse_string(FileAccess.get_file_as_string(GROUND_META))
@@ -598,6 +611,47 @@ func _build_khiyar_layout() -> void:
     var wf := _add_obj("wall_f", "wall_tower", "khiyar", 9.95, 5.30, 0.36, false, false)
     wf["flip"] = true
     _add_obj("wall_g", "wall_tower", "khiyar", 1.20, 7.25, 0.38, false, false)
+    # City life (delivered pass-02 sprites): fountain, statues, lamps, palms,
+    # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
+    var life_list: Array = [
+        ["life_fountain", "fountain", 5.95, 6.35, 0.34],
+        ["life_statue_a", "lion_statue", 4.35, 6.35, 0.26],
+        ["life_statue_b", "lion_statue", 7.35, 4.75, 0.24],
+        ["life_lamp_a", "street_lamp", 4.55, 4.75, 0.24],
+        ["life_lamp_b", "street_lamp", 6.55, 7.35, 0.24],
+        ["life_lamp_c", "street_lamp", 3.55, 8.95, 0.22],
+        ["life_lamp_d", "street_lamp", 8.65, 8.45, 0.22],
+        ["life_lamp_e", "street_lamp", 7.15, 4.35, 0.22],
+        ["life_palm_a", "palm", 2.15, 3.95, 0.32],
+        ["life_palm_b", "palm", 8.75, 4.05, 0.30],
+        ["life_palm_c", "palm", 5.05, 9.45, 0.30],
+        ["life_palm_d", "palm", 1.55, 6.75, 0.28],
+        ["life_palm_e", "palm", 9.05, 6.45, 0.26],
+        ["life_cypress_a", "cypress", 1.65, 4.30, 0.30],
+        ["life_cypress_b", "cypress", 8.95, 2.15, 0.28],
+        ["life_cypress_c", "cypress", 6.85, 1.45, 0.26],
+        ["life_cypress_d", "cypress", 1.45, 8.85, 0.24],
+        ["life_stall_a", "market_stall", 4.05, 9.25, 0.28],
+        ["life_stall_b", "market_stall", 7.25, 8.75, 0.26],
+        ["life_well", "well", 3.35, 6.75, 0.24],
+        ["life_crates_a", "crates", 4.65, 3.35, 0.22],
+        ["life_crates_b", "crates", 8.55, 8.75, 0.22],
+        ["life_cart_a", "cart", 6.15, 8.95, 0.26],
+        ["life_cart_b", "cart", 3.25, 4.05, 0.24],
+        ["life_bunting_a", "bunting", 8.35, 8.65, 0.36],
+        ["life_bunting_b", "bunting", 5.45, 7.45, 0.32],
+        ["life_brazier_a", "brazier", 4.25, 6.95, 0.20],
+        ["life_brazier_b", "brazier", 6.85, 6.05, 0.20],
+        ["life_citizens_a", "citizens", 5.65, 5.95, 0.24],
+        ["life_citizens_b", "citizens", 6.75, 8.15, 0.22],
+        ["life_citizens_c", "citizens", 3.65, 7.55, 0.22],
+        ["life_citizens_d", "citizens", 4.95, 8.85, 0.22],
+    ]
+    var life_i := 0
+    for li in life_list:
+        var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", float(li[2]), float(li[3]), float(li[4]), false, false)
+        lo["phase"] = float(life_i) * 0.73
+        life_i += 1
     _apply_building_positions()
     objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         if absf(float(a["depth"]) - float(b["depth"])) < 0.001:
@@ -606,14 +660,42 @@ func _build_khiyar_layout() -> void:
     )
 
 
+func _draw_khiyar_shadow(base: Vector2, w: float, alpha: float) -> void:
+    if w <= 0.0 or alpha <= 0.0:
+        return
+    var tex := KhiyarAssets.atlas_tex(_khiyar_weak)
+    var src := KhiyarAssets.region_exact("fx_smoke", _khiyar_weak)
+    if tex == null or src.size.x <= 0.0:
+        return
+    var h := w * 0.30
+    draw_texture_rect_region(tex, Rect2(base.x - w * 0.5, base.y - h * 0.62, w, h), src, Color(0.02, 0.015, 0.01, alpha))
+
+
 func _draw_khiyar_obj(obj: Dictionary, center: Vector2) -> void:
+    var kind := str(obj["kind"])
     var sprite := str(obj["sprite"])
-    var eff: float = float(obj["scale"]) * zoom * (1.035 if str(obj["kind"]) == hover_kind else 1.0)
+    var eff: float = float(obj["scale"]) * zoom * (1.035 if kind == hover_kind else 1.0)
     var ns := KhiyarAssets.natural_size(sprite, false)
     if ns.x <= 0.0:
         return
     var flip := bool(obj.get("flip", false))
-    KhiyarAssets.draw_sprite(self, sprite, center + Vector2(0.0, 10.0 * zoom), ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+    var is_life := kind.begins_with("life_")
+    var base := center + Vector2(0.0, (6.0 if is_life else 10.0) * zoom)
+    var phase := float(obj.get("phase", 0.0))
+    if is_life:
+        if kind == "life_citizens":
+            base += Vector2(cos(elapsed * 0.22 + phase) * 16.0, sin(elapsed * 0.44 + phase) * 5.0) * zoom
+        elif kind == "life_cart":
+            base += Vector2(sin(elapsed * 0.16 + phase) * 22.0, 0.0) * zoom
+        base.y -= absf(sin(elapsed * 1.7 + phase)) * 1.2 * zoom
+    _draw_khiyar_shadow(base, ns.x * eff * (0.92 if not is_life else 0.66), 0.42 if not is_life else 0.26)
+    if is_life and (kind == "life_palm" or kind == "life_cypress" or kind == "life_bunting"):
+        var sway := sin(elapsed * 1.25 + phase) * (0.012 if kind != "life_bunting" else 0.03)
+        draw_set_transform(base, sway, Vector2.ONE)
+        KhiyarAssets.draw_sprite(self, sprite, Vector2.ZERO, ns.x * eff, _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+        draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        return
+    KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
 
 
 func _process(delta: float) -> void:
@@ -747,7 +829,14 @@ func _draw() -> void:
         # One painted continuous ground image: blended paving/gardens/canal (no grid).
         var g_tl := iso_to_screen_city(ground_iso_min)
         var g_size := ground_iso_size * zoom
-        if _khiyar_mode:
+        if _khiyar_mode and khiyar_ground_tex != null:
+            # Continuous ground composed from the delivered Khiyar tile2_* diamonds
+            # (plaza, paving, roads, packed-earth ring, grass) with soft edge fade.
+            var k_tl := iso_to_screen_city(khiyar_ground_iso_min)
+            var k_sz := khiyar_ground_iso_size * zoom
+            draw_texture_rect(khiyar_ground_tex, Rect2(k_tl, k_sz), false)
+            draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.03, 0.05, 0.08), true)
+        elif _khiyar_mode:
             # Warm dusk palette for the Khiyar royal city: tint the legacy garden ground
             # and lay a soft sand plateau so the old canal motif recedes behind the pack art.
             draw_texture_rect(ground_world_tex, Rect2(g_tl, g_size), false, Color(1.10, 0.82, 0.58, 1.0))
@@ -962,10 +1051,19 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     var w: float = float(lay["w"])
     var x := rect.position.x
     var label := _label_text(kind)
-    var col := Color(1.0, 0.86, 0.46, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.95)
-    draw_rect(Rect2(x - 2.0, plate_y - 15.0, w + 4.0, 23.0), Color(0.86, 0.68, 0.28, 0.92 if highlight else 0.72), true)
-    draw_rect(Rect2(x, plate_y - 13.0, w, 19.0), Color(0.035, 0.070, 0.135, 0.88), true)
-    draw_rect(Rect2(x + 2.0, plate_y - 11.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.28), true)
+    var col := Color(1.0, 0.88, 0.52, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.96)
+    var plate_tex: Texture2D = KhiyarAssets.ui9_texture("label_plate") if _khiyar_mode else null
+    if plate_tex != null:
+        # Khiyar name plate (navy hex): widen so the pointed end and right cap
+        # stay outside the text box (interior = 66% of plate width).
+        var pw := (w + 12.0) / 0.656
+        var prect := Rect2(x - pw * 0.2083, plate_y - 24.0, pw, 38.0)
+        var ptint := Color(1.22, 1.10, 0.94, 1.0) if highlight else Color(1, 1, 1, 1)
+        draw_texture_rect(plate_tex, prect, false, ptint)
+    else:
+        draw_rect(Rect2(x - 2.0, plate_y - 15.0, w + 4.0, 23.0), Color(0.86, 0.68, 0.28, 0.92 if highlight else 0.72), true)
+        draw_rect(Rect2(x, plate_y - 13.0, w, 19.0), Color(0.035, 0.070, 0.135, 0.88), true)
+        draw_rect(Rect2(x + 2.0, plate_y - 11.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.28), true)
     draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 13, col)
 
 
