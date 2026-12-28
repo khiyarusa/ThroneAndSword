@@ -79,3 +79,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/ui9/ — دوازده قطعه‌ی UI نه‌برش بدون متن: panel_large/small, button_crimson/gold, progress_bar, avatar_frame, commander_card, divider, corner_ornament, title_bar, name_plate, emblem_frame
 - sprites/barbarians/ — هشت فریم واحد بربر شفاف: idle, run, attack, chief, archers, spearmen, campfire, ram
 - باقی درخواست‌ها برای دور بعد: فرمانده‌های ۵ تا ۸، ساختمان‌های اضافی، آیکون مهارت و تجهیزات، افکت نبرد بیشتر، اضافات نقشه، لوگوی عنوان.
+
+## پاس ۰۳، درخواست‌های ۱۱ تا ۱۳ و فرمانده‌های ۵ تا ۸
+- sprites/territory/ — هشت روبان و نشان مرز قلمرو اتحاد شفاف
+- sprites/outskirts/ — هشت منظره‌ی حلقه‌ی بیرونی شهر شفاف
+- sprites/march_solid/ — چهار فرمانده‌ی سوار مارش با بدن توپر و غیرشفاف، بوم 512x512، جایگزین نسخه‌ی شبح‌مانند
+- sprites/portraits2/ — فرمانده‌های ۵ تا ۸: زن فرمانده، کماندار، دریایی، مهندس محاصره
