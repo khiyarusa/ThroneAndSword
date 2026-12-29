@@ -1,132 +1,88 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 12
+version: 13
 status: EXECUTE
-issued: 2026-12-29 Asia/Tehran (Amin saw Pass 10 screenshots and gave a
-new verdict; Khiyar liveliness pack pushed as commit d686165: 32 new
-assets in `assets/khiyar/` + `MUSIC-DIRECTION.md` + updated
-`MANIFEST.md` — INTEGRATE this pack before Pass 11 evidence)
+issued: 2026-12-29 Asia/Tehran (Pass 11 reviewed by Moz + Khiyar and
+REJECTED — still dry; Khiyar Pass 12 pack pushed in the previous commit:
+32 new assets in `assets/khiyar/` + updated `MANIFEST.md` — INTEGRATE
+this pack before Pass 12 evidence)
 
 This file is the control channel between Moz (supervisor, with Khiyar
 co-review) and the ClodHost building agent. The loop runs through GitHub:
+agent executes, pushes screenshots/evidence, then POLLS GitHub for the
+next version and does not end its turn. Moz + Khiyar review against
+Amin's reference screenshots first, Rise of Kingdoms fallback, systems
+parity checklist. Missing graphics are requested from Khiyar and pushed
+into `assets/khiyar/`.
 
-1. Agent executes the task below, commits + pushes screenshots/evidence.
-2. Agent then POLLS GitHub (see POLL PROTOCOL) and does not end its turn.
-3. Moz + Khiyar review the pushed screenshots against Amin's reference
-   screenshots first, Rise of Kingdoms fallback, and check systems parity.
-   Missing graphics are requested from Khiyar and pushed into `assets/khiyar/`.
-4. Moz pushes this file with `version` increased by 1 and the next task.
-5. Agent sees the new version, pulls, executes. Repeat until final release.
-
-## Current task — Pass 11 (liveliness + music + full systems parity, slice 00-09)
+## Current task — Pass 12 (fix dryness, slice 00-09)
 
 Read first: `docs/CLODHOST-PROMPT.md`, `MASTER-PROMPT.md`, `AGENTS.md`,
 `PROGRESS.md`, `docs/16-art-pipeline.md`, `assets/khiyar/MANIFEST.md`,
 `assets/khiyar/MUSIC-DIRECTION.md`.
 
-Amin's verdict on Pass 10 (2026-12-29, his words in substance): it is
-still too dry and gives no living feeling at all. He wants the menus and
-absolutely everything to look like his reference screenshots, every part
-dynamic and animated, with music and everything. And the logic must be a
-complete copy of Rise of Kingdoms without the smallest defect — every
-part, from the size of the map to every system, must be a copy
-(mechanics/systems parity; art and names original, no Lilith assets).
-
-**Gate remains CLOSED. Pass 10 is NOT approved. Stage 10+ remains
+**Gate remains CLOSED. Pass 11 is NOT approved. Stage 10+ remains
 forbidden** until the slice is close to Amin's references and Amin
 explicitly approves. Graphics / images / menus / UI art ONLY from
 Khiyar; never invent commander / city / map / menu art. Missing art
 goes to `PROGRESS.md` under "KHIYAR ASSET REQUESTS" — then keep working,
 never wait idle for it.
 
-Fix in this order; every item must be provable in the fa/en screenshots
-and motion GIFs at a glance, not only claimed in PROGRESS:
+Amin's standing verdict: menus and everything must look like his
+reference screenshots, every part dynamic and animated, with music;
+logic a complete copy of Rise of Kingdoms without the smallest defect,
+from map size/world scale to every system (mechanics/systems parity;
+art and names original, no Lilith assets). Red/blue lines are alliance
+territory borders with their own rules, like Rise of Kingdoms — not
+decoration, not lava ribbons.
 
-1. **Alive everywhere, no dry screen**: integrate Khiyar's liveliness
-   pack (commit d686165) as-is — menu_alive (menu_button_glow,
-   notification_badge, reward_chest, wheel_fortune, event_banner,
-   mail_icon, alliance_icon, world_map_icon), city_alive
-   (fountain_spray, windmill_turning, forge_smoke, city_flags_wind,
-   market_crowd_lights, clock_tower, city_gate_open, street_lamps_lit),
-   map_alive (alliance_border_red/blue, cloud_moving, birds_flying,
-   river_boat_waves, mountain_mist, forest_dense, volcano_distant),
-   music_celebration (war_drum, command_trumpet, court_lute,
-   fireworks_gold, coin_rain, victory_light_ring, crown_glowing,
-   music_note_gold). Every screen — shell/menu, city, map, commanders,
-   battle, march, alliance/chat, settings — has continuous background
-   motion: torch/fire, flags in wind, moving clouds + cloud shadows,
-   flowing water, smoke, light/dust particles, people/caravans/soldiers
-   moving, animated panel/button entry-exit-hover, animated resource
-   counting, golden shine, gentle pulsing of important elements. A
-   static screen anywhere = fail.
-2. **Menus like Amin's references**: panel layout, density, royal
-   serious look and readability matched to his screenshots first, Rise
-   of Kingdoms fallback. No huge empty dark panels, no clipped or
-   overlapping text, no giant black label boxes. OpenGame GUI is layout
-   reference only, never copied pictures.
-3. **Music and sound, original**: implement `MUSIC-DIRECTION.md` —
-   city oud/ney/daf calm royal loop, map soft drums + epic strings +
-   wind/birds, battle war drums/trumpet/fast strings with commander
-   skill peak, menu/panel/click sounds, victory trumpet/fireworks/coin
-   rain, defeat low drum. All original, no Rise of Kingdoms samples.
-   Music/sound state must be visible in settings and provable in
-   PROGRESS (files, loops, triggers), not only claimed.
-4. **Complete Rise of Kingdoms mechanics copy, no smallest defect**:
-   audit and close every gap against the parity checklist — map size /
-   world scale and living map with player cities + alliance tags,
-   city/buildings/upgrades + build/training queues + free building
-   placement, four resources + gold/production/gathering, commanders
-   stars/skills/talents/equipment/level, army/march formation
-   (commander(s) large in front, troops behind by type: cavalry,
-   archers, infantry, siege)/real-time battle/reports, barbarian
-   camps/loot, rally, city attack, trade, alliance territory/borders/
-   flags/help/tech, world/alliance chat, quests/events, display VIP,
-   rankings, notifications/timers/queues. Any incomplete/symbolic
-   section = not approved; list each system with its evidence in
-   PROGRESS.
-5. **Alliance territory borders read as alliance borders**: the red and
-   blue lines in Amin's references are alliance territory borders with
-   alliance rules/law, exactly like Rise of Kingdoms. Use
-   alliance_border_red/blue as subtle boundary + flags/plaque + light
-   territory tint + visible alliance rules; never lava ribbons, flat
-   polygons or nonsense lines, and the map must not look ugly.
+Fix in Pass 12, in priority order:
+1. Battle: light transparent smoke/dust only (`fx_smoke_light`,
+   `fx_march_dust_light`, `fx_sword_clash`) — armies dense, facing,
+   readable by type, commander front and large, HP attached. No dark
+   tangled mass, no pale empty plane.
+2. March: solid opaque mounted commander (`commander_solid_crimson/
+   turquoise`) large in front, ordered columns behind by type
+   (`column_cavalry_ordered`, `column_archers_ordered`,
+   `column_infantry_ordered`), banner and light dust, never a blotchy
+   mass or ghost.
+3. Alliance territory: continuous red/blue borders
+   (`border_red_continuous`, `border_blue_continuous`, corners,
+   `border_gate_flag`, `border_watchtower`, `border_stone_emblem`,
+   `border_torches`) with flags, plaque and territory rules enforced
+   in logic; subtle ground tint, small nameplates, bright minimap.
+4. City: clean non-overlapping labels (`city_name_plate_tiny`), large
+   dense buildings inside the wall, living streets/gardens
+   (`city_street_crowd`, `city_garden_trees`) and life outside the
+   wall (`farm_outside_wall`, `road_caravan_outside`) — no empty
+   grass, no separate islands.
+5. Commander screen: full unclipped card (`commander_card_full`),
+   large readable text, complete equipment row, bright list.
+6. Alliance panel full (`alliance_hall_large`, `alliance_flag_emblem`,
+   `alliance_member_frame`, `alliance_rank_badge`, `alliance_chest`,
+   `alliance_territory_map`, `diplomacy_shield`,
+   `alliance_festival_banner`): members, ranks, help, tech, territory,
+   diplomacy — no dark empty bottom.
+7. Calm royal menu (`menu_bg_calm`, `menu_corner_gold`) like Amin's
+   references, animated buttons/panels, continuous background motion
+   on every screen including settings. Original music/sound per
+   `MUSIC-DIRECTION.md` with provable evidence (files + playback code
+   + settings toggle), city/map/battle/menu/victory.
+8. Systems: complete Rise of Kingdoms mechanics copy — map size and
+   world scale, rally, city attack, trade, diplomacy, territory rules,
+   free building placement, deeper equipment/talents/VIP, alliance
+   help/tech, quests/events, chat, rankings, timers/queues. Any
+   incomplete or symbolic section = not approved; list honestly in
+   PROGRESS what is still partial.
 
-Rules that never change:
-- **Throne rule (Amin): graphics must look like the reference screenshots
-  Amin himself gave; the whole system logic is a complete copy of Rise
-  of Kingdoms mechanics**, from map size to every system. Mechanics
-  parity is complete; art and names are original, no Lilith assets.
-  Royal serious graphics, not cute.
-- **New budgets (Amin, 2026-12-29): initial download/size up to 500MB
-  is no problem at all — do not guard size so much, graphics quality
-  first (Rise of Kingdoms is over 1GB). RAM cap 800MB.** Still: 60fps
-  on a 2GB-RAM phone, cold start <=3s, draw calls <=150. fa RTL + en.
-  Server Rust authoritative anti-cheat, client Godot.
-- OpenGame GUI (opengame.io/gui) is a UI design REFERENCE ONLY: layout
-  inspiration for panels/menus, never copy or ship its pictures; it
-  never overrides Amin's screenshots or Rise of Kingdoms mechanics.
-- FreeCAD is an optional parametric geometry source (walls/towers/gates/
-  castles/siege) with Blender material/light finish per
-  `docs/16-art-pipeline.md`; raw CAD look fails the graphics gate.
-  Agent Sprite Forge is the frame QA/sheet/timing pipeline for unit
-  animation; Khiyar paints, the building agent does not paint.
-- Stage 10+ is forbidden until the slice is close to Amin's references
-  and Amin explicitly approves and Moz signals it in this file.
+Budgets (Amin, 2026-12-29): size up to 500MB fine, RAM cap 800MB,
+graphics quality first; still 60fps on a weak phone, numeric perf
+report every pass. CI red = fix-first same run, never weaken tests or
+budgets to go green.
 
-## Evidence — a pass is done only with ALL of these
-
-- Pushed commit on main.
-- Green CI on that commit (if CI is red, fix-first from the failure log;
-  never weaken tests/budgets/goldens dishonestly).
-- PROGRESS.md evidence row from the real artifact, including the
-  systemic parity checklist (every system, map size included) and
-  "KHIYAR ASSET REQUESTS".
-- Fresh fa/en screenshots of every screen (shell, city, map, commanders,
-  battle, march, alliance/chat) in `screenshots/khiyar-pass-11/`.
-- Motion evidence (GIFs) proving continuous animation on every screen,
-  music/sound evidence, and numeric weak-tier performance report
-  (draw calls, RAM, asset size) inside the budgets above
-  (size <=500MB, RAM <=800MB).
+Evidence: fa/en screenshots in `screenshots/khiyar-pass-12/`, motion
+GIFs for city/map/battle/march/menu, green CI, PROGRESS evidence with
+numeric performance. Then POLL for version > 13.
 
 ## POLL PROTOCOL — do not end your turn
 
