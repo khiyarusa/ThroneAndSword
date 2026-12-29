@@ -37,18 +37,18 @@ RES = UNITY / "Assets" / "Khiyar" / "Resources"
 # ---------------------------------------------------------------------------
 TEXTURES = {
     # terrain + ground materials (tiling)
-    "seamless_grass.png": (512, "tex", "terrain_grass.png"),
-    "seamless_grass_dark.png": (512, "tex", "terrain_grass_dark.png"),
-    "seamless_dry_earth.png": (512, "tex", "terrain_earth.png"),
-    "rocky_ground.png": (512, "tex", "terrain_rock.png"),
-    "seamless_beach_sand.png": (512, "tex", "terrain_sand.png"),
-    "seamless_snow.png": (512, "tex", "terrain_snow.png"),
-    "seamless_paving.png": (512, "tex", "city_paving.png"),
-    "seamless_desert.png": (512, "tex", "city_plaster.png"),
-    "seamless_scorched.png": (512, "tex", "city_brick.png"),
-    "tile2_road.png": (512, "tex", "road_stone.png"),
-    "seamless_shallow_water.png": (512, "tex", "water_shallow.png"),
-    "seamless_deep_water.png": (512, "tex", "water_deep.png"),
+    "seamless_grass.png": (256, "tex", "terrain_grass.png"),
+    "seamless_grass_dark.png": (256, "tex", "terrain_grass_dark.png"),
+    "seamless_dry_earth.png": (256, "tex", "terrain_earth.png"),
+    "rocky_ground.png": (256, "tex", "terrain_rock.png"),
+    "seamless_beach_sand.png": (256, "tex", "terrain_sand.png"),
+    "seamless_snow.png": (256, "tex", "terrain_snow.png"),
+    "seamless_paving.png": (256, "tex", "city_paving.png"),
+    "seamless_desert.png": (256, "tex", "city_plaster.png"),
+    "seamless_scorched.png": (256, "tex", "city_brick.png"),
+    "tile2_road.png": (256, "tex", "road_stone.png"),
+    "seamless_shallow_water.png": (256, "tex", "water_shallow.png"),
+    "seamless_deep_water.png": (256, "tex", "water_deep.png"),
     "fx_smoke_light.png": (256, "tex", "fx_smoke.png"),
     "fountain_spray.png": (256, "tex", "fx_spray.png"),
 }
@@ -138,7 +138,7 @@ def prepare_textures(report: dict) -> None:
         if not src.exists():
             report["missing"].append(name)
             continue
-        save_resized(src, RES / "ui" / out, 160)
+        save_resized(src, RES / "ui" / out, 96)
         report["copied"] += 1
     # Portraits: Khiyar's joined full-frame hero portraits (commanders 1-4), plus
     # the 8 individual 1408x1760 commander portraits scaled for cards.
@@ -151,7 +151,7 @@ def prepare_textures(report: dict) -> None:
             full = Image.new("RGBA", (800, y1 - y0))
             full.paste(left, (0, 0))
             full.paste(right, (400, 0))
-            full = full.resize((360, 360), Image.LANCZOS)
+            full = full.resize((256, 256), Image.LANCZOS)
             dst = RES / "portraits" / f"hero_{idx}.png"
             ensure_dir(dst.parent)
             full.save(dst, "PNG", optimize=True)
@@ -161,7 +161,7 @@ def prepare_textures(report: dict) -> None:
         if not src.exists():
             report["missing"].append(src.name)
             continue
-        save_resized(src, RES / "portraits" / f"commander_{i}.png", 360)
+        save_resized(src, RES / "portraits" / f"commander_{i}.png", 200)
         report["copied"] += 1
     # Khiyar UI chrome (9-slice friendly pieces)
     for name in ["panel_large.png", "panel_small.png", "frame_corner_gold.png", "portrait_frame_gold.png",
@@ -172,7 +172,7 @@ def prepare_textures(report: dict) -> None:
         if not src.exists():
             report["missing"].append(name)
             continue
-        save_resized(src, RES / "ui" / name, 256)
+        save_resized(src, RES / "ui" / name, 128)
         report["copied"] += 1
 
 

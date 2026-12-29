@@ -76,6 +76,7 @@ namespace Khiyar
             {
                 if (m2.HasProperty("_Smoothness")) m2.SetFloat("_Smoothness", smoothness);
                 if (m2.HasProperty("_Metallic")) m2.SetFloat("_Metallic", metallic);
+                m2.enableInstancing = true;
             });
             Cache[key] = mat;
             return mat;
@@ -84,6 +85,12 @@ namespace Khiyar
         public static Material Get(string key)
         {
             if (Cache.TryGetValue(key, out var m) && m != null) return m;
+            if (key.StartsWith("banner_"))
+            {
+                m = Banner(KhiyarWorld.ParseHex(key.Substring(7)));
+                Cache[key] = m;
+                return m;
+            }
             if (key.StartsWith("vc_"))
             {
                 // "vc_<rrggbb>[_smooth]_<metallic>" — tinted vertex-colour material
@@ -173,6 +180,7 @@ namespace Khiyar
                     {
                         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.14f);
                         if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+                        mat.enableInstancing = true;      // figures share one mesh + material -> instanced batches
                     });
                     break;
                 case "vertex_gloss":
@@ -180,6 +188,7 @@ namespace Khiyar
                     {
                         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.72f);
                         if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.35f);
+                        mat.enableInstancing = true;
                     });
                     break;
                 case "territory":

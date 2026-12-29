@@ -220,9 +220,14 @@ namespace Khiyar
 
         void Update()
         {
-            float dt = Time.deltaTime;
+            // Weak-phone profile: advance half the walkers per frame (dt doubled),
+            // halving the per-frame animation cost while keeping the same motion speed.
+            bool weak = KhiyarBoot.WeakProfile;
+            float dt = Time.deltaTime * (weak ? 2f : 1f);
+            int parity = Time.frameCount & 1;
             for (int i = 0; i < _walkers.Count; i++)
             {
+                if (weak && (i & 1) != parity) continue;
                 var w = _walkers[i];
                 if (w.tr == null) continue;
                 if (w.flying)

@@ -18,6 +18,13 @@ namespace Khiyar
 
         readonly List<Tag> _tags = new List<Tag>();
         Camera _cam;
+        GameObject _canvasGo;
+
+        /// <summary>Distance culling for the billboard nameplates.</summary>
+        public void SetVisible(bool visible)
+        {
+            if (_canvasGo != null && _canvasGo.activeSelf != visible) _canvasGo.SetActive(visible);
+        }
 
         public static KhiyarCityTags Attach(GameObject host, Transform parent, Camera cam)
         {
@@ -31,6 +38,7 @@ namespace Khiyar
         {
             bool rtl = KhiyarLocale.Rtl;
             var canvasGo = new GameObject("CityTagsCanvas", typeof(RectTransform));
+            _canvasGo = canvasGo;
             canvasGo.transform.SetParent(parent, false);
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;

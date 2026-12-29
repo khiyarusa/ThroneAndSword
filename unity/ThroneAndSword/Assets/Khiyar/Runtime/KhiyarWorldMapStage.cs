@@ -19,6 +19,7 @@ namespace Khiyar
         public System.Action<KhiyarCityInfo> OnCitySelected;
         public Transform ServerMarchRoot { get; private set; }
         public Transform BattleRoot { get; private set; }
+        KhiyarCityTags _tags;
         GameObject _selectionRing;
 
         /// <summary>Map-tile coordinates (40x40, as the server stores them) to world space.</summary>
@@ -59,7 +60,7 @@ namespace Khiyar
             BuildFieldsAndForests();
             BuildMarches();
             SetupCameraAndLight();
-            KhiyarCityTags.Attach(gameObject, StageRoot, StageCamera);
+            _tags = KhiyarCityTags.Attach(gameObject, StageRoot, StageCamera);
             BuildSelectionRing();
         }
 
@@ -432,9 +433,11 @@ namespace Khiyar
         {
             var life = new GameObject("Cities");
             life.transform.SetParent(StageRoot, false);
+            // One shared mesh bank for all cities: flushed as a handful of merged
+            // meshes (one per material) instead of four draw calls per city.
+            var bank = new MeshBank();
             foreach (var city in _world.cities)
             {
-                var bank = new MeshBank();
                 float y = _world.Height(city.x, city.z);
                 Vector3 basePos = new Vector3(city.x, y, city.z);
                 Color acc = city.alliance >= 0 ? _world.AllianceColor(city.alliance) : new Color(0.92f, 0.80f, 0.45f);
@@ -499,8 +502,8 @@ namespace Khiyar
                     bank["plaster"].Box(basePos + new Vector3(2.6f, 0.9f, 1.6f), new Vector3(2.2f, 1.8f, 2.0f), -24f, Color.white, 0.25f);
                     bank["cloth_gold"].Box(basePos + new Vector3(-2.2f, 2.0f, -1.2f), new Vector3(2.6f, 0.14f, 2.0f), 30f, Color.white, 0.3f);
                 }
-                bank.Flush(life.transform, "City_" + city.id);
             }
+            bank.Flush(life.transform, "Cities");
         }
 
         // ------------------------------------------------------ fields / trees
@@ -541,6 +544,8 @@ namespace Khiyar
             bank.Flush(root.transform, "Fields");
 
             // forests: cypress and palms where the heightfield allows, away from cities/roads/river
+            // (merged into one vertex-colour mesh = a single draw call for the whole forest)
+            var forest = new MeshBank();
             var rng = new System.Random(424242);
             int placed = 0;
             for (int i = 0; i < 260 && placed < 96; i++)
@@ -558,9 +563,10 @@ namespace Khiyar
                 if (nearCity) continue;
                 bool palm = (i % 9 == 0) && h < 8f;
                 var mesh = palm ? KhiyarFigures.Palm(i) : KhiyarFigures.Cypress(i);
-                KhiyarFigures.Spawn(root.transform, mesh, new Vector3(x, h, z), (i * 53) % 360, palm ? 1.6f : 1.5f + (i % 5) * 0.16f, true, true, palm ? "Palm" : "Cypress");
+                KhiyarFigures.Append(forest["vertex"], mesh, new Vector3(x, h, z), (i * 53) % 360, palm ? 1.6f : 1.5f + (i % 5) * 0.16f);
                 placed++;
             }
+            forest.Flush(root.transform, "Forest", true, true);
         }
 
         // -------------------------------------------------------------- marches
@@ -644,6 +650,8 @@ namespace Khiyar
             Vector3 dir = new Vector3(Mathf.Sin(az) * Mathf.Cos(el), Mathf.Sin(el), -Mathf.Cos(az) * Mathf.Cos(el));
             StageCamera.transform.position = _camTarget + dir * _camDistance;
             StageCamera.transform.LookAt(_camTarget);
+            // distance culling: nameplates disappear on the widest zoom-out
+            if (_tags != null) _tags.SetVisible(_camDistance <= 305f);
         }
 
         public void FrameForCapture()

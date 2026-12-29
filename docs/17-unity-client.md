@@ -190,6 +190,22 @@ client talks to it).
   side-column icons, optional low-poly kits) is logged as items 18-21 in
   `PROGRESS.md` → KHIYAR ASSET REQUESTS; the client does not paint replacements.
 
+## 8. Weak-phone lightness (AGENT-SIGNAL v23)
+
+Targets: 60 fps on a weak 2 GB phone, RAM ≤ 800 MB, low draw calls, small
+compressed textures, no heavy post-processing, LOD + culling, size budget 500 MB.
+
+| Lever | What the client does |
+|---|---|
+| Static batching | City trees/village (110 scenery spots) merge into one vertex-colour tree mesh + one village bank; all banners merge per colour (2 cloth meshes, the wave shader keys on world position) with poles merged into the vertex bank; world-map cities share ONE mesh bank (a few merged meshes for all 27 cities); the map forest (96 trees) merges into one vertex-colour mesh; roads/river/territory/borders are already single meshes per owner. |
+| Instancing | `Khiyar/Vertex` materials set `enableInstancing = true`; all people share 6 cached figure meshes and riders 3 cached horse meshes, so walkers/guards/troops draw as instanced batches. |
+| Texture budget | `prepare_unity_project.py` downscales every Khiyar texture to ≤ 256 px (icons 96, portraits 256/200, UI chrome 128); Unity imports them with platform compression (ETC2/ASTC on phones, DXT on desktop). Gate: no PNG over 256 px. |
+| No post-processing | Built-in forward pipeline + Standard PBR + light surface shaders only; no `OnRenderImage`, bloom, depth-of-field or motion blur (gate-checked). Single shadow-casting directional light + one shadowless fill. |
+| Quality profiles | `-khiyarQuality weak` → hard shadows, medium shadow resolution, 1024 custom sun shadow map, MSAA off, 2 pixel lights, anisotropy off, LOD bias 0.75; `high` → soft 2048 shadows, MSAA 2, 4 lights, full anisotropy. |
+| Update throttle | Weak profile advances half the city-life walkers per frame with doubled dt (same motion speed, half the per-frame CPU). |
+| Distance culling | City life (40+ agents) is deactivated beyond 138 camera units, particles beyond 165; world-map nameplates switch off beyond 305. Renderers also rely on Unity's per-renderer frustum culling. |
+| Numeric perf report | `KhiyarCapture.WritePerf` writes per run: quality profile, `draw_calls_profiler` (ProfilerRecorder "Draw Calls Count" when the player exposes it), `draw_call_proxy_mesh_renderers`, `texture_memory_mb_estimate`, `memory_total_allocated_mb` / reserved / mono, `fps_avg`, `frame_ms_avg`, `frame_ms_worst`, particle/UI counts, walkers, marches. `scripts/unity_capture.sh` captures en + fa at 1920×1080 (high) and an extra en weak run at 1280×720 into `docs/perf/unity-pass-01-perf.json`. |
+
 ## 7. Verification in this pass (no Unity licence on this host)
 
 | Check | Result |
@@ -197,7 +213,7 @@ client talks to it).
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
 | C# compile of all 21 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 168 checks, assets 20.1 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 186 checks, assets 14.8 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
 | fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{city,map,commander,alliance}.png`, 16-frame motion sequences per stage and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 

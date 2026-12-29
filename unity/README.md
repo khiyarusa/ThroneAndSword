@@ -46,7 +46,7 @@ unity/ThroneAndSword/
 python3 scripts/prepare_unity_project.py
 
 # 2. static gate (runs in CI, no editor needed): layout, LAYOUT-SPEC dimensions,
-#    resources, originals-only, locale parity, 500 MB budget — 156 checks
+#    resources, originals-only, locale parity, 500 MB budget, weak-phone lightness — 186 checks
 python3 scripts/verify_unity_project.py
 
 # 3. compile-check every C# script against the installed Unity 6000.0.64f1
@@ -99,10 +99,10 @@ runs it under Xvfb in both languages, writes `screenshots/unity-pass-01/*.png`,
 
 | Budget | Target | This pass |
 |---|---|---|
-| Project assets | ≤ 500 MB | 20.1 MB (`Assets/`, verified by `verify_unity_project.py`, now 160 checks) |
+| Project assets | ≤ 500 MB | 14.8 MB (`Assets/`, verified by `verify_unity_project.py`, 186 checks; textures capped at 256 px) |
 | RAM | ≤ 800 MB | measured at capture time (`perf_<lang>.json`), pending licensed build |
 | 60 fps weak phone | target | measured at capture time (fps avg, frame ms avg/worst), pending licensed build |
-| Draw calls | ≤ 150 | renderer/UI counts in `perf_<lang>.json`; the Godot slice's 150-draw gate remains in CI |
+| Draw calls | low | merged static meshes + GPU instancing + distance culling; `draw_calls_profiler` / `draw_call_proxy_mesh_renderers` / `texture_memory_mb_estimate` in `perf_<lang>.json` (high + weak runs) |
 
 See `docs/17-unity-client.md` for the full design and the honest partial list. See
 `PROGRESS.md` → "KHIYAR ASSET REQUESTS" for the PBR tiles / icons the 3D art is

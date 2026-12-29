@@ -79,6 +79,14 @@ for lang in en fa; do
     fi
     grep "KHIYAR_CAPTURE_DONE" "$WORK/player_$lang.log"
 done
+# weak-phone profile run (English) for the numeric performance report
+weakdir="$WORK/en_weak"
+rm -rf "$weakdir"; mkdir -p "$weakdir"
+wargs=(-screen-fullscreen 0 -screen-width 1280 -screen-height 720 -khiyarLang en -khiyarQuality weak -khiyarUser "khiyar_weak")
+if [[ -n "$SERVER_PID" ]]; then wargs+=(-khiyarServer 127.0.0.1:7777); fi
+echo "== capturing weak-phone perf profile"
+xvfb-run -a -s "-screen 0 1280x720x24" "$BIN" "${wargs[@]}" -khiyarCapture "$weakdir" > "$WORK/player_weak.log" 2>&1
+grep "KHIYAR_CAPTURE_DONE" "$WORK/player_weak.log" || echo "weak profile capture incomplete (see $WORK/player_weak.log)"
 [[ -n "$SERVER_PID" ]] && kill "$SERVER_PID" 2>/dev/null
 
 # ---- assemble the evidence pack ---------------------------------------------
@@ -100,6 +108,10 @@ for lang in ("en", "fa"):
     if p.exists():
         merged[lang] = json.loads(p.read_text())
         (out / f"perf_{lang}.json").write_text(json.dumps(merged[lang], indent=1))
+weak = work / "en_weak" / "perf_en.json"
+if weak.exists():
+    merged["weak"] = json.loads(weak.read_text())
+    (out / "perf_weak.json").write_text(json.dumps(merged["weak"], indent=1))
 perf_out.write_text(json.dumps(merged, indent=1))
 print("perf ->", perf_out)
 PY

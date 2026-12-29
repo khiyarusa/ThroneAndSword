@@ -7,6 +7,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Profiling;
 
@@ -76,12 +77,42 @@ namespace Khiyar
             }
         }
 
+        static long TryRecordDrawCalls()
+        {
+            try
+            {
+                using (var recorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count"))
+                {
+                    if (recorder.Valid) return recorder.LastValue;
+                }
+            }
+            catch (System.Exception) { }
+            return -1;
+        }
+
+        static double TextureMemoryEstimateMb()
+        {
+            double bytes = 0;
+            foreach (var tex in Resources.FindObjectsOfTypeAll<Texture2D>())
+            {
+                if (tex == null) continue;
+                bytes += (double)tex.width * tex.height * 4.0 * 1.333;   // RGBA32 + mips
+            }
+            return System.Math.Round(bytes / 1048576.0, 1);
+        }
+
         void WritePerf(string lang)
         {
             _boot.FinalizePerf();
+            int meshRenderers = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Length;
+            int uiGraphics = Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None).Length;
             var root = new Dictionary<string, object>
             {
                 { "language", lang },
+                { "quality_profile", KhiyarBoot.WeakProfile ? "weak" : "high" },
+                { "draw_calls_profiler", TryRecordDrawCalls() },
+                { "draw_call_proxy_mesh_renderers", meshRenderers },
+                { "texture_memory_mb_estimate", TextureMemoryEstimateMb() },
                 { "engine", "Unity " + Application.unityVersion },
                 { "renderPipeline", "Built-in (Standard PBR + custom shaders)" },
                 { "screen", Screen.width + "x" + Screen.height },
@@ -91,9 +122,9 @@ namespace Khiyar
                 { "memory_total_allocated_mb", System.Math.Round(Profiler.GetTotalAllocatedMemoryLong() / 1048576f, 1) },
                 { "memory_total_reserved_mb", System.Math.Round(Profiler.GetTotalReservedMemoryLong() / 1048576f, 1) },
                 { "memory_mono_mb", System.Math.Round(Profiler.GetMonoUsedSizeLong() / 1048576f, 1) },
-                { "mesh_renderers_active", Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Length },
+                { "mesh_renderers_active", meshRenderers },
                 { "particle_systems", Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Length },
-                { "ui_graphics", Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None).Length },
+                { "ui_graphics", uiGraphics },
                 { "city_walkers", _boot.City != null && _boot.City.GetComponent<KhiyarCitizens>() != null ? _boot.City.GetComponent<KhiyarCitizens>().Walkers : 0 },
                 { "map_marches", _boot.Map != null ? _boot.Map.MarchCount : 0 },
                 { "cities", KhiyarWorld.I != null ? KhiyarWorld.I.cities.Count : 0 },

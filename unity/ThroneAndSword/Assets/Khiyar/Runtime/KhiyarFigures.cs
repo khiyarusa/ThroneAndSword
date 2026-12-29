@@ -56,6 +56,70 @@ namespace Khiyar
 
         public static Color ClothColor(int i) => Cloth[((i % Cloth.Length) + Cloth.Length) % Cloth.Length];
 
+        /// <summary>Append a cached figure mesh into a batch builder (static batching for weak phones).</summary>
+        public static void Append(MeshBuilder b, Mesh source, Vector3 pos, float yawDeg, float scale)
+        {
+            if (source == null) return;
+            Vector3[] sv = source.vertices;
+            Vector3[] sn = source.normals;
+            Vector2[] suv = source.uv;
+            Color[] sc = source.colors;
+            int[] st = source.triangles;
+            int offset = b.V.Count;
+            float yaw = yawDeg * Mathf.Deg2Rad;
+            float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
+            for (int i = 0; i < sv.Length; i++)
+            {
+                Vector3 p = sv[i] * scale;
+                b.V.Add(new Vector3(pos.x + p.x * cy + p.z * sy, pos.y + p.y, pos.z - p.x * sy + p.z * cy));
+                Vector3 n = sn != null && sn.Length > i ? sn[i] : Vector3.up;
+                b.N.Add(new Vector3(n.x * cy + n.z * sy, n.y, -n.x * sy + n.z * cy));
+                b.UV.Add(suv != null && suv.Length > i ? suv[i] : Vector2.zero);
+                b.C.Add(sc != null && sc.Length > i ? sc[i] : Color.white);
+            }
+            for (int i = 0; i < st.Length; i++) b.T.Add(offset + st[i]);
+        }
+
+        /// <summary>Banner cloth grid into a shared builder (world-position waves keep per-flag phase).</summary>
+        public static void AppendCloth(MeshBuilder b, Vector3 basePos, float poleHeight, float width, float height, float yawDeg)
+        {
+            const int cols = 8, rows = 4;
+            float top = poleHeight - 0.15f, bottom = top - height;
+            float yaw = yawDeg * Mathf.Deg2Rad;
+            float cy = Mathf.Cos(yaw), sy = Mathf.Sin(yaw);
+            int offset = b.V.Count;
+            for (int r = 0; r <= rows; r++)
+            {
+                float fv = r / (float)rows;
+                for (int c = 0; c <= cols; c++)
+                {
+                    float fu = c / (float)cols;
+                    float lx = 0.10f + fu * width, ly = Mathf.Lerp(bottom, top, fv);
+                    b.V.Add(new Vector3(basePos.x + lx * cy, basePos.y + ly, basePos.z - lx * sy));
+                    b.N.Add(Vector3.forward);
+                    b.UV.Add(new Vector2(fu, fv));
+                    b.C.Add(Color.white);
+                }
+            }
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    int i0 = r * (cols + 1) + c, i1 = i0 + 1, i2 = i0 + cols + 1, i3 = i2 + 1;
+                    b.T.Add(offset + i0); b.T.Add(offset + i1); b.T.Add(offset + i3);
+                    b.T.Add(offset + i0); b.T.Add(offset + i3); b.T.Add(offset + i2);
+                }
+            }
+        }
+
+        /// <summary>Banner pole + gold finial into a shared builder.</summary>
+        public static void AppendPole(MeshBuilder b, Vector3 basePos, float poleHeight)
+        {
+            b.Cylinder(basePos, 0.07f, 0.05f, poleHeight, 6, Wood);
+            b.Sphere(basePos + Vector3.up * (poleHeight + 0.06f), 0.12f, 6, 5, GoldC);
+            b.Cylinder(basePos + Vector3.up * (poleHeight - 0.02f), 0.16f, 0.16f, 0.08f, 8, GoldC);
+        }
+
         // ------------------------------------------------------------ people
         public static Mesh Person(int variant, bool guard = false, bool archer = false, float height = 1.75f)
         {

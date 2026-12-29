@@ -151,7 +151,7 @@ def main() -> int:
                          ("Minaret", "minarets"), ("turquoise", "turquoise dome material"), ("Dome(", "dome geometry"),
                          ("LightShadows.Soft", "soft sun shadows"), ("Skybox/Procedural", "procedural sky"),
                          ("RenderSettings.fog = true", "distance haze"), ("BuildWater", "river water"),
-                         ("KhiyarFigures.Banner", "waving banners"), ("MakeParticles", "particles"),
+                         ("AppendCloth(", "batched waving banners"), ("MakeParticles", "particles"),
                          ("KhiyarCitizens.Attach", "city life agents"), ("KhiyarCamera" if False else "CityCamera", "camera")]:
         check(token in city, f"city stage missing {label} ({token})")
 
@@ -225,6 +225,31 @@ def main() -> int:
     check(not missing_ui, f"Resources/ui missing Khiyar pieces: {missing_ui[:6]}")
     check({p.name for p in (RES / "audio").glob("*")} == set(prep.MUSIC.values()), "Resources/audio must be the bundled project WAVs")
     check({p.name for p in (RES / "fonts").glob("*")} == set(prep.FONTS), "Resources/fonts must be the project fonts")
+
+    # ---- 5. weak-phone lightness (AGENT-SIGNAL v23) -------------------------
+    from PIL import Image  # Pillow is installed by the CI job / prep tooling
+    oversized = []
+    for png in (RES).rglob("*.png"):
+        w, h = Image.open(png).size
+        if max(w, h) > 256:
+            oversized.append(f"{png.name} {w}x{h}")
+    check(not oversized, f"textures must stay <= 256 px for weak phones: {oversized[:4]}")
+
+    figures = read(RUNTIME / "KhiyarFigures.cs")
+    capture = read(RUNTIME / "KhiyarCapture.cs")
+    citizens = read(RUNTIME / "KhiyarCitizens.cs")
+    check("public static void Append(" in figures and "AppendCloth(" in figures, "batching helpers missing in KhiyarFigures")
+    check("KhiyarFigures.Append(" in city and "KhiyarFigures.Append(" in wm, "scenery/forest trees must be merged into shared meshes")
+    check("AppendCloth(" in city and '"Banners"' in city, "city banners must be batched per colour")
+    check("bank.Flush(life.transform, \"Cities\")" in wm, "map cities must share one mesh bank")
+    check("enableInstancing = true" in read(RUNTIME / "KhiyarMaterials.cs"), "vertex-colour materials must enable GPU instancing")
+    check("KhiyarBoot.WeakProfile" in citizens and "parity" in citizens, "weak profile must throttle city life updates")
+    check("SetVisible(" in read(RUNTIME / "KhiyarCityTags.cs") and "_lifeHost.SetActive(near)" in city,
+          "distance culling must drop nameplates / city life when zoomed out")
+    for banned in ("OnRenderImage", "PostProcessLayer", "Bloom", "DepthOfField", "MotionBlur"):
+        check(banned not in runtime_code, f"no heavy post-processing allowed ({banned})")
+    for field in ('"quality_profile"', '"draw_calls_profiler"', '"texture_memory_mb_estimate"', '"memory_total_allocated_mb"', '"fps_avg"'):
+        check(field in capture, f"capture perf report missing {field}")
 
     total_bytes = sum(f.stat().st_size for f in ASSETS.rglob("*") if f.is_file())
     total_mb = total_bytes / 1048576

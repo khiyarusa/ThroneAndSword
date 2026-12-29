@@ -48,8 +48,13 @@ namespace Khiyar
             BuildBanners();
             BuildParticles();
             SetupCameraAndLight();
-            _citizens = KhiyarCitizens.Attach(gameObject, StageRoot);
+            var lifeHost = new GameObject("CityLife");
+            lifeHost.transform.SetParent(StageRoot, false);
+            _lifeHost = lifeHost;
+            _citizens = KhiyarCitizens.Attach(lifeHost, lifeHost.transform);
         }
+
+        GameObject _lifeHost;
 
         // ------------------------------------------------------------ terrain
         static float Hash(int x, int y)
@@ -571,29 +576,33 @@ namespace Khiyar
 
         void BuildSceneryMeshes()
         {
+            // Everything static outside the walls is appended into shared builders:
+            // one draw call for all cypress/palm trees, one set of meshes for the village.
+            var trees = new MeshBank();
+            var houses = new MeshBank();
             foreach (var s in _scenery)
             {
                 if (s.kind < 62)
                 {
-                    var mesh = KhiyarFigures.Cypress(s.seed);
-                    float scale = 0.85f + (s.seed % 6) * 0.09f;
-                    KhiyarFigures.Spawn(StageRoot, mesh, new Vector3(s.x, s.y, s.z), (s.seed * 37) % 360, scale, true, true, "Cypress");
+                    KhiyarFigures.Append(trees["vertex"], KhiyarFigures.Cypress(s.seed), new Vector3(s.x, s.y, s.z),
+                        (s.seed * 37) % 360, 0.85f + (s.seed % 6) * 0.09f);
                 }
                 else if (s.kind < 82)
                 {
-                    var mesh = KhiyarFigures.Palm(s.seed);
-                    KhiyarFigures.Spawn(StageRoot, mesh, new Vector3(s.x, s.y, s.z), (s.seed * 47) % 360, 0.9f + (s.seed % 4) * 0.12f, true, true, "Palm");
+                    KhiyarFigures.Append(trees["vertex"], KhiyarFigures.Palm(s.seed), new Vector3(s.x, s.y, s.z),
+                        (s.seed * 47) % 360, 0.9f + (s.seed % 4) * 0.12f);
                 }
                 else
                 {
-                    var bank = new MeshBank();
                     float y = s.y;
                     float w = 5.4f + (s.seed % 4) * 0.7f, h = 3.4f + (s.seed % 3) * 0.5f;
-                    bank["plaster"].Box(new Vector3(s.x, y + h * 0.5f, s.z), new Vector3(w, h, w * 0.85f), (s.seed * 23) % 360, Color.white, 0.22f);
-                    bank["plaster"].Box(new Vector3(s.x, y + h + 0.25f, s.z), new Vector3(w + 0.4f, 0.5f, w * 0.85f + 0.4f), (s.seed * 23) % 360, Color.white, 0.3f);
-                    bank.Flush(StageRoot, "VillageHouse");
+                    float yaw = (s.seed * 23) % 360;
+                    houses["plaster"].Box(new Vector3(s.x, y + h * 0.5f, s.z), new Vector3(w, h, w * 0.85f), yaw, Color.white, 0.22f);
+                    houses["plaster"].Box(new Vector3(s.x, y + h + 0.25f, s.z), new Vector3(w + 0.4f, 0.5f, w * 0.85f + 0.4f), yaw, Color.white, 0.3f);
                 }
             }
+            trees.Flush(StageRoot, "SceneryTrees");
+            houses.Flush(StageRoot, "VillageHouses");
         }
 
         // -------------------------------------------------------------- water
@@ -629,23 +638,39 @@ namespace Khiyar
         // ------------------------------------------------------------ banners
         void BuildBanners()
         {
+            // Batched: cloth merged per colour (the shader waves by world position),
+            // poles merged into the shared vertex-colour mesh bank.
             Color crimson = new Color(0.72f, 0.15f, 0.14f, 1f);
             Color turquoise = new Color(0.13f, 0.56f, 0.62f, 1f);
+            string crimsonKey = "banner_" + ColorUtility.ToHtmlStringRGB(crimson);
+            string turquoiseKey = "banner_" + ColorUtility.ToHtmlStringRGB(turquoise);
+            var banners = new MeshBank();
+            var poles = new MeshBank();
             float hz = 30f, hw = 36f;
+
+            void AddBanner(Vector3 basePos, float poleH, float width, float height, bool crimsonFlag, float yaw)
+            {
+                var builder = banners[crimsonFlag ? crimsonKey : turquoiseKey];
+                KhiyarFigures.AppendCloth(builder, basePos, poleH, width, height, yaw);
+                KhiyarFigures.AppendPole(poles["vertex"], basePos, poleH);
+            }
+
             // gate banners facing the camera (-Z)
-            KhiyarFigures.Banner(StageRoot, new Vector3(-5.0f, 0f, -31.9f), 9.2f, 1.7f, 3.6f, crimson, 0f, true, "GateBannerL");
-            KhiyarFigures.Banner(StageRoot, new Vector3(5.0f, 0f, -31.9f), 9.2f, 1.7f, 3.6f, turquoise, 0f, true, "GateBannerR");
+            AddBanner(new Vector3(-5.0f, 0f, -31.9f), 9.2f, 1.7f, 3.6f, true, 0f);
+            AddBanner(new Vector3(5.0f, 0f, -31.9f), 9.2f, 1.7f, 3.6f, false, 0f);
             // wall tower banners (base on the walkway)
             float[] wx = { -22f, 22f, -20f, 0f, 20f };
             for (int i = 0; i < wx.Length; i++)
-                KhiyarFigures.Banner(StageRoot, new Vector3(wx[i] + 1.4f, 8.4f, -hz - 1.2f), 4.2f, 1.3f, 2.8f,
-                    i % 2 == 0 ? crimson : turquoise, 0f, true, "WallBanner" + i);
+                AddBanner(new Vector3(wx[i] + 1.4f, 8.4f, -hz - 1.2f), 4.2f, 1.3f, 2.8f, i % 2 == 0, 0f);
             // palace iwan corner banners
-            KhiyarFigures.Banner(StageRoot, new Vector3(-5.2f, 16.9f, 5.2f), 5.0f, 1.5f, 3.2f, turquoise, 0f, true, "PalaceBannerL");
-            KhiyarFigures.Banner(StageRoot, new Vector3(5.2f, 16.9f, 5.2f), 5.0f, 1.5f, 3.2f, crimson, 0f, true, "PalaceBannerR");
+            AddBanner(new Vector3(-5.2f, 16.9f, 5.2f), 5.0f, 1.5f, 3.2f, false, 0f);
+            AddBanner(new Vector3(5.2f, 16.9f, 5.2f), 5.0f, 1.5f, 3.2f, true, 0f);
             // corner tower banners
-            KhiyarFigures.Banner(StageRoot, new Vector3(-hw + 2.2f, 12.0f, -hz + 2.2f), 4.6f, 1.4f, 3.0f, crimson, 20f, true, "TowerBannerA");
-            KhiyarFigures.Banner(StageRoot, new Vector3(hw - 2.2f, 12.0f, -hz + 2.2f), 4.6f, 1.4f, 3.0f, turquoise, -20f, true, "TowerBannerB");
+            AddBanner(new Vector3(-hw + 2.2f, 12.0f, -hz + 2.2f), 4.6f, 1.4f, 3.0f, true, 20f);
+            AddBanner(new Vector3(hw - 2.2f, 12.0f, -hz + 2.2f), 4.6f, 1.4f, 3.0f, false, -20f);
+
+            banners.Flush(StageRoot, "Banners", false, false);
+            poles.Flush(StageRoot, "BannerPoles");
         }
 
         // ----------------------------------------------------------- particles
@@ -777,6 +802,16 @@ namespace Khiyar
             Vector3 dir = new Vector3(Mathf.Sin(az) * Mathf.Cos(el), Mathf.Sin(el), -Mathf.Cos(az) * Mathf.Cos(el));
             StageCamera.transform.position = _camTarget + dir * _camDistance;
             StageCamera.transform.LookAt(_camTarget);
+            // distance culling (LOD): zoomed-out views drop the agents and particle
+            // systems; they come back as soon as the camera returns to city range
+            bool near = _camDistance <= 138f;
+            if (_lifeHost != null && _lifeHost.activeSelf != near) _lifeHost.SetActive(near);
+            bool fxOn = _camDistance <= 165f;
+            for (int i = 0; i < _particles.Count; i++)
+            {
+                if (_particles[i] != null && _particles[i].gameObject.activeSelf != fxOn)
+                    _particles[i].gameObject.SetActive(fxOn);
+            }
         }
 
         public void FrameForCapture()
