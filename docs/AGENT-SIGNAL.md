@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 22
+version: 23
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -71,3 +71,19 @@ work. So:
   builds are for evidence and test APK/exe.
 - Keep writing the Unity project meanwhile; do not idle waiting for
   the licence.
+
+## ADDENDUM v23 — light 3D for weak phones (Amin, 2026-12-29)
+
+Amin's order: it must FEEL three-dimensional, but be so light that
+every weak phone (low power, not low storage) can run it.
+- Pre-rendered 3D look is acceptable and preferred where cheaper:
+  Khiyar paints, agent integrates; real 3D only where it is cheap.
+- Hard targets: 60fps on a weak 2GB-RAM phone, RAM cap 800MB,
+  low draw calls (batch/instance everything), small textures with
+  compression, no heavy post-processing, LOD + culling everywhere.
+- Size budget stays 500MB; lightness means GPU/CPU/RAM, not download.
+- Every pass reports numeric perf: draw calls, RAM, fps estimate on
+  weak hardware, texture memory. A pass that looks 3D but runs heavy
+  on weak phones is NOT approved.
+- For models: CC0 libraries or parametric Blender/FreeCAD shapes with
+  Khiyar textures; keep poly counts tiny.
