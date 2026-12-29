@@ -36,6 +36,11 @@ namespace Khiyar
         public static long HelpRequestId = 0;
         static readonly List<Image> RosterCards = new List<Image>();
         static readonly List<Image> StarImages = new List<Image>();
+        static readonly List<TextMeshProUGUI> RosterNameTexts = new List<TextMeshProUGUI>();
+        static readonly List<TextMeshProUGUI> RosterLevelTexts = new List<TextMeshProUGUI>();
+        static readonly List<TextMeshProUGUI> MemberNameTexts = new List<TextMeshProUGUI>();
+        static readonly List<TextMeshProUGUI> MemberRoleTexts = new List<TextMeshProUGUI>();
+        static readonly List<TextMeshProUGUI> MemberPowerTexts = new List<TextMeshProUGUI>();
         static TextMeshProUGUI _cmdTopName, _cmdTalentHeader, _allyName, _allyPower, _allyLeader, _allyMembers, _allyContrib;
         static GameObject _commanderRoot, _allianceRoot;
         static readonly string[] CommanderKeys = { "ardeshir", "shapur", "farrokh", "kianoush", "mahin", "arash", "daryush" };
@@ -53,6 +58,11 @@ namespace Khiyar
             _intent = intent;
             RosterCards.Clear();
             StarImages.Clear();
+            RosterNameTexts.Clear();
+            RosterLevelTexts.Clear();
+            MemberNameTexts.Clear();
+            MemberRoleTexts.Clear();
+            MemberPowerTexts.Clear();
             _commanderRoot = BuildCommander(root).gameObject;
             _allianceRoot = BuildAlliance(root).gameObject;
             _commanderRoot.SetActive(false);
@@ -117,6 +127,36 @@ namespace Khiyar
             if (_allyMembers != null) _allyMembers.text = members + " / 50";
             if (_allyContrib != null)
                 _allyContrib.text = KhiyarLocale.T("ally.contribution") + ": " + contribution.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Fill the roster strip from the server commanders (name keys + levels).</summary>
+        public static void RefreshRoster(string[] names, int[] levels)
+        {
+            for (int i = 0; i < RosterNameTexts.Count; i++)
+            {
+                if (names != null && i < names.Length && !string.IsNullOrEmpty(names[i])) RosterNameTexts[i].text = names[i];
+                if (levels != null && i < levels.Length) RosterLevelTexts[i].text = "Lv " + levels[i];
+            }
+        }
+
+        /// <summary>Fill the alliance member rows from snapshot.alliances[].members.</summary>
+        public static void RefreshAllianceMembers(System.Collections.Generic.List<string[]> rows)
+        {
+            for (int i = 0; i < MemberNameTexts.Count; i++)
+            {
+                if (rows != null && i < rows.Count)
+                {
+                    MemberNameTexts[i].text = rows[i][0];
+                    MemberRoleTexts[i].text = rows[i][1];
+                    MemberPowerTexts[i].text = rows[i][2];
+                }
+                else
+                {
+                    MemberNameTexts[i].text = "";
+                    MemberRoleTexts[i].text = "";
+                    MemberPowerTexts[i].text = "";
+                }
+            }
         }
 
         static Image Backdrop(Transform parent, string name)
@@ -284,10 +324,12 @@ namespace Khiyar
                 });
                 KhiyarUi.Portrait(c.transform, "pic", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), 64f,
                     "portraits/commander_" + (i + 1), false, i == 0 ? KhiyarUi.Gold : KhiyarUi.GoldDim);
-                KhiyarUi.Label(c.transform, "n", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88f, 14f), new Vector2(150f, 24f),
+                var rn = KhiyarUi.Label(c.transform, "n", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88f, 14f), new Vector2(150f, 24f),
                     KhiyarLocale.T("cmd." + CommanderKeys[i] + ".name"), 18f, KhiyarUi.TextMain, TextAlignmentOptions.Left, _rtl, true);
-                KhiyarUi.Label(c.transform, "l", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88f, -12f), new Vector2(150f, 20f),
+                RosterNameTexts.Add(rn);
+                var rl = KhiyarUi.Label(c.transform, "l", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88f, -12f), new Vector2(150f, 20f),
                     "Lv " + (32 - i * 3), 14f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl);
+                RosterLevelTexts.Add(rl);
             }
             return rt;
         }
@@ -366,12 +408,15 @@ namespace Khiyar
                     i == 0 ? KhiyarUi.Gold : KhiyarUi.TextMain, TextAlignmentOptions.Center, false, true);
                 KhiyarUi.Portrait(rrt, "portrait", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(72f, 0f), 56f,
                     "portraits/commander_" + (i + 1), false, i == 0 ? KhiyarUi.Gold : KhiyarUi.GoldDim);
-                KhiyarUi.Label(rrt, "name", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(144f, 14f), new Vector2(300f, 28f),
+                var mName = KhiyarUi.Label(rrt, "name", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(144f, 14f), new Vector2(300f, 28f),
                     KhiyarLocale.T(MemberKeys[i]), 20f, KhiyarUi.TextMain, TextAlignmentOptions.Left, _rtl, true);
-                KhiyarUi.Label(rrt, "role", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(144f, -14f), new Vector2(300f, 22f),
+                var mRole = KhiyarUi.Label(rrt, "role", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(144f, -14f), new Vector2(300f, 22f),
                     KhiyarLocale.T(MemberRoles[i]), 14f, i == 0 ? KhiyarUi.Gold : KhiyarUi.TextDim, TextAlignmentOptions.Left, _rtl);
-                KhiyarUi.Label(rrt, "power", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(220f, 28f),
+                var mPower = KhiyarUi.Label(rrt, "power", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-20f, 0f), new Vector2(220f, 28f),
                     KhiyarUi.FormatResourceOrNumber(MemberPower[i]), 19f, KhiyarUi.Gold, TextAlignmentOptions.Right, _rtl, true);
+                MemberNameTexts.Add(mName);
+                MemberRoleTexts.Add(mRole);
+                MemberPowerTexts.Add(mPower);
             }
 
             // right: territory map + chest

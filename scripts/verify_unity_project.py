@@ -195,6 +195,8 @@ def main() -> int:
     check("KhiyarFigures.Person" in battle and "Khiyar/Border" not in battle, "battle marker must build facing formations in code")
     check('type == "response"' in boot and "needs.sync" not in boot, "boot must handle server intent responses")
     check("RefreshCommander()" in boot and "RefreshAlliance(" in boot, "snapshot must refresh the commander and alliance screens")
+    check("RefreshRoster(" in boot and "RefreshAllianceMembers(" in boot, "snapshot must fill the roster strip and member rows")
+    check("CommanderName(" in boot and '"members"' in boot, "snapshot must map commander templates and alliance members")
 
     # editor build pipeline
     check("BuildPipeline.BuildPlayer" in editor_code, "editor build script must build the player")

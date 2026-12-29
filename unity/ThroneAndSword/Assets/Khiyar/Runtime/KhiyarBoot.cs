@@ -436,6 +436,15 @@ namespace Khiyar
                 if (selected < 0) selected = ids[0];
                 KhiyarPanels.CommanderIds = ids;
                 KhiyarPanels.SelectedCommanderId = selected;
+                var rosterNames = new string[count];
+                var rosterLevels = new int[count];
+                for (int i = 0; i < count; i++)
+                {
+                    var c = MiniJson.Obj(cmds[i]);
+                    rosterNames[i] = CommanderName(MiniJson.Str(c, "template", ""));
+                    rosterLevels[i] = MiniJson.Int(c, "level", 1);
+                }
+                KhiyarPanels.RefreshRoster(rosterNames, rosterLevels);
                 foreach (object o in cmds)
                 {
                     var d = MiniJson.Obj(o);
@@ -476,9 +485,30 @@ namespace Khiyar
                 KhiyarPanels.RefreshAlliance(aname, MiniJson.Long(mine, "total_power"), MiniJson.Str(mine, "leader_name"), memberCount, contribution);
                 var helps = MiniJson.Arr(mine.ContainsKey("help_requests") ? mine["help_requests"] : null);
                 KhiyarPanels.HelpRequestId = helps.Count > 0 ? MiniJson.Long(MiniJson.Obj(helps[0]), "id") : 0;
+                var rows = new List<string[]>();
+                foreach (object o in MiniJson.Arr(mine.ContainsKey("members") ? mine["members"] : null))
+                {
+                    var mem = MiniJson.Obj(o);
+                    string roleKey = "ally.role." + MiniJson.Str(mem, "role", "member");
+                    rows.Add(new[]
+                    {
+                        MiniJson.Str(mem, "name", ""),
+                        KhiyarLocale.T(roleKey),
+                        KhiyarUi.FormatResourceOrNumber(MiniJson.Long(mem, "power")),
+                    });
+                }
+                if (rows.Count > 0) KhiyarPanels.RefreshAllianceMembers(rows);
                 if (!string.IsNullOrEmpty(aname) && string.IsNullOrEmpty(HudStatusExtra)) Hud.SetStatus(KhiyarLocale.T("gate.session_live"));
             }
             Hud.RefreshResources();
+        }
+
+        static string CommanderName(string template)
+        {
+            if (string.IsNullOrEmpty(template)) return "";
+            string key = "cmd." + template.ToLowerInvariant() + ".name";
+            string name = KhiyarLocale.T(key);
+            return name == key ? template : name;
         }
 
         static long ToLong(object o)
