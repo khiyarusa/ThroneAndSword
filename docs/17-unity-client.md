@@ -133,10 +133,25 @@ client talks to it).
   name) — the simulation stays authoritative on the Rust server.
 - Combat, economy, commanders, alliances, quests/events/VIP, rankings,
   notifications, marches, battles, camps, trade and rallies all remain implemented
-  server-side (`shared/src/sim.rs`, 4.5k lines + 10.5k lines of Rust). The Unity
-  Pass 1 slice wires the read path (snapshot → HUD) and the three screens; action
-  intents from the Unity UI (upgrade/train/send march…) are the next pass — see
-  the honest table in `PROGRESS.md` (Checkpoint 19).
+  server-side (`shared/src/sim.rs`, 4.5k lines + 10.5k lines of Rust).
+- Read path: `KhiyarBoot.ApplySnapshot` binds resources by kind, VIP level,
+  player city coordinates, last chat line, the active commander (id, level, stars,
+  talent points, skill levels, unlocked talents — also used to pick which talent
+  the talent button requests) and the player's alliance (name, total power,
+  leader, member count, treasury, top contribution, latest help request) into the
+  HUD and both panels (`KhiyarPanels.RefreshCommander/RefreshAlliance`).
+- Write path (intent messages sent through `KhiyarApi.IntentMessage`):
+  commander screen — `upgrade_skill` (skill card click), `forge_equipment`
+  (equipment slot / equipment button), `train_commander` (upgrade button),
+  `unlock_talent` (first locked talent), `set_active_commander` (roster strip);
+  alliance screen — `donate_alliance` (gold 1000), `upgrade_alliance_tech`
+  (tech 0), `plant_alliance_flag` (at the player's city, +1 x), `help_alliance`
+  (latest help request, else `ally.help_empty`), `leave_alliance`. `response`
+  replies set the status line to `gate.order_accepted` / `gate.order_replayed` or
+  show the server's localized error text, then request a fresh sync.
+- Not yet wired on the Unity side: sending marches from the 3D map, chat input,
+  rally/trade, quest/event/ranking panels, battle playback — server logic exists
+  and stays in the Godot client until Unity Pass 2.
 - Audio: `KhiyarAudio` plays the project's generated WAVs (`music_city`,
   `music_map`, `music_menu`, click/panel/skill/coin/bell/trumpet/victory).
 
@@ -161,7 +176,7 @@ client talks to it).
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
 | C# compile of all 20 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 143 checks, assets 20.1 MB ≤ 500 MB |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 156 checks, assets 20.1 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
 | fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{city,map,commander,alliance}.png`, 16-frame motion sequences per stage and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 

@@ -83,6 +83,7 @@ namespace Khiyar
             hudGo.transform.SetParent(transform, false);
             Hud = hudGo.AddComponent<KhiyarHud>();
             Hud.OnScreenRequested = ShowScreen;
+            Hud.OnIntent = SendIntent;
             Hud.Init(ScreenFrom(screen));
             ShowScreen(ScreenFrom(screen));
 
@@ -117,6 +118,20 @@ namespace Khiyar
                 Hud.SetStatus(ServerConnected ? KhiyarLocale.T("city.live_connected") : KhiyarLocale.T("city.live_offline"));
         }
 
+        /// <summary>Send a gameplay intent to the authoritative Rust server.</summary>
+        public void SendIntent(Dictionary<string, object> intent)
+        {
+            if (Api == null || !ServerConnected)
+            {
+                Hud.SetStatus(KhiyarLocale.T("gate.login_first"));
+                return;
+            }
+            if (Api.Send(Api.IntentMessage(intent)))
+                Hud.SetStatus(KhiyarLocale.T("gate.connecting"));
+            else
+                Hud.SetStatus(KhiyarLocale.T("gate.offline"));
+        }
+
         IEnumerator ConnectServer()
         {
             yield return null;
@@ -147,6 +162,33 @@ namespace Khiyar
             while (Api.TryReceive(out var msg))
             {
                 string type = MiniJson.Str(msg, "type");
+                if (type == "sync_ok")
+                {
+                    Api.ApplySync(msg);
+                    ApplySnapshot(MiniJson.Obj(msg.ContainsKey("snapshot") ? msg["snapshot"] : null));
+                    _awaiting = "live";
+                    ServerConnected = true;
+                    ServerStatus = KhiyarLocale.T("gate.session_live");
+                    continue;
+                }
+                if (type == "response")
+                {
+                    var resp = MiniJson.Obj(msg.ContainsKey("response") ? msg["response"] : null);
+                    bool ok = MiniJson.Bool(resp, "ok");
+                    bool replayed = MiniJson.Bool(resp, "replayed");
+                    if (ok)
+                    {
+                        Hud.SetStatus(KhiyarLocale.T(replayed ? "gate.order_replayed" : "gate.order_accepted"));
+                        Api.Send(Api.SyncMessage());     // refresh the HUD from the new snapshot
+                    }
+                    else
+                    {
+                        var err = MiniJson.Obj(resp.ContainsKey("error") ? resp["error"] : null);
+                        string text = MiniJson.Str(err, KhiyarLocale.Rtl ? "fa" : "en", MiniJson.Str(err, "code", KhiyarLocale.T("gate.failed")));
+                        Hud.SetStatus(text);
+                    }
+                    continue;
+                }
                 if (_awaiting == "auth")
                 {
                     if (type == "auth_ok")
@@ -161,23 +203,11 @@ namespace Khiyar
                         Api.Send(Api.AuthMessage("login", _user, "KhiyarUnity_2026!"));
                     }
                 }
-                else if (_awaiting == "sync")
+                else if (_awaiting == "sync" && (type == "error" || type == "auth_error"))
                 {
-                    if (type == "sync_ok")
-                    {
-                        Api.ApplySync(msg);
-                        ApplySnapshot(MiniJson.Obj(msg.ContainsKey("snapshot") ? msg["snapshot"] : null));
-                        _awaiting = "live";
-                        ServerConnected = true;
-                        ServerStatus = KhiyarLocale.T("gate.session_live");
-                        Hud.SetStatus(ServerStatus);
-                    }
-                    else if (type == "error" || type == "auth_error")
-                    {
-                        _awaiting = "";
-                        ServerStatus = KhiyarLocale.T("gate.failed");
-                        Hud.SetStatus(ServerStatus);
-                    }
+                    _awaiting = "";
+                    ServerStatus = KhiyarLocale.T("gate.failed");
+                    Hud.SetStatus(ServerStatus);
                 }
             }
             if (_awaiting != "" && Time.unscaledTime > _nextPoll)
@@ -218,6 +248,8 @@ namespace Khiyar
                 string cityName = MiniJson.Str(city, "name");
                 string cityTag = MiniJson.Str(city, "alliance_tag");
                 Hud.SetCoords((float)MiniJson.Num(city, "x", 0), (float)MiniJson.Num(city, "y", 0));
+                KhiyarPanels.PlayerCityX = MiniJson.Int(city, "x", KhiyarPanels.PlayerCityX);
+                KhiyarPanels.PlayerCityY = MiniJson.Int(city, "y", KhiyarPanels.PlayerCityY);
                 if (!string.IsNullOrEmpty(cityName))
                     Hud.SetChat(cityName + (string.IsNullOrEmpty(cityTag) ? "" : " — [" + cityTag + "]"));
             }
@@ -231,15 +263,76 @@ namespace Khiyar
                 if (!string.IsNullOrEmpty(text)) Hud.SetChat(sender + ": " + text);
             }
 
+            // commander roster -> commander screen
+            var cmds = MiniJson.Arr(snap.ContainsKey("commanders") ? snap["commanders"] : null);
+            if (cmds.Count > 0)
+            {
+                int count = Mathf.Min(cmds.Count, 8);
+                var ids = new int[count];
+                int selected = -1;
+                for (int i = 0; i < count; i++)
+                {
+                    var c = MiniJson.Obj(cmds[i]);
+                    ids[i] = MiniJson.Int(c, "id", i + 1);
+                    if (MiniJson.Bool(c, "active")) selected = ids[i];
+                }
+                if (selected < 0) selected = ids[0];
+                KhiyarPanels.CommanderIds = ids;
+                KhiyarPanels.SelectedCommanderId = selected;
+                foreach (object o in cmds)
+                {
+                    var d = MiniJson.Obj(o);
+                    if (MiniJson.Int(d, "id", -1) != selected) continue;
+                    KhiyarPanels.CommanderLevel = MiniJson.Int(d, "level", KhiyarPanels.CommanderLevel);
+                    KhiyarPanels.CommanderStars = MiniJson.Int(d, "stars", KhiyarPanels.CommanderStars);
+                    KhiyarPanels.CommanderTalentPoints = MiniJson.Int(d, "talent_points", KhiyarPanels.CommanderTalentPoints);
+                    var skills = MiniJson.Arr(d.ContainsKey("skill_levels") ? d["skill_levels"] : null);
+                    var sl = new int[4];
+                    for (int k = 0; k < 4 && k < skills.Count; k++) sl[k] = (int)ToLong(skills[k]);
+                    KhiyarPanels.SkillLevels = sl;
+                    var talents = MiniJson.Arr(d.ContainsKey("talents_unlocked") ? d["talents_unlocked"] : null);
+                    var tl = new bool[4];
+                    for (int k = 0; k < 4 && k < talents.Count; k++) tl[k] = talents[k] is bool b && b;
+                    KhiyarPanels.TalentsUnlocked = tl;
+                    break;
+                }
+                KhiyarPanels.RefreshCommander();
+            }
+
+            // player's alliance -> alliance screen
+            int myAllianceId = MiniJson.Int(snap, "my_alliance_id", -1);
             var alliances = MiniJson.Arr(snap.ContainsKey("alliances") ? snap["alliances"] : null);
             if (alliances.Count > 0)
             {
                 var mine = MiniJson.Obj(alliances[0]);
+                foreach (object o in alliances)
+                {
+                    var a = MiniJson.Obj(o);
+                    if (MiniJson.Int(a, "id", -2) == myAllianceId) { mine = a; break; }
+                }
                 string aname = MiniJson.Str(mine, "name");
-                if (!string.IsNullOrEmpty(aname)) Hud.SetStatus(KhiyarLocale.T("gate.session_live") + " · " + aname);
+                long treasury = MiniJson.Long(mine, "treasury");
+                int memberCount = MiniJson.Int(mine, "member_count", 0);
+                var contribs = MiniJson.Arr(mine.ContainsKey("contributions") ? mine["contributions"] : null);
+                long contribution = 0;
+                foreach (object o in contribs) { long v = ToLong(o); if (v > contribution) contribution = v; }
+                KhiyarPanels.RefreshAlliance(aname, MiniJson.Long(mine, "total_power"), MiniJson.Str(mine, "leader_name"), memberCount, contribution);
+                var helps = MiniJson.Arr(mine.ContainsKey("help_requests") ? mine["help_requests"] : null);
+                KhiyarPanels.HelpRequestId = helps.Count > 0 ? MiniJson.Long(MiniJson.Obj(helps[0]), "id") : 0;
+                if (!string.IsNullOrEmpty(aname) && string.IsNullOrEmpty(HudStatusExtra)) Hud.SetStatus(KhiyarLocale.T("gate.session_live"));
             }
             Hud.RefreshResources();
         }
+
+        static long ToLong(object o)
+        {
+            if (o is double d) return (long)d;
+            if (o is long l) return l;
+            if (o is int i) return i;
+            return 0;
+        }
+
+        string HudStatusExtra => "";
 
         void Update()
         {

@@ -171,10 +171,18 @@ def main() -> int:
                          ("CanEnter", "alliance territory rule in the march")]:
         check(token in march, f"march column missing {label} ({token})")
 
-    # systems reuse: Rust server protocol client
+    # systems reuse: Rust server protocol client + intent wiring from the screens
     api = read(RUNTIME / "KhiyarApi.cs")
+    boot = read(RUNTIME / "KhiyarBoot.cs")
     for token in ('"register"', '"intent"', '"sync"', "protocol_version"):
-        check(token in api or token in read(RUNTIME / "KhiyarBoot.cs"), f"server protocol client missing {token}")
+        check(token in api or token in boot, f"server protocol client missing {token}")
+    for intent in ("upgrade_skill", "forge_equipment", "train_commander", "unlock_talent",
+                   "set_active_commander", "donate_alliance", "upgrade_alliance_tech",
+                   "plant_alliance_flag", "leave_alliance", "help_alliance"):
+        check(f'"{intent}"' in panels, f"panel buttons must emit the server intent {intent}")
+    check("public void SendIntent(" in boot, "boot must route UI intents to the server")
+    check('type == "response"' in boot and "needs.sync" not in boot, "boot must handle server intent responses")
+    check("RefreshCommander()" in boot and "RefreshAlliance(" in boot, "snapshot must refresh the commander and alliance screens")
 
     # editor build pipeline
     check("BuildPipeline.BuildPlayer" in editor_code, "editor build script must build the player")

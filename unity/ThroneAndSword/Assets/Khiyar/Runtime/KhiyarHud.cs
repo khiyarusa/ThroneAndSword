@@ -8,6 +8,7 @@
 // 3D scene. Persian mirrors the layout (RTL anchors + TMP right-to-left).
 
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,6 +38,7 @@ namespace Khiyar
         public int VipLevel = 8;
         public string PlayerNameKey = "hud.player_name";
         public Action<ScreenKind> OnScreenRequested;
+        public Action<Dictionary<string, object>> OnIntent;
         readonly System.Collections.Generic.List<TextMeshProUGUI> _dynamic = new System.Collections.Generic.List<TextMeshProUGUI>();
 
         public static readonly string[] ResourceKeys = { "sim.resource_food", "sim.resource_wood", "sim.resource_stone", "sim.resource_gold", "hud.gems" };
@@ -48,7 +50,7 @@ namespace Khiyar
             Rtl = KhiyarLocale.Rtl;
             BuildCanvas();
             BuildHud();
-            KhiyarPanels.Build(this, _root, Rtl);
+            KhiyarPanels.Build(this, _root, Rtl, intent => OnIntent?.Invoke(intent));
             ShowScreen(start);
         }
 
