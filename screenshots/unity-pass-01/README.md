@@ -23,15 +23,14 @@ Perf JSON is also merged into `docs/perf/unity-pass-01-perf.json`.
 
 ## How to unblock (free Unity Personal licence, Amin's own Unity account)
 
-1. Open https://callofdutyz5664.clodhost.com/u-2b6431166b5d/ (or
-   `unity/licence/Unity_v6000.0.64f1.alf` in the repo).
-2. Upload `Unity_v6000.0.64f1.alf` at https://license.unity3d.com/manual, choose
-   Unity Personal (free), download the `Unity_v6000.0.64f1.ulf`.
-3. Send the `.ulf` back (or run
-   `/opt/unity/Editor/Unity -batchmode -nographics -manualLicenseFile <file.ulf>`).
-4. `bash scripts/unity_capture.sh` builds `Build/Linux/ThroneAndSword.x86_64`,
-   runs it under Xvfb in en + fa (+ a weak-profile perf run at 1280x720) and
-   fills this folder.
+Per AGENT-SIGNAL v24 the offline `.alf`/`.ulf` route is closed by Unity: the free
+Personal licence activates **online via Unity Hub** only. Unity Hub 4.0.4 is
+installed on the server and `bash scripts/unity_hub_session.sh start` opens a
+one-session browser desktop with Unity Hub (URL and one-time login are sent in
+chat, not committed). Amin signs in with his Unity ID, Hub activates the Personal
+licence, then `bash scripts/unity_hub_session.sh stop` + `bash scripts/unity_capture.sh`
+build `Build/Linux/ThroneAndSword.x86_64`, run it under Xvfb in en + fa (+ a
+weak-profile perf run at 1280x720) and fill this folder.
 
 Until then the last rendered evidence in the repo is the Godot pass-15 pack
 (`screenshots/khiyar-pass-15/`, `screenshots/stage-00..09/`); the Unity project

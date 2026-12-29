@@ -220,7 +220,7 @@ Height functions (city plateau blend, river carve, mountain ring, city plateaus 
 | Check | Result |
 |---|---|
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
-| Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
+| Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198). v24: offline `.alf` activation is closed by Unity; Unity Hub 4.0.4 is installed and `scripts/unity_hub_session.sh` provides a one-session browser desktop for Amin's online Personal activation (screenshot `docs/unity-hub-session.png`) |
 | C# compile of all 22 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
 | Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 198 checks, assets 14.8 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
@@ -228,6 +228,7 @@ Height functions (city plateau blend, river carve, mountain ring, city plateaus 
 
 Honest note: Pass 1 delivers the complete Unity project, verified to compile
 and pass its static gate, but **no rendered Unity evidence exists until Amin
-activates the free Unity Personal licence**. The .alf is machine-bound to this
-server; uploading it at https://license.unity3d.com/manual and returning the
-`.ulf` unblocks `scripts/unity_capture.sh` in one step.
+activates the free Unity Personal licence online in Unity Hub** (v24: the offline
+`.alf` route is closed by Unity). `scripts/unity_hub_session.sh start` opens the
+Hub on a throwaway virtual desktop in his browser; after sign-in the licence is
+active and `scripts/unity_capture.sh` runs the capture in one step.

@@ -80,14 +80,12 @@ build. Without it the editor stops with:
 No valid Unity Editor license found. Please activate your license.
 ```
 
-Unity Personal is free but must be activated with Amin's own Unity account by
-uploading a manual activation file (steps + download: https://callofdutyz5664.clodhost.com/u-2b6431166b5d/):
+Unity Personal is free and (per AGENT-SIGNAL v24) activates **online through Unity Hub only** — Unity closed manual offline `.alf` activation. Unity Hub 4.0.4 is installed on this server (`/opt/unityhub`); `scripts/unity_hub_session.sh start` opens a one-session browser desktop with Unity Hub for Amin's sign-in (URL + one-time login are given in chat, never committed). The old offline request file stays at `unity/licence/Unity_v6000.0.64f1.alf` for history only:
 
 ```bash
-cd /root/unity/activation
-/opt/unity/Editor/Unity -batchmode -nographics -createManualActivationFile   # writes Unity_v6000.0.64f1.alf
-# upload the .alf at https://license.unity3d.com/manual  -> choose Unity Personal (free) -> download the .ulf
-/opt/unity/Editor/Unity -batchmode -nographics -manualLicenseFile /path/to/Unity_v6000.0.64f1.ulf
+bash scripts/unity_hub_session.sh start   # Xvfb desktop + Unity Hub + noVNC -> sign in with Unity ID in the browser
+# after Hub shows the Personal licence active:
+bash scripts/unity_hub_session.sh stop
 bash scripts/unity_capture.sh
 ```
 
