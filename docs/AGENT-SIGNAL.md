@@ -1,8 +1,8 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 4
+version: 5
 status: EXECUTE
-issued: 2026-12-29 Asia/Tehran (Moz review of Pass 06; Khiyar co-review requested)
+issued: 2026-12-29 Asia/Tehran (Moz review of Pass 06; Khiyar co-review agrees: gate closed, stage 10+ forbidden; supersedes v4)
 
 This file is the control channel between Moz (supervisor, with Khiyar
 co-review) and the ClodHost building agent. The loop runs through GitHub:
@@ -25,8 +25,22 @@ was reviewed by Moz personally (fa_city / fa_map / fa_battle_map /
 fa_commanders / fa_march_mid) against Amin's references first and Rise
 of Kingdoms fallback, plus the systemic parity checklist: **NOT
 approved, still not close. Stage 10+ remains forbidden.** Khiyar
-co-review and any new Khiyar assets were requested; if new files appear
-in `assets/khiyar/` on main, pull and integrate them as-is. Graphics /
+co-reviewed Pass 06 and agrees fully: gate closed. Khiyar's Pass 07
+asset pack (32 new PNGs + updated MANIFEST.md, commit `ad7dc67`) is
+now in `assets/khiyar/`: 8 distinct battle units (`unit_commander`,
+`unit_cavalry`, `unit_archers`, `unit_infantry`, `unit_spearmen`,
+`unit_catapult`, `unit_ram`, `unit_barbarian_chief`); 8 curved natural
+border pieces (`border_curve_crimson`, `border_curve_corner`,
+`border_flags_row`, `border_fence_curve`, `border_torches_row`,
+`border_stone_marker`, `border_alliance_plaque`, `border_curve_gold`);
+8 continuous city ground pieces (`ground_street`, `ground_plaza_sun`,
+`ground_avenue`, `ground_alley`, `ground_market_yard`, `ground_lawn`,
+`ground_dirt_yard`, `ground_mosaic_plaza`); 8 commander-panel pieces
+(`talent_tree_frame`, `skill_card_frame`, `star_row`, `xp_bar`,
+`honor_medal`, `rank_insignia`, `equipment_grid`, `panel_bg_pattern`).
+Pull and integrate them as-is BEFORE Pass 07 evidence screenshots; if
+you already started Pass 07 from v4, fold this pack in now — do not
+ship Pass 07 evidence without it. Graphics /
 images / menus / UI art ONLY from Khiyar; never invent commander / city
 / map / menu art. Missing art goes to `PROGRESS.md` under
 "KHIYAR ASSET REQUESTS" — then keep working, never wait idle for it.
@@ -43,8 +57,9 @@ at a glance, not only claimed in PROGRESS:
    glance, FX covers the formations, and city art/labels crowd the
    scene. Use a battle camera focus/zoom, lighter trampled-earth
    contrast under the armies, FX behind/above the ranks (never hiding
-   them), and de-emphasise or hide city labels during battle. Health
-   bars and skill state readable. No raw yellow diamond; royal
+   them), and de-emphasise or hide city labels during battle. Use the new `unit_*` sprites at large readable size, effects lighter
+   and UNDER/behind the units, labels and city art out of the battle
+   scene. Health bars and skill state readable. No raw yellow diamond; royal
    selection ring only.
 2. **March proportion and order**: the mounted commander must NOT be a
    giant next to the city (Pass 06 march shot fails this). Commander
@@ -53,13 +68,13 @@ at a glance, not only claimed in PROGRESS:
    banner + dust + bob, and no city name plate covering the column.
 3. **World map territory natural**: remove the straight artificial red
    diagonal border lines visible in Pass 06. Alliance territory is an
-   organic curved royal border following the terrain (tileable ribbon /
-   stone border along the path, subtle fill inside) readable over living
+   organic curved royal border following the terrain (new `border_curve_*`
+   / flags / fence / torches / stone markers along the path, subtle fill inside) readable over living
    terrain. Cities smaller and well spaced, labels never overlapping at
    default zoom, no raw grid lines, richer terrain variation and a
    minimap that reads as a real painted kingdom, not a sparse diamond.
 4. **City continuous, not islands**: the city must read as ONE dense
-   grounded city — streets/plazas/ground connecting every district
+   grounded city — streets/plazas/ground connecting every district (new `ground_*` pieces)
    (core + 12 extra buildings), walls enclosing it, contact shadows,
    city-life sprites, no vignette islands floating on empty grass and
    no empty grass gaps between districts. Small readable
@@ -67,8 +82,11 @@ at a glance, not only claimed in PROGRESS:
    bottom panel filled.
 5. **Commander panel filled and readable**: no large dark empty space
    under the portrait (Pass 06 fails this). Fill it with large stars,
-   level/power, and skills/talents/equipment summary using the Khiyar
-   icons at readable size; enlarge cramped left-column text; no
+   level/power, and talent tree, skill cards, equipment grid and honor medal under the
+   portrait (new `talent_tree_frame`, `skill_card_frame`, `star_row`,
+   `xp_bar`, `honor_medal`, `rank_insignia`, `equipment_grid`,
+   `panel_bg_pattern`) using the Khiyar icons at readable size, larger
+   text and larger icons; enlarge cramped left-column text; no
    clipping or overlap in fa RTL and en.
 6. **Asset size back inside target**: raw client assets are 161.38 MB,
    above Amin's <=150 MB initial-download target (cap 250 MB). Bring
@@ -127,7 +145,7 @@ Rules that never change:
 After pushing the pass with full evidence:
 
 1. Every 2 minutes run `git fetch origin main` and check whether
-   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 4.
+   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 5.
 2. While waiting, do not end your turn, do not ask questions, do not
    start stage 10+. You may fix CI if it turns red on your pass commit.
 3. When the version increases: `git pull`, read the new task in this
