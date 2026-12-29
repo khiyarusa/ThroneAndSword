@@ -29,7 +29,7 @@
     },
     {
       "alliance": "Lions",
-      "sprite": "border_dotted_gold_loop",
+      "sprite": "alliance_border_red",
       "x": 23.5,
       "y": 15.5,
       "flip": false
@@ -43,7 +43,7 @@
     },
     {
       "alliance": "Eagles",
-      "sprite": "border_dotted_gold_loop",
+      "sprite": "alliance_border_blue",
       "x": 29.5,
       "y": 6.5,
       "flip": false

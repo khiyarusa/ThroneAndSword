@@ -299,6 +299,32 @@ func _initialize() -> void:
     check(menu.ally_tech_labels.size() == 4, "four alliance technologies")
     check(menu.ally_flag_button != null and menu.city_train_buttons.size() == 4, "training and alliance flag controls wired")
 
+    # Audio director: original synthesised music + sfx wired to the scene
+    var ad = menu.audio_director
+    check(ad != null, "audio director created")
+    if ad != null:
+        for tr in ["menu", "city", "map", "battle"]:
+            check(ad.TRACK_FILES.has(tr), "track %s mapped" % tr)
+            check(ResourceLoader.exists("res://assets/audio/" + str(ad.TRACK_FILES[tr])), "track file %s exists" % tr)
+        for sk in ad.SFX_FILES.keys():
+            check(ResourceLoader.exists("res://assets/audio/" + str(ad.SFX_FILES[sk])), "sfx %s exists" % str(sk))
+        for sg in ad.STINGER_FILES.keys():
+            check(ResourceLoader.exists("res://assets/audio/" + str(ad.STINGER_FILES[sg])), "stinger %s exists" % str(sg))
+        ad.set_scene("city", true)
+        check(ad.playing_track == "city", "scene music switches to city")
+        var w = ad._load_stream("music_city.wav", true)
+        check(w is AudioStreamWAV, "city music stream loads")
+        if w is AudioStreamWAV:
+            check(w.loop_mode == AudioStreamWAV.LOOP_FORWARD, "city loop wraps forward")
+            check(w.loop_begin == 0 and w.loop_end == int(round(w.get_length() * w.mix_rate)), "loop covers the full track")
+        check(ad.music_state_text().find("oud") >= 0, "music state text names current track")
+        var sfx_before: int = ad.sfx_played
+        ad.sfx("click")
+        check(ad.sfx_played == sfx_before + 1, "sfx call counted")
+        ad.set_music_enabled(false)
+        check(ad.music_state_text() == "off", "music toggle state text off")
+        ad.set_music_enabled(true)
+
     menu.queue_free()
     await process_frame
     if failures.is_empty():

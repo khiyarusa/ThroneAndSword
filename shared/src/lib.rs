@@ -216,6 +216,10 @@ pub enum TnsError {
     InvalidRally,
     #[error("rally is not available")]
     RallyNotFound,
+    #[error("rival city has nothing left to raid")]
+    CityAlreadyRaided,
+    #[error("rival city is already under attack")]
+    CityUnderAttack,
 }
 
 impl TnsError {
@@ -257,6 +261,8 @@ impl TnsError {
             Self::InvalidTalent => "E_INVALID_TALENT",
             Self::CampAlreadyCleared => "E_CAMP_CLEARED",
             Self::CampUnderAttack => "E_CAMP_UNDER_ATTACK",
+            Self::CityAlreadyRaided => "E_CITY_RAIDED",
+            Self::CityUnderAttack => "E_CITY_UNDER_ATTACK",
             Self::AlreadyInAlliance => "E_ALREADY_IN_ALLIANCE",
             Self::NotInAlliance => "E_NOT_IN_ALLIANCE",
             Self::UnknownAlliance => "E_UNKNOWN_ALLIANCE",
@@ -438,6 +444,14 @@ impl TnsError {
             }
             (Self::CampUnderAttack, Locale::Fa) => "این اردوگاه هم‌اکنون در نبرد است.".to_owned(),
             (Self::CampUnderAttack, Locale::En) => "This camp is already under attack.".to_owned(),
+            (Self::CityAlreadyRaided, Locale::Fa) => {
+                "این شهر تازه غارت شده و پادگانش هنوز گرد نیامده است.".to_owned()
+            }
+            (Self::CityAlreadyRaided, Locale::En) => {
+                "This city was just raided; its garrison has not mustered yet.".to_owned()
+            }
+            (Self::CityUnderAttack, Locale::Fa) => "این شهر هم‌اکنون زیر حمله است.".to_owned(),
+            (Self::CityUnderAttack, Locale::En) => "This city is already under attack.".to_owned(),
             (Self::AlreadyInAlliance, Locale::Fa) => "شما هم‌اکنون در یک اتحاد هستید.".to_owned(),
             (Self::AlreadyInAlliance, Locale::En) => {
                 "You are already a member of an alliance.".to_owned()

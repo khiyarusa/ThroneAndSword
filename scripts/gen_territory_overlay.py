@@ -34,6 +34,16 @@ ALLIANCE_COLORS = {
     "Star": (0.26, 0.72, 0.64),
 }
 # Khiyar pass-04 tileable territory fills (delivered as-is, 256x256 RGB).
+# Pass 11: dotted frontier line colours per alliance, sampled from Khiyar's
+# delivered alliance_border_red / alliance_border_blue glow (shadow, bead rim,
+# bead, highlight). The red and blue lines read as alliance borders now.
+ALLIANCE_BORDER = {
+    "Lions": ((0.12, 0.03, 0.015), (0.46, 0.12, 0.06), (0.88, 0.29, 0.17), (1.0, 0.62, 0.46)),
+    "Eagles": ((0.01, 0.05, 0.12), (0.07, 0.20, 0.44), (0.24, 0.50, 0.90), (0.66, 0.84, 1.0)),
+    "Sun Shield": ((0.05, 0.04, 0.025), (0.33, 0.19, 0.04), (0.95, 0.73, 0.27), (1.0, 0.90, 0.55)),
+    "Crown": ((0.05, 0.02, 0.08), (0.30, 0.14, 0.44), (0.66, 0.40, 0.86), (0.90, 0.74, 1.0)),
+    "Star": ((0.015, 0.05, 0.05), (0.10, 0.30, 0.28), (0.28, 0.76, 0.68), (0.64, 0.96, 0.90)),
+}
 ALLIANCE_FILL = {
     "Lions": "territory_fill_crimson",
     "Eagles": "territory_fill_turquoise",
@@ -448,7 +458,8 @@ def main():
         tile = fill_cache[fname]
         sample = tile[py_s[:, None], px_s[None, :]]
         tint = np.array(ALLIANCE_TINT.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
-        fill_rgb[mask] = sample[mask] * tint
+        acol = np.array(ALLIANCE_COLORS.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
+        fill_rgb[mask] = sample[mask] * tint * 0.86 + acol * 0.14
         # heraldic fill: the delivered damask tiled inside the territory, kept
         # to a faint wash (pass 09: ~0.10 alpha) so the living terrain reads
         # clearly through the realm tint.
@@ -557,7 +568,8 @@ def main():
             sub[..., ci] = (col[ci] * cov + sub[..., ci] * sa * (1.0 - cov)) / den
         sub[..., 3] = oa
 
-    def dotted_run(pts: list):
+    def dotted_run(pts: list, pal):
+        # pal = (shadow, rim, bead, highlight) for this alliance's border line.
         spacing = 6.4
         acc = spacing * 0.42
         bead_i = 0
@@ -573,15 +585,15 @@ def main():
                 cx = x0 + (x1 - x0) * f
                 cy = y0 + (y1 - y0) * f
                 gem = (bead_i % 7 == 3)
-                blend_disc(cx + 0.6, cy + 0.9, 2.0 if gem else 1.5, (0.05, 0.04, 0.025), 0.40, 0.9)
+                blend_disc(cx + 0.6, cy + 0.9, 2.0 if gem else 1.5, pal[0], 0.40, 0.9)
                 if gem:
-                    blend_disc(cx, cy, 1.42, (0.36, 0.21, 0.04), 0.92, 0.40)
-                    blend_disc(cx, cy, 1.00, (0.98, 0.76, 0.26), 0.97, 0.45)
-                    blend_disc(cx - 0.30, cy - 0.34, 0.42, (1.0, 0.92, 0.62), 0.92, 0.35)
+                    blend_disc(cx, cy, 1.42, pal[1], 0.92, 0.40)
+                    blend_disc(cx, cy, 1.00, pal[2], 0.97, 0.45)
+                    blend_disc(cx - 0.30, cy - 0.34, 0.42, pal[3], 0.92, 0.35)
                 else:
-                    blend_disc(cx, cy, 0.92, (0.33, 0.19, 0.04), 0.88, 0.36)
-                    blend_disc(cx, cy, 0.60, (0.95, 0.73, 0.27), 0.95, 0.40)
-                    blend_disc(cx - 0.18, cy - 0.20, 0.25, (1.0, 0.90, 0.55), 0.82, 0.30)
+                    blend_disc(cx, cy, 0.92, pal[1], 0.88, 0.36)
+                    blend_disc(cx, cy, 0.60, pal[2], 0.95, 0.40)
+                    blend_disc(cx - 0.18, cy - 0.20, 0.25, pal[3], 0.82, 0.30)
                 bead_i += 1
                 t += spacing
             acc = t - seg
@@ -596,7 +608,7 @@ def main():
         n0 = math.sin(a0 * 12.9898 + line * 78.233 + aid * 3.7)
         n1 = math.sin(a1 * 39.346 + line * 11.135 + aid * 1.9)
         pts = wobble_path(p0, p1, n0, n1, amp=4.5, step=7.0)
-        dotted_run(pts)
+        dotted_run(pts, ALLIANCE_BORDER.get(alliance_names[aid], ALLIANCE_BORDER["Sun Shield"]))
     out_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
 
     # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
@@ -615,9 +627,11 @@ def main():
             borders.append({"alliance": aname, "sprite": "border_alliance_plaque",
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 1.35,
                             "flip": False})
-            # pass 10: delivered dotted-gold loop around the realm capital
-            # (drawn behind the city as a subtle royal seal on the ground).
-            borders.append({"alliance": aname, "sprite": "border_dotted_gold_loop",
+            # pass 10: dotted loop around the realm capital; pass 11: the two
+            # great realms wear Khiyar's delivered alliance_border_red / _blue
+            # territory seal on the ground (subtle boundary, like the reference).
+            seal = {"Lions": "alliance_border_red", "Eagles": "alliance_border_blue"}.get(aname, "border_dotted_gold_loop")
+            borders.append({"alliance": aname, "sprite": seal,
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 0.5,
                             "flip": False})
 

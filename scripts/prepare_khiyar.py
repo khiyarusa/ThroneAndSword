@@ -131,6 +131,16 @@ ATLAS_WEAK_ONLY = [
     "border_dotted_gold", "city_name_plate_small", "hp_bar_green", "hp_bar_red",
     "skill_pip_large", "equipment_row_large", "commander_list_card",
     "portrait_frame_gold",
+    # pass 11 liveliness pack (AGENT-SIGNAL v12, commit d686165): menu icons,
+    # live city set pieces, living map set pieces, music/celebration emblems.
+    "menu_button_glow", "notification_badge", "reward_chest", "wheel_fortune",
+    "event_banner", "mail_icon", "alliance_icon", "world_map_icon",
+    "fountain_spray", "windmill_turning", "forge_smoke", "city_flags_wind",
+    "market_crowd_lights", "clock_tower", "city_gate_open", "street_lamps_lit",
+    "alliance_border_red", "alliance_border_blue", "cloud_moving", "birds_flying",
+    "river_boat_waves", "mountain_mist", "forest_dense", "volcano_distant",
+    "war_drum", "command_trumpet", "court_lute", "fireworks_gold", "coin_rain",
+    "victory_light_ring", "crown_glowing", "music_note_gold",
 ]
 
 ATLAS_NAMES = [
@@ -729,12 +739,11 @@ def pack_shelf(images: dict[str, Image.Image], max_w: int = 4096, pad: int = 2):
         row_h = max(row_h, h)
         used_w = max(used_w, x)
     total_h = y + row_h
-    # round atlas size up to sensible power-of-two-ish dimensions
+    # round atlas size up to a 64px multiple (NPOT is fine in Godot 4 GL
+    # Compatibility; rounding a near-full 8192 up to 16384 wasted 67 MB of
+    # weak-phone texture memory once the pass-11 liveliness pack landed).
     def pot(n: int) -> int:
-        p = 64
-        while p < n:
-            p *= 2
-        return p
+        return max(64, ((n + 63) // 64) * 64)
 
     aw = min(max_w, pot(used_w))
     ah = pot(total_h)

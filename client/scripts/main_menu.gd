@@ -37,6 +37,17 @@ var en_button: Button
 var quality_title: Label
 var quality_buttons: Dictionary = {}
 var quality_hint: Label
+var audio_title: Label
+var menu_glow_rect: TextureRect
+var hud_badge: TextureRect
+var shell_event_banner: TextureRect
+var shell_event_label: Label
+var shell_crown: TextureRect
+var shell_note: TextureRect
+var shell_quick_buttons: Array = []
+var music_button: Button
+var sound_button: Button
+var audio_state: Label
 var about_title: Label
 var about_body: Label
 var creator_label: Label
@@ -160,6 +171,7 @@ var map_info_label: Label
 var map_metrics_label: Label
 var map_selected_label: Label
 var map_legend_label: Label
+var map_law_label: Label
 var map_zoom_in_button: Button
 var map_zoom_out_button: Button
 var map_center_button: Button
@@ -223,6 +235,9 @@ const Royal3DScenes = preload("res://scripts/royal3d_scenes.gd")
 const CaptureFreeze = preload("res://scripts/capture_freeze.gd")
 const KhiyarAssets = preload("res://scripts/khiyar_assets.gd")
 const ShellPlate = preload("res://scripts/shell_plate.gd")
+const AudioDirector = preload("res://scripts/audio_director.gd")
+var audio_director = null
+var _battle_skill_seen: Dictionary = {}
 const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur", "mahin", "arash", "daryush", "kaveh"]
 var _khiyar_mode: bool = false
 var shell_plate = null
@@ -327,6 +342,7 @@ var court_tab: String = "quests"
 var court_status_is_error: bool = false
 var court_bg_shader: ShaderMaterial
 var map_node_id: int = 0
+var map_city_id: int = 0
 var map_target_kind: String = ""
 var city_move_button: Button
 var city_move_mode: bool = false
@@ -349,6 +365,7 @@ var ally_help_label: Label
 var ally_flag_title: Label
 var ally_flag_button: Button
 var ally_flag_label: Label
+var ally_law_label: Label
 var ally_treasury_label: Label
 var ally_donate_button: Button
 
@@ -356,6 +373,10 @@ func _ready() -> void:
     _load_theme_data()
     _parse_cli()
     _build_ui()
+    audio_director = AudioDirector.new()
+    audio_director.name = "AudioDirector"
+    add_child(audio_director)
+    audio_director.set_scene("menu", true)
     set_locale(locale_code, 0.0)
     await _handle_cli()
 
@@ -455,6 +476,20 @@ func _process(delta: float) -> void:
                 var idx := CMD_ORDER.find(cmd_selected_template)
                 var nxt: String = CMD_ORDER[(idx + 1) % CMD_ORDER.size()]
                 _select_commander(nxt)
+    if audio_director != null:
+        var want_track := "menu"
+        if map_overlay != null and map_overlay.visible:
+            want_track = "battle" if not (sim_data.get("battles", []) as Array).is_empty() else "map"
+        elif city_overlay != null and city_overlay.visible:
+            want_track = "city"
+        audio_director.set_scene(want_track)
+        # commander skill peak: a battle entering a skill round plays the horn.
+        for bt in sim_data.get("battles", []):
+            if bt is Dictionary and bool(bt.get("skill_round", false)):
+                var bid := int(bt.get("id", 0)) * 1000 + int(bt.get("round", 0))
+                if not _battle_skill_seen.has(bid):
+                    _battle_skill_seen[bid] = true
+                    audio_director.sfx("skill")
     if _tcp != null:
         _tcp.poll()
 
@@ -1748,13 +1783,37 @@ func _build_ui() -> void:
     gap.custom_minimum_size = Vector2(0, 8 if _title_lockup_mode else 14)
     column.add_child(gap)
 
+    var enter_holder := Control.new()
+    enter_holder.name = "EnterHolder"
+    enter_holder.custom_minimum_size = Vector2(470, 76)
+    enter_holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    enter_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    column.add_child(enter_holder)
+    menu_glow_rect = TextureRect.new()
+    menu_glow_rect.name = "MenuButtonGlow"
+    menu_glow_rect.texture = _khiyar_tex("menu_button_glow")
+    menu_glow_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    menu_glow_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    menu_glow_rect.anchor_left = 0.0
+    menu_glow_rect.anchor_right = 1.0
+    menu_glow_rect.anchor_top = 0.0
+    menu_glow_rect.anchor_bottom = 1.0
+    menu_glow_rect.offset_left = -10.0
+    menu_glow_rect.offset_right = 10.0
+    menu_glow_rect.offset_top = -10.0
+    menu_glow_rect.offset_bottom = 10.0
+    menu_glow_rect.modulate = Color(1.0, 0.92, 0.80, 0.72)
+    menu_glow_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    enter_holder.add_child(menu_glow_rect)
     enter_button = Button.new()
     enter_button.name = "EnterButton"
     enter_button.custom_minimum_size = Vector2(340, 58)
     enter_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     enter_button.focus_mode = Control.FOCUS_NONE
     enter_button.pressed.connect(_on_enter_pressed)
-    column.add_child(enter_button)
+    enter_button.position = Vector2(65, 9)
+    enter_button.size = Vector2(340, 58)
+    enter_holder.add_child(enter_button)
 
     enter_note = Label.new()
     enter_note.name = "EnterNote"
@@ -1849,11 +1908,23 @@ func _build_hud() -> void:
     pcol.custom_minimum_size = Vector2(330, 0)
     pcol.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hrow.add_child(pcol)
+    var name_row := HBoxContainer.new()
+    name_row.add_theme_constant_override("separation", 5)
+    name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    pcol.add_child(name_row)
+    shell_crown = TextureRect.new()
+    shell_crown.name = "HudCrown"
+    shell_crown.texture = _khiyar_tex("crown_glowing")
+    shell_crown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    shell_crown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    shell_crown.custom_minimum_size = Vector2(22, 22)
+    shell_crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    name_row.add_child(shell_crown)
     hud_player_name = Label.new()
     hud_player_name.add_theme_color_override("font_color", _color("parchment_200"))
     hud_player_name.add_theme_font_size_override("font_size", 13)
     hud_player_name.clip_text = false
-    pcol.add_child(hud_player_name)
+    name_row.add_child(hud_player_name)
     var prow := HBoxContainer.new()
     prow.add_theme_constant_override("separation", 7)
     pcol.add_child(prow)
@@ -1913,6 +1984,56 @@ func _build_hud() -> void:
     hud_gem_amount.add_theme_color_override("font_color", _color("turquoise_400"))
     hud_gem_amount.add_theme_font_size_override("font_size", 16)
     gem_chip.add_child(hud_gem_amount)
+
+    # Pass 11 liveliness (menu_alive pack): quick icon buttons on the royal bar.
+    var quick := HBoxContainer.new()
+    quick.name = "HudQuickIcons"
+    quick.add_theme_constant_override("separation", 3)
+    quick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    hrow.add_child(quick)
+    var quick_defs: Array = [
+        ["mail_icon", "HudMailButton", "open_alliance"],
+        ["alliance_icon", "HudAllianceButton", "open_alliance"],
+        ["world_map_icon", "HudWorldMapButton", "open_map"],
+        ["reward_chest", "HudRewardButton", "court_quests"],
+        ["wheel_fortune", "HudWheelButton", "court_events"],
+    ]
+    var quick_empty := StyleBoxEmpty.new()
+    for qd in quick_defs:
+        var qb := Button.new()
+        qb.name = str(qd[1])
+        qb.focus_mode = Control.FOCUS_NONE
+        qb.custom_minimum_size = Vector2(38, 36)
+        qb.expand_icon = true
+        qb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        qb.icon = _khiyar_tex(str(qd[0]))
+        qb.add_theme_stylebox_override("normal", quick_empty)
+        qb.add_theme_stylebox_override("hover", quick_empty)
+        qb.add_theme_stylebox_override("pressed", quick_empty)
+        qb.add_theme_stylebox_override("focus", quick_empty)
+        var qact := str(qd[2])
+        qb.pressed.connect(_on_hud_quick_pressed.bind(qact))
+        quick.add_child(qb)
+        shell_quick_buttons.append(qb)
+        if str(qd[0]) == "mail_icon":
+            hud_badge = TextureRect.new()
+            hud_badge.name = "MailBadge"
+            hud_badge.texture = _khiyar_tex("notification_badge")
+            hud_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            hud_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            hud_badge.position = Vector2(20, -4)
+            hud_badge.size = Vector2(20, 20)
+            hud_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            qb.add_child(hud_badge)
+    shell_note = TextureRect.new()
+    shell_note.name = "MusicNote"
+    shell_note.texture = _khiyar_tex("music_note_gold")
+    shell_note.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    shell_note.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    shell_note.custom_minimum_size = Vector2(34, 34)
+    shell_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    shell_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    quick.add_child(shell_note)
 
     # Left: royal missions panel (ornate parchment-dark card).
     hud_quest_panel = PanelContainer.new()
@@ -2018,6 +2139,38 @@ func _build_hud() -> void:
     hud_chat_preview2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ccol.add_child(hud_chat_preview2)
 
+    # Pass 11 liveliness: delivered event banner under the missions card showing
+    # the currently active world event.
+    shell_event_banner = TextureRect.new()
+    shell_event_banner.name = "EventBanner"
+    shell_event_banner.texture = _khiyar_tex("event_banner")
+    shell_event_banner.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+    shell_event_banner.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    shell_event_banner.anchor_left = 1.0
+    shell_event_banner.anchor_right = 1.0
+    shell_event_banner.anchor_top = 0.0
+    shell_event_banner.anchor_bottom = 0.0
+    shell_event_banner.offset_left = -272.0
+    shell_event_banner.offset_right = -16.0
+    shell_event_banner.offset_top = 470.0
+    shell_event_banner.offset_bottom = 604.0
+    shell_event_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(shell_event_banner)
+    shell_event_label = Label.new()
+    shell_event_label.name = "EventBannerLabel"
+    shell_event_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    shell_event_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    shell_event_label.add_theme_color_override("font_color", _color("gold_400"))
+    shell_event_label.add_theme_font_size_override("font_size", 13)
+    shell_event_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.9))
+    shell_event_label.add_theme_constant_override("outline_size", 3)
+    shell_event_label.anchor_left = 0.10
+    shell_event_label.anchor_right = 0.90
+    shell_event_label.anchor_top = 0.50
+    shell_event_label.anchor_bottom = 0.90
+    shell_event_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    shell_event_banner.add_child(shell_event_label)
+
 
 func _on_hud_quest_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -2078,6 +2231,13 @@ func _update_hud_copy() -> void:
         for i in hud_quest_lines.size():
             hud_quest_lines[i].text = t("hud.mission_%d" % (i + 1))
         hud_quest_reward.text = t("hud.mission_reward")
+    if shell_event_label != null:
+        var ev_name := ""
+        for ev in sim_data.get("events", []) if live else []:
+            if ev is Dictionary and bool(ev.get("active", false)):
+                ev_name = t("event.%s.name" % str(ev.get("kind", "")))
+                break
+        shell_event_label.text = ev_name if ev_name != "" else t("event.royal_fair.name")
     hud_chat_title.text = t("hud.chat_title")
     hud_chat_online.text = t("hud.chat_online")
     hud_chat_preview.text = t("hud.chat_preview")
@@ -2154,6 +2314,28 @@ func _animate_motion(_delta: float) -> void:
         hud_chat_icon.modulate = Color(1.0, 1.0, 1.0, 0.82 + 0.18 * sin(t * 2.2))
     if hud_quest_bar != null:
         hud_quest_bar.value = 42.0 + 2.0 * sin(t * 1.4)
+    # Pass 11 liveliness: menu button glow, mail badge, crown, music note and
+    # the event banner all breathe continuously.
+    if menu_glow_rect != null:
+        var mg := 1.0 + 0.045 * sin(t * 2.3)
+        menu_glow_rect.scale = Vector2(mg, mg) if menu_glow_rect.size.x > 0.0 else Vector2.ONE
+        menu_glow_rect.pivot_offset = menu_glow_rect.size * 0.5
+        menu_glow_rect.modulate.a = 0.58 + 0.22 * sin(t * 2.3)
+    if hud_badge != null:
+        var bp := 1.0 + 0.12 * sin(t * 4.4)
+        hud_badge.scale = Vector2(bp, bp)
+        hud_badge.modulate.a = 0.78 + 0.22 * sin(t * 4.4)
+    if shell_crown != null:
+        shell_crown.modulate = Color(1.0, 0.98 + 0.02 * sin(t * 2.0), 0.88 + 0.10 * sin(t * 2.0), 0.86 + 0.14 * sin(t * 2.4))
+    if shell_note != null:
+        shell_note.position.y = sin(t * 2.1) * 2.2
+        shell_note.modulate.a = 0.72 + 0.28 * sin(t * 3.0)
+    if shell_event_banner != null:
+        shell_event_banner.modulate = Color(1.0, 0.99, 0.95, 0.92 + 0.08 * sin(t * 1.9))
+    for qi in shell_quick_buttons.size():
+        var qb2: Button = shell_quick_buttons[qi]
+        if qb2 != null:
+            qb2.modulate = Color(1.0, 0.97 + 0.03 * sin(t * 2.4 + float(qi) * 0.9), 0.90 + 0.08 * sin(t * 2.4 + float(qi) * 0.9), 1.0)
     if hud_chat_preview2 != null:
         hud_chat_preview2.modulate.a = 0.72 + 0.28 * sin(t * 1.7)
     if cmd_stage3d != null:
@@ -2590,7 +2772,7 @@ func _build_settings_overlay() -> void:
 
     var box := VBoxContainer.new()
     box.name = "SettingsBox"
-    box.add_theme_constant_override("separation", 12)
+    box.add_theme_constant_override("separation", 6)
     settings_panel.add_child(box)
 
     var header := HBoxContainer.new()
@@ -2670,6 +2852,40 @@ func _build_settings_overlay() -> void:
     quality_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     quality_hint.add_theme_color_override("font_color", _color("text_muted"))
     box.add_child(quality_hint)
+
+    var sep_audio := HSeparator.new()
+    box.add_child(sep_audio)
+
+    var audio_row := HBoxContainer.new()
+    audio_row.name = "AudioRow"
+    audio_row.add_theme_constant_override("separation", 10)
+    box.add_child(audio_row)
+
+    audio_title = Label.new()
+    audio_title.name = "AudioTitle"
+    audio_title.add_theme_color_override("font_color", _color("parchment_200"))
+    audio_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    audio_row.add_child(audio_title)
+
+    music_button = Button.new()
+    music_button.name = "MusicToggleButton"
+    music_button.custom_minimum_size = Vector2(170, 40)
+    music_button.focus_mode = Control.FOCUS_NONE
+    music_button.pressed.connect(_on_music_toggle_pressed)
+    audio_row.add_child(music_button)
+
+    sound_button = Button.new()
+    sound_button.name = "SoundToggleButton"
+    sound_button.custom_minimum_size = Vector2(170, 40)
+    sound_button.focus_mode = Control.FOCUS_NONE
+    sound_button.pressed.connect(_on_sound_toggle_pressed)
+    audio_row.add_child(sound_button)
+
+    audio_state = Label.new()
+    audio_state.name = "AudioState"
+    audio_state.clip_text = true
+    audio_state.add_theme_color_override("font_color", _color("text_muted"))
+    box.add_child(audio_state)
 
     var sep3 := HSeparator.new()
     box.add_child(sep3)
@@ -3100,6 +3316,11 @@ func _build_map_overlay() -> void:
     map_subtitle.add_theme_color_override("font_color", _color("text_muted"))
     map_subtitle.add_theme_font_size_override("font_size", 12)
     title_col.add_child(map_subtitle)
+    map_law_label = Label.new()
+    map_law_label.name = "MapLawLabel"
+    map_law_label.add_theme_color_override("font_color", _color("gold_500"))
+    map_law_label.add_theme_font_size_override("font_size", 11)
+    title_col.add_child(map_law_label)
 
     var spacer := Control.new()
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3366,6 +3587,24 @@ func _update_map_selection(tile: Vector2i) -> void:
                         camp_id = int(c.get("id", 0))
                         break
         map_target_kind = "camp" if camp_id > 0 else ""
+    var rival_city_id := 0
+    if node_id == 0 and camp_id == 0:
+        for rc in sim_data.get("rival_cities", []):
+            if rc is Dictionary and int(rc.get("x", -1)) == tile.x and int(rc.get("y", -1)) == tile.y:
+                rival_city_id = int(rc.get("id", 0))
+                break
+        if rival_city_id > 0:
+            map_target_kind = "city"
+            var rcv := _map_rival_city_by_id(rival_city_id)
+            parts.append("%s • %s %s • %s %s %s" % [
+                t("map.rival_city"), t("sim.troops"),
+                _fmt_int(int(rcv.get("total_troops", 0))), t("map.raid_loot"),
+                _fmt_int(int(rcv.get("loot_gold", 0))), t("sim.resource_gold")
+            ])
+            if bool(rcv.get("raided", false)):
+                parts.append(t("map.city_raided"))
+            map_selected_label.text = " • ".join(parts)
+    map_city_id = rival_city_id
     map_camp_id = camp_id
     map_node_id = node_id
     map_camp_tile = camp_tile
@@ -3396,6 +3635,20 @@ func _set_map_status(text: String, is_error: bool) -> void:
     map_status_is_error = is_error
     map_status_label.text = text
     map_status_label.add_theme_color_override("font_color", _color("crimson_500") if is_error else _color("gold_500"))
+
+
+func _map_rival_city_by_id(city_id: int) -> Dictionary:
+    for rc in sim_data.get("rival_cities", []):
+        if rc is Dictionary and int(rc.get("id", 0)) == city_id:
+            return rc
+    return {}
+
+
+func _map_city_battle_active(city_id: int) -> bool:
+    for b in sim_data.get("battles", []):
+        if b is Dictionary and b.get("city_id", null) != null and int(b.get("city_id", 0)) == city_id:
+            return true
+    return false
 
 
 func _map_camp_by_id(camp_id: int) -> Dictionary:
@@ -3460,6 +3713,23 @@ func _update_map_march_panel() -> void:
                 can_g = false
             map_send_button.disabled = not can_g
             return
+    if camp.is_empty() and map_node_id == 0 and map_target_kind == "city" and map_city_id > 0:
+        var rcity := _map_rival_city_by_id(map_city_id)
+        var raided := bool(rcity.get("raided", false))
+        var under_raid := _map_city_battle_active(map_city_id)
+        map_send_button.text = t("map.raid_button")
+        map_march_label.text = "%s • %s %s • %s %s %s%s" % [
+            t("map.rival_city"), t("sim.troops"),
+            _fmt_int(int(rcity.get("total_troops", 0))), t("map.raid_loot"),
+            _fmt_int(int(rcity.get("loot_gold", 0))), t("sim.resource_gold"),
+            ("  •  " + t("map.city_raided")) if raided else ("  •  " + t("map.city_under_raid") if under_raid else "")
+        ]
+        var can_raid := (not raided) and (not under_raid) and _gate_token != "" and not map_status_is_error
+        var total_sel_c := int(map_troop_sel["infantry"]) + int(map_troop_sel["archer"]) + int(map_troop_sel["cavalry"])
+        if total_sel_c <= 0:
+            can_raid = false
+        map_send_button.disabled = not can_raid
+        return
     if camp.is_empty():
         map_march_label.text = t("map.no_camp")
         map_send_button.text = t("map.send_march")
@@ -3533,6 +3803,8 @@ func _send_map_march_selected() -> bool:
         target = _map_camp_by_id(map_camp_id)
     elif map_node_id > 0:
         target = _map_node_by_id(map_node_id)
+    elif map_target_kind == "city" and map_city_id > 0:
+        target = _map_rival_city_by_id(map_city_id)
     if target.is_empty():
         _set_map_status(t("map.no_camp"), true)
         return false
@@ -3585,8 +3857,13 @@ func _check_map_reports() -> void:
         map_seen_reports[rid] = true
         if bool(r.get("victory", false)):
             _set_map_status(t("map.report_victory") % [_fmt_int(int(r.get("loot_food", 0))), _fmt_int(int(r.get("loot_gold", 0)))], false)
+            if audio_director != null:
+                audio_director.play_stinger("victory")
+                audio_director.sfx("coin")
         else:
             _set_map_status(t("map.report_defeat"), true)
+            if audio_director != null:
+                audio_director.play_stinger("defeat")
 
 
 func _map_march_ground_score(px: float, py: float) -> int:
@@ -3756,6 +4033,8 @@ func _apply_map_copy() -> void:
     map_close_button.text = t("shell.close")
     map_button.text = t("nav.map")
     map_legend_label.text = t("map.legend")
+    if map_law_label != null:
+        map_law_label.text = t("map.territory_law")
     map_send_button.text = t("map.send_march")
     if map_minimap_title != null:
         map_minimap_title.text = t("hud.minimap")
@@ -5946,6 +6225,12 @@ func _build_alliance_overlay() -> void:
     ally_flag_label.add_theme_font_size_override("font_size", 12)
     ally_flag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     mcol.add_child(ally_flag_label)
+    ally_law_label = Label.new()
+    ally_law_label.name = "AllyLawLabel"
+    ally_law_label.add_theme_color_override("font_color", _color("gold_500"))
+    ally_law_label.add_theme_font_size_override("font_size", 11)
+    ally_law_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mcol.add_child(ally_law_label)
     ally_flag_button = Button.new()
     ally_flag_button.custom_minimum_size = Vector2(0, 34)
     ally_flag_button.focus_mode = Control.FOCUS_NONE
@@ -6283,6 +6568,8 @@ func _refresh_ally_management() -> void:
             hl.add_child(hb)
     ally_flag_title.text = t("ally.flag_title")
     ally_flag_label.text = "%s: %s / %s" % [t("ally.flags_count"), _fmt_int(int(mine.get("flag_count", 0)) if joined else 0), _fmt_int(6)]
+    if ally_law_label != null:
+        ally_law_label.text = t("ally.territory_law")
     ally_flag_button.text = t("ally.flag_plant")
     ally_flag_button.disabled = not joined or _gate_token == ""
     for tb in ally_tech_buttons:
@@ -7740,6 +8027,7 @@ func _apply_copy() -> void:
     quality_buttons["balanced"].text = t("shell.quality_balanced")
     quality_buttons["ultra"].text = t("shell.quality_ultra")
     quality_hint.text = t("shell.quality_hint")
+    _refresh_audio_ui()
     about_title.text = t("shell.about_title")
     about_body.text = t("shell.about_body")
     creator_label.text = t("shell.creator_label")
@@ -7753,6 +8041,53 @@ func _apply_copy() -> void:
     _apply_commanders_copy()
     _apply_alliance_copy()
     _apply_court_copy()
+
+
+func _on_music_toggle_pressed() -> void:
+    if audio_director != null:
+        audio_director.toggle_music()
+        audio_director.sfx("click")
+    _refresh_audio_ui()
+
+
+func _on_sound_toggle_pressed() -> void:
+    if audio_director != null:
+        audio_director.toggle_sound()
+        audio_director.sfx("click")
+    _refresh_audio_ui()
+
+
+func _on_hud_quick_pressed(action: String) -> void:
+    if audio_director != null:
+        audio_director.sfx("click")
+    match action:
+        "open_alliance":
+            open_alliance()
+        "open_map":
+            open_map()
+        "court_quests":
+            open_court("quests")
+        "court_events":
+            open_court("events")
+
+
+func _refresh_audio_ui() -> void:
+    if audio_title == null:
+        return
+    audio_title.text = t("shell.audio_title")
+    var m_on: bool = audio_director != null and audio_director.music_enabled
+    var s_on: bool = audio_director != null and audio_director.sound_enabled
+    music_button.text = t("shell.music_on") if m_on else t("shell.music_off")
+    sound_button.text = t("shell.sound_on") if s_on else t("shell.sound_off")
+    var mstate := t("shell.audio_off")
+    if m_on and audio_director != null:
+        var tr_key := str(audio_director.playing_track)
+        if tr_key == "":
+            tr_key = str(audio_director.scene)
+        if tr_key == "":
+            tr_key = "menu"
+        mstate = t("shell.audio_on") + " · " + t("audio.track." + tr_key)
+    audio_state.text = t("shell.audio_state") % [mstate, (t("shell.audio_on") if s_on else t("shell.audio_off"))]
 
 
 func _toggle_language() -> void:

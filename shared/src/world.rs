@@ -5,6 +5,32 @@
 use crate::PROTOCOL_VERSION;
 use serde::{Deserialize, Serialize};
 
+/// Rival governor city sites on the living kingdom map: (city index, x, y, level).
+/// Shared by the world map generator and the simulation's raid targets.
+pub const GOVERNOR_CITY_SITES: [(u32, i64, i64, u8); 19] = [
+    (1, 8, 7, 4),
+    (2, 14, 4, 5),
+    (3, 6, 13, 3),
+    (4, 11, 30, 4),
+    (5, 5, 35, 5),
+    (6, 17, 36, 4),
+    (7, 29, 6, 6),
+    (8, 34, 12, 5),
+    (9, 35, 22, 6),
+    (10, 31, 34, 5),
+    (11, 25, 36, 4),
+    // Heartland governor cities around the royal capital so the
+    // default map view reads as a dense, living kingdom.
+    (12, 16, 18, 4),
+    (13, 23, 17, 5),
+    (14, 26, 20, 6),
+    (15, 21, 24, 4),
+    (16, 17, 22, 3),
+    (17, 23, 15, 5),
+    (18, 27, 22, 5),
+    (19, 19, 25, 4),
+];
+
 pub const MAP_CHUNK_SIZE: u32 = 8;
 pub const TILE_ISO_WIDTH: f32 = 128.0;
 pub const TILE_ISO_HEIGHT: f32 = 64.0;
@@ -515,29 +541,7 @@ impl WorldMap {
 
         // Dense living kingdom: rival governor cities with original names and
         // alliance tags, resource nodes, villages and watchtowers across the map.
-        let city_sites: [(u32, i64, i64, u8); 19] = [
-            (1, 8, 7, 4),
-            (2, 14, 4, 5),
-            (3, 6, 13, 3),
-            (4, 11, 30, 4),
-            (5, 5, 35, 5),
-            (6, 17, 36, 4),
-            (7, 29, 6, 6),
-            (8, 34, 12, 5),
-            (9, 35, 22, 6),
-            (10, 31, 34, 5),
-            (11, 25, 36, 4),
-            // Heartland governor cities around the royal capital so the
-            // default map view reads as a dense, living kingdom.
-            (12, 16, 18, 4),
-            (13, 23, 17, 5),
-            (14, 26, 20, 6),
-            (15, 21, 24, 4),
-            (16, 17, 22, 3),
-            (17, 23, 15, 5),
-            (18, 27, 22, 5),
-            (19, 19, 25, 4),
-        ];
+        let city_sites = GOVERNOR_CITY_SITES;
         for (idx, x, y, level) in city_sites {
             let mut f = place(&mut terrain, FeatureKind::PlayerCity, x, y, level, 1);
             f.name_key = format!("map.city.{idx}");

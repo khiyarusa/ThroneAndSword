@@ -680,7 +680,7 @@ func _build_khiyar_layout() -> void:
     var edge_pieces: Array = [[2.1, "wall_curve", ws], [3.2, "wall_segment", ws], [4.3, "wall_moat_segment", ws], [6.9, "wall_moat_segment", ws], [8.0, "wall_segment", ws], [9.1, "wall_segment", ws]]
     for entry in edge_pieces:
         _add_obj("wall_f_%s" % str(entry[0]), str(entry[1]), "khiyar", float(entry[0]), wy1, float(entry[2]), false, false)
-    _add_obj("gate", "wall_main_gate", "khiyar", 5.60, wy1, ws + 0.08, false, false)
+    _add_obj("gate", "city_gate_open", "khiyar", 5.60, wy1, ws + 0.08, false, false)
     # near edge, front-right (x = wx1, +y): mirrored curve, segments, moat + side gate
     for entry in edge_pieces:
         var wr := _add_obj("wall_r_%s" % str(entry[0]), str(entry[1]), "khiyar", wx1, float(entry[0]), float(entry[2]), false, false)
@@ -720,6 +720,16 @@ func _build_khiyar_layout() -> void:
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
     # Anchors below are the pass-07 spread, pulled into the walled city (k=0.68).
     var life_list: Array = [
+        # pass 11 liveliness pack (city_alive): clock tower, fountain spray,
+        # windmill, forge smoke, flags in wind, market lights, lit street lamps.
+        ["life_alive_clock", "clock_tower", 6.80, 5.30, 0.40],
+        ["life_alive_fountain", "fountain_spray", 5.62, 5.85, 0.30],
+        ["life_alive_windmill", "windmill_turning", 2.70, 12.05, 0.40],
+        ["life_alive_forge", "forge_smoke", 8.25, 3.10, 0.34],
+        ["life_alive_flags", "city_flags_wind", 6.15, 9.30, 0.32],
+        ["life_alive_market", "market_crowd_lights", 2.10, 8.95, 0.36],
+        ["life_alive_lamps_a", "street_lamps_lit", 4.25, 10.55, 0.34],
+        ["life_alive_lamps_b", "street_lamps_lit", 10.65, 4.95, 0.32],
         # pass 09: central plaza crowd sprite carries the fountain + citizens
         ["life_statue_a", "lion_statue", 4.35, 6.35, 0.26],
         ["life_statue_b", "lion_statue", 7.35, 4.75, 0.24],
@@ -1015,6 +1025,25 @@ func _draw_khiyar_obj(obj: Dictionary, center: Vector2) -> void:
         draw_set_transform(base, sway, Vector2.ONE)
         KhiyarAssets.draw_sprite(self, sprite, Vector2.ZERO, ns.x * eff, _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
         draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        return
+    if kind.begins_with("life_alive_"):
+        # pass 11 city_alive: continuous motion per delivered piece.
+        if kind == "life_alive_windmill" or kind == "life_alive_flags":
+            # sails / banners turning in the wind (small sway about the base)
+            var asway := sin(elapsed * 1.45 + phase) * 0.045
+            draw_set_transform(base, asway, Vector2.ONE)
+            KhiyarAssets.draw_sprite(self, sprite, Vector2.ZERO, ns.x * eff, _khiyar_weak, false, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+            draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+        elif kind == "life_alive_forge":
+            # forge smoke: the chimney shimmer pulses as the fire breathes
+            var forge_f := 0.82 + 0.18 * sin(elapsed * 3.1 + phase)
+            KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1.04, 0.98, 0.90, forge_f), Vector2(0.5, 1.0))
+        elif kind == "life_alive_fountain" or kind == "life_alive_market" or kind == "life_alive_lamps_a" or kind == "life_alive_lamps_b":
+            # water spray / lantern light gentle shimmer
+            var shimmer := 0.88 + 0.12 * sin(elapsed * 2.6 + phase)
+            KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1.0, 1.0, 0.97, shimmer), Vector2(0.5, 1.0))
+        else:
+            KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
         return
     KhiyarAssets.draw_sprite(self, sprite, base, ns.x * eff, _khiyar_weak, flip, Color(1, 1, 1, 1), Vector2(0.5, 1.0))
 

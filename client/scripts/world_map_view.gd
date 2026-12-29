@@ -164,6 +164,9 @@ var _report_flash: Dictionary = {}
 
 var _glints: Array = []
 var _birds: Array = []
+var _alive_forests: Array = []
+var _alive_mists: Array = []
+var _alive_volcano_tile: Vector2 = Vector2.ZERO
 var _smoke: Array = []
 var _caravans: Array = []
 var _patrols: Array = []
@@ -570,6 +573,26 @@ func _build_motion_pools() -> void:
     _birds.clear()
     for i in range(5):
         _birds.append({"phase": float(i) * 1.9, "speed": 0.045 + float(i) * 0.012, "yoff": 0.14 + float(i) * 0.06, "amp": 0.05})
+    # pass 11 liveliness pack: living-map pools (dense forest groves, mountain
+    # mist and the distant volcano) built once from the explored terrain.
+    _alive_forests.clear()
+    _alive_mists.clear()
+    _alive_volcano_tile = Vector2.ZERO
+    var far_mtn := -1.0
+    for idx in terrain.size():
+        if explored[idx] == 0:
+            continue
+        var mx := idx % map_width
+        var my := idx / map_width
+        if terrain[idx] == 4 and _alive_forests.size() < 16 and ((mx * 31 + my * 17) % 47) == 0:
+            _alive_forests.append({"tile": Vector2(mx + 0.5, my + 0.5), "phase": float(idx) * 0.7, "size": 0.86 + float(idx % 5) * 0.09})
+        elif terrain[idx] == 6 and _alive_mists.size() < 14 and ((mx * 13 + my * 29) % 31) == 0:
+            _alive_mists.append({"tile": Vector2(mx + 0.5, my + 0.5), "phase": float(idx) * 0.9})
+        if terrain[idx] == 6:
+            var dcity := float(mx - city_x) * float(mx - city_x) + float(my - city_y) * float(my - city_y)
+            if dcity > far_mtn:
+                far_mtn = dcity
+                _alive_volcano_tile = Vector2(mx + 0.5, my + 0.5)
     _smoke.clear()
     for f in features:
         var kind := str(f.get("kind", ""))
@@ -1028,6 +1051,7 @@ func _draw() -> void:
             _draw_city_banner()
             _draw_resource_sparkles()
             _draw_birds(vp_size)
+        _draw_khiyar_map_alive(vp_size, lod)
     else:
         last_water_glints = 0
 
@@ -2346,6 +2370,11 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         # --- back FX (behind the ranks, never covering soldiers) --------------
         KhiyarAssets.draw_sprite(self, "army_banner_crimson", center + Vector2(-w_l * 0.96, 6.0 * bu), 92.0 * bu, _khiyar_weak, false, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
         KhiyarAssets.draw_sprite(self, "army_banner_turquoise", center + Vector2(w_r * 0.96, 6.0 * bu), 88.0 * bu, _khiyar_weak, true, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
+        # pass 11 liveliness: the war drum and command trumpet flank the clash.
+        if KhiyarAssets.has_atlas_sprite("war_drum", _khiyar_weak):
+            var dbeat := 0.5 + 0.5 * sin(elapsed * 6.5)
+            KhiyarAssets.draw_sprite(self, "war_drum", center + Vector2(-w_l * 0.98, -body_h * 0.14), 50.0 * bu * (1.0 + 0.05 * dbeat), _khiyar_weak, false, Color(1.0, 0.95, 0.88, 0.94), Vector2(0.5, 1.0))
+            KhiyarAssets.draw_sprite(self, "command_trumpet", center + Vector2(w_r * 0.98, -body_h * 0.16 + sin(elapsed * 2.3) * 2.0 * bu), 48.0 * bu, _khiyar_weak, false, Color(1.0, 0.97, 0.90, 0.94), Vector2(0.5, 1.0))
         if KhiyarAssets.has_atlas_sprite("fx_smoke_fire", _khiyar_weak):
             var sf_flick := 0.78 + 0.22 * sin(elapsed * 4.6 + 1.1)
             KhiyarAssets.draw_sprite(self, "fx_smoke_fire", center + Vector2(w_r * 0.62, -top_ext * 0.82), 74.0 * bu, _khiyar_weak, true, Color(1.0, 0.94, 0.84, 0.20 * sf_flick), Vector2(0.5, 1.0))
@@ -2808,6 +2837,10 @@ func _draw_report_flashes(vp: Vector2) -> void:
         var col := Color(1.0, 1.0, 1.0, (1.0 - t) * 0.9) if bool(rf.get("victory", true)) else Color(1.0, 0.45, 0.42, (1.0 - t) * 0.9)
         if _khiyar_mode and bool(rf.get("victory", true)):
             KhiyarAssets.draw_sprite(self, "fx_victory", center + Vector2(0, -20.0 - t * 34.0) * zoom, (120.0 + t * 90.0) * zoom, _khiyar_weak, false, Color(1, 1, 1, (1.0 - t) * 0.95), Vector2(0.5, 0.5))
+            # pass 11 celebration: light ring + fireworks + coin rain on victory
+            KhiyarAssets.draw_sprite(self, "victory_light_ring", center + Vector2(0, -4.0) * zoom, (96.0 + t * 70.0) * zoom, _khiyar_weak, false, Color(1, 1, 1, (1.0 - t) * 0.85), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, "fireworks_gold", center + Vector2(-16.0 + t * 10.0, -42.0 - t * 26.0) * zoom, (130.0 + t * 70.0) * zoom, _khiyar_weak, false, Color(1, 1, 1, (1.0 - t) * 0.9), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, "coin_rain", center + Vector2(18.0, -10.0 + t * 16.0) * zoom, (84.0 + t * 34.0) * zoom, _khiyar_weak, false, Color(1, 1, 1, (1.0 - t) * 0.75), Vector2(0.5, 0.5))
         _bsp("ring_gold", center + Vector2(0, 2.0) * zoom, (64.0 + t * 108.0) * zoom, col)
         _bsp("glow", center + Vector2(0, 2.0) * zoom, (60.0 + t * 80.0) * zoom, Color(1.0, 0.82, 0.36, (1.0 - t) * 0.25))
 
@@ -2822,12 +2855,18 @@ func _draw_khiyar_territory_ground_borders(vp: Vector2) -> void:
     for b in territory_borders:
         if not b is Dictionary:
             continue
-        if str(b.get("sprite", "")) != "border_dotted_gold_loop":
+        var spr_g := str(b.get("sprite", ""))
+        if spr_g != "border_dotted_gold_loop" and spr_g != "alliance_border_red" and spr_g != "alliance_border_blue":
             continue
         var pos := _tile_center_screen(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
         if pos.x < -90.0 or pos.y < -90.0 or pos.x > vp.x + 90.0 or pos.y > vp.y + 90.0:
             continue
-        KhiyarAssets.draw_sprite(self, "border_dotted_gold_loop", pos + Vector2(0.0, 3.0 * zoom), 96.0 * zoom, _khiyar_weak, false, Color(1.0, 0.98, 0.92, 0.66 + 0.20 * pulse), Vector2(0.5, 0.5))
+        if spr_g == "border_dotted_gold_loop":
+            KhiyarAssets.draw_sprite(self, "border_dotted_gold_loop", pos + Vector2(0.0, 3.0 * zoom), 96.0 * zoom, _khiyar_weak, false, Color(1.0, 0.98, 0.92, 0.66 + 0.20 * pulse), Vector2(0.5, 0.5))
+        else:
+            # pass 11: Khiyar's delivered alliance_border_red / _blue territory
+            # seal marks the Lions / Eagles capitals (subtle boundary glow).
+            KhiyarAssets.draw_sprite(self, spr_g, pos + Vector2(0.0, 4.0 * zoom), 124.0 * zoom, _khiyar_weak, false, Color(1.0, 1.0, 1.0, 0.62 + 0.22 * pulse), Vector2(0.5, 0.5))
 
 
 func _draw_khiyar_territory_borders(vp: Vector2) -> void:
@@ -2842,7 +2881,7 @@ func _draw_khiyar_territory_borders(vp: Vector2) -> void:
         if not b is Dictionary:
             continue
         var spr := str(b.get("sprite", ""))
-        if spr == "" or spr == "border_dotted_gold_loop":
+        if spr == "" or spr == "border_dotted_gold_loop" or spr == "alliance_border_red" or spr == "alliance_border_blue":
             continue
         var pos := _tile_center_screen(float(b.get("x", 0.0)), float(b.get("y", 0.0)))
         if pos.x < -90.0 or pos.y < -90.0 or pos.x > vp.x + 90.0 or pos.y > vp.y + 90.0:
@@ -2953,6 +2992,9 @@ func _draw_river_boat(lod: int) -> void:
     if s.x < -30.0 or s.y < -30.0 or s.x > size.x + 30.0 or s.y > size.y + 30.0:
         return
     if _under_cover(s):
+        return
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("river_boat_waves", _khiyar_weak):
+        KhiyarAssets.draw_sprite(self, "river_boat_waves", s + Vector2(0.0, 6.0 * zoom), 86.0 * zoom, _khiyar_weak, false, Color(1, 1, 1, 0.96), Vector2(0.5, 0.5))
         return
     var sz := 7.0 * zoom
     # Hull, sail, and drifting wake
@@ -3128,7 +3170,52 @@ func _draw_resource_sparkles() -> void:
         draw_line(p - Vector2(0, r * 1.3), p + Vector2(0, r * 1.3), Color(1.0, 0.88, 0.48, 0.8 * a), maxf(1.0, 1.4 * zoom))
 
 
+func _draw_khiyar_map_alive(vp: Vector2, lod: int) -> void:
+    # Pass 11 liveliness pack (atlas-batched, no transforms): drifting clouds,
+    # dense forest groves, mountain mist, the distant volcano and its smoke.
+    if not _khiyar_mode:
+        return
+    for ci in 2:
+        var span := vp.x + 560.0
+        var cx := fposmod(elapsed * (8.0 + float(ci) * 3.2) + float(ci) * span * 0.47, span) - 280.0
+        var cy := vp.y * (0.13 + 0.30 * float(ci)) + sin(elapsed * 0.21 + float(ci) * 1.3) * 18.0
+        KhiyarAssets.draw_sprite(self, "cloud_moving", Vector2(cx, cy), (430.0 + 130.0 * float(ci)) * (0.7 + 0.3 * zoom), _khiyar_weak, false, Color(1.0, 0.97, 0.92, 0.32), Vector2(0.5, 0.5))
+    for f in _alive_forests:
+        var tp: Vector2 = f["tile"]
+        var s := _tile_center_screen(tp.x, tp.y)
+        if s.x < -140.0 or s.x > vp.x + 140.0 or s.y < -140.0 or s.y > vp.y + 140.0:
+            continue
+        if _under_cover(s):
+            continue
+        var sway := sin(elapsed * 0.9 + float(f["phase"])) * 2.0 * zoom
+        KhiyarAssets.draw_sprite(self, "forest_dense", s + Vector2(sway, 14.0 * zoom), 118.0 * zoom * float(f["size"]), _khiyar_weak, false, Color(0.96, 1.0, 0.94, 0.92), Vector2(0.5, 1.0))
+    if lod <= 1:
+        for m in _alive_mists:
+            var tp2: Vector2 = m["tile"]
+            var s2 := _tile_center_screen(tp2.x, tp2.y)
+            if s2.x < -130.0 or s2.x > vp.x + 130.0 or s2.y < -130.0 or s2.y > vp.y + 130.0:
+                continue
+            var drift := sin(elapsed * 0.27 + float(m["phase"])) * 10.0 * zoom
+            var ma := 0.20 + 0.10 * sin(elapsed * 0.52 + float(m["phase"]))
+            KhiyarAssets.draw_sprite(self, "mountain_mist", s2 + Vector2(drift, -14.0 * zoom), 150.0 * zoom, _khiyar_weak, false, Color(1, 1, 1, ma), Vector2(0.5, 0.5))
+    if _alive_volcano_tile != Vector2.ZERO:
+        var vs := _tile_center_screen(_alive_volcano_tile.x, _alive_volcano_tile.y)
+        if vs.x > -160.0 and vs.x < vp.x + 160.0 and vs.y > -160.0 and vs.y < vp.y + 160.0 and not _under_cover(vs):
+            var vpulse := 0.5 + 0.5 * sin(elapsed * 1.35)
+            KhiyarAssets.draw_sprite(self, "volcano_distant", vs + Vector2(0.0, 8.0 * zoom), 132.0 * zoom, _khiyar_weak, false, Color(1.0, 0.95, 0.90, 0.95), Vector2(0.5, 1.0))
+            KhiyarAssets.draw_sprite(self, "fx_smoke", vs + Vector2((4.0 + vpulse * 8.0) * zoom, -104.0 * zoom - vpulse * 12.0 * zoom), 42.0 * zoom, _khiyar_weak, false, Color(0.42, 0.36, 0.34, 0.34), Vector2(0.5, 0.5))
+
+
 func _draw_birds(vp: Vector2) -> void:
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("birds_flying", _khiyar_weak):
+        for i in 2:
+            var span := vp.x + 420.0
+            var t := fposmod(elapsed * (0.021 + 0.008 * float(i)) + float(i) * 0.43, 1.0)
+            var x := lerpf(-160.0, span - 160.0, t)
+            var y := vp.y * (0.17 + 0.22 * float(i)) + sin(elapsed * 0.6 + float(i)) * 22.0
+            var flap := sin(elapsed * 2.1 + float(i)) * 4.0
+            KhiyarAssets.draw_sprite(self, "birds_flying", Vector2(x, y + flap), 118.0 * (0.7 + 0.3 * zoom), _khiyar_weak, false, Color(1, 1, 1, 0.9), Vector2(0.5, 0.5))
+        return
     for b in _birds:
         var t := fposmod(elapsed * float(b["speed"]) + float(b["phase"]), 1.0)
         var x := lerpf(-60.0, vp.x + 60.0, t)

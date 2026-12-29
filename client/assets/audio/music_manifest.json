@@ -1,0 +1,46 @@
+{
+ "sample_rate": 22050,
+ "tracks": {
+  "city": {
+   "file": "music_city.wav",
+   "seconds": 90.0,
+   "loop": true
+  },
+  "map": {
+   "file": "music_map.wav",
+   "seconds": 48.0,
+   "loop": true
+  },
+  "battle": {
+   "file": "music_battle.wav",
+   "seconds": 32.0,
+   "loop": true
+  },
+  "menu": {
+   "file": "music_menu.wav",
+   "seconds": 24.0,
+   "loop": true
+  },
+  "victory": {
+   "file": "victory.wav",
+   "seconds": 7.0,
+   "loop": false
+  },
+  "defeat": {
+   "file": "defeat.wav",
+   "seconds": 5.0,
+   "loop": false
+  }
+ },
+ "sfx": [
+  "sfx_click",
+  "sfx_panel_open",
+  "sfx_panel_close",
+  "sfx_coin",
+  "sfx_drum",
+  "sfx_trumpet",
+  "sfx_lute",
+  "sfx_bell",
+  "sfx_skill"
+ ]
+}

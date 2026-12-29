@@ -19,7 +19,7 @@ ROWS = [
     ("Alliance & chat (fa)", "stage-08-weak.json"),
 ]
 LIMIT_DRAW = 150
-LIMIT_RAM = 600
+LIMIT_RAM = 800
 LIMIT_TEX = 256
 
 
@@ -39,7 +39,7 @@ def main():
         "Profile: 1280x720, GL Compatibility, `--quality=weak`, software llvmpipe on Moz3 (no GPU).",
         "60 fps device gate still must be measured on 2 GB Android hardware (llvmpipe CPU floor is not representative).",
         "",
-        "| Screen | Draw calls (<=150) | RAM MB (<=600) | Texture MB (<=256) | p50 ms | p95 ms |",
+        "| Screen | Draw calls (<=150) | RAM MB (<=800) | Texture MB (<=256) | p50 ms | p95 ms |",
         "|---|---:|---:|---:|---:|---:|",
     ]
     failures = []
@@ -64,10 +64,10 @@ def main():
     size = assets_size_mb()
     lines += [
         "",
-        f"Client art/audio/font asset footprint: **{size:.2f} MB** (raw files; initial download target <=150 MB, hard cap 250 MB).",
+        f"Client art/audio/font asset footprint: **{size:.2f} MB** (raw files; initial download/size budget <=500 MB, RAM cap 800 MB per Amin 2026-12-29).",
         "APK/AAB export size is measured in the release pipeline (stage 30, outside the first slice).",
         "",
-        "Gate checked in CI: draw calls <=150, RAM <=600 MB, texture memory <=256 MB on every slice screen.",
+        "Gate checked in CI: draw calls <=150, RAM <=800 MB, texture memory <=256 MB on every slice screen.",
     ]
     if failures:
         lines += ["", "## Gate failures"] + [f"- {f}" for f in failures]

@@ -382,6 +382,8 @@ pub enum MarchKind {
     Patrol,
     Attack,
     Gather,
+    /// Pass 11: a raid on a rival governor city (city attack).
+    CityAttack,
 }
 
 /// A deterministic march. Position is derived from tick, never stored.
@@ -408,6 +410,8 @@ pub struct March {
     pub cargo_amount: u64,
     #[serde(default)]
     pub rally_shares: Vec<RallyJoin>,
+    #[serde(default)]
+    pub city_id: Option<u32>,
 }
 
 impl March {
@@ -602,6 +606,31 @@ pub struct Camp {
     pub defeated_at_tick: Option<u64>,
     pub loot_food: u64,
     pub loot_gold: u64,
+}
+
+/// A rival governor city on the living kingdom map: a raid target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RivalCity {
+    pub id: u32,
+    pub name_key: String,
+    pub pos: WorldPos,
+    pub level: u8,
+    pub garrison: TroopCounts,
+    pub initial_garrison: TroopCounts,
+    pub loot_food: u64,
+    pub loot_gold: u64,
+    pub raided_tick: Option<u64>,
+}
+
+/// Cooldown after a successful raid before the city's garrison musters again.
+pub const CITY_RAID_COOLDOWN_TICKS: u64 = 600;
+
+impl RivalCity {
+    #[must_use]
+    pub fn is_raided(&self, tick: u64) -> bool {
+        self.raided_tick
+            .is_some_and(|t| tick < t.saturating_add(CITY_RAID_COOLDOWN_TICKS))
+    }
 }
 
 impl Camp {
@@ -1059,6 +1088,9 @@ pub struct Battle {
     pub id: u64,
     pub player_id: PlayerId,
     pub camp_id: u32,
+    /// Pass 11: set when the battle is a raid on a rival governor city.
+    #[serde(default)]
+    pub city_id: Option<u32>,
     pub pos: WorldPos,
     pub march_id: u64,
     pub attacker: TroopCounts,
@@ -1082,6 +1114,8 @@ pub struct BattleReport {
     pub battle_id: u64,
     pub player_id: PlayerId,
     pub camp_id: u32,
+    #[serde(default)]
+    pub city_id: Option<u32>,
     pub pos: WorldPos,
     pub victory: bool,
     pub rounds: u32,
@@ -1107,11 +1141,27 @@ pub struct CampView {
     pub loot_gold: u64,
 }
 
+/// Snapshot view of a rival governor city (city-attack target).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RivalCityView {
+    pub id: u32,
+    pub name_key: String,
+    pub x: i32,
+    pub y: i32,
+    pub level: u8,
+    pub total_troops: u32,
+    pub loot_food: u64,
+    pub loot_gold: u64,
+    pub raided: bool,
+}
+
 /// Snapshot view of an active battle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BattleView {
     pub id: u64,
     pub camp_id: u32,
+    #[serde(default)]
+    pub city_id: Option<u32>,
     pub x: i32,
     pub y: i32,
     pub attacker: TroopCounts,
@@ -1365,6 +1415,8 @@ pub struct SimState {
     #[serde(default)]
     pub camps: BTreeMap<u32, Camp>,
     #[serde(default)]
+    pub rival_cities: BTreeMap<u32, RivalCity>,
+    #[serde(default)]
     pub battles: BTreeMap<u64, Battle>,
     #[serde(default)]
     next_battle_id: u64,
@@ -1423,6 +1475,7 @@ impl SimState {
             active_commander: BTreeMap::new(),
             next_commander_id: 1,
             camps: BTreeMap::new(),
+            rival_cities: BTreeMap::new(),
             battles: BTreeMap::new(),
             next_battle_id: 1,
             battle_reports: Vec::new(),
@@ -1843,6 +1896,31 @@ impl SimState {
         if self.world_events.is_empty() {
             self.world_events = seed_world_events();
         }
+        if self.rival_cities.is_empty() {
+            for (idx, x, y, level) in crate::world::GOVERNOR_CITY_SITES {
+                let lv = u32::from(level.max(1));
+                let garrison = TroopCounts {
+                    infantry: 30 * lv,
+                    archer: 20 * lv,
+                    cavalry: 10 * lv,
+                    siege: 0,
+                };
+                self.rival_cities.insert(
+                    idx,
+                    RivalCity {
+                        id: idx,
+                        name_key: format!("map.city.{idx}"),
+                        pos: WorldPos::new(x as i32, y as i32),
+                        level,
+                        garrison,
+                        initial_garrison: garrison,
+                        loot_food: 120 * u64::from(level),
+                        loot_gold: 80 * u64::from(level),
+                        raided_tick: None,
+                    },
+                );
+            }
+        }
         if self.resource_nodes.is_empty() {
             let defs: [(u32, ResourceKind, i32, i32, u8, u64); 8] = [
                 (1, ResourceKind::Food, 24, 18, 2, 900),
@@ -2261,6 +2339,7 @@ impl SimState {
                 cargo_kind: None,
                 cargo_amount: 0,
                 rally_shares: rally.joins.clone(),
+                city_id: None,
             },
         );
         self.rallies.remove(&rally_id);
@@ -2787,7 +2866,20 @@ impl SimState {
         let mut kind = MarchKind::Patrol;
         let mut node_id: Option<u32> = None;
         let mut cargo_kind: Option<ResourceKind> = None;
-        if let Some(camp) = self.camp_at(to) {
+        let mut city_id: Option<u32> = None;
+        if let Some(rcity) = self.rival_cities.values().find(|c| c.pos == to) {
+            if rcity.id == 0 {
+                return Err(TnsError::InvalidMarchTarget);
+            }
+            if rcity.is_raided(self.tick) {
+                return Err(TnsError::CityAlreadyRaided);
+            }
+            if self.battles.values().any(|b| b.city_id == Some(rcity.id)) {
+                return Err(TnsError::CityUnderAttack);
+            }
+            kind = MarchKind::CityAttack;
+            city_id = Some(rcity.id);
+        } else if let Some(camp) = self.camp_at(to) {
             if camp.is_defeated() {
                 return Err(TnsError::CampAlreadyCleared);
             }
@@ -2846,6 +2938,7 @@ impl SimState {
             cargo_kind,
             cargo_amount: 0,
             rally_shares: Vec::new(),
+            city_id,
         };
         self.marches.insert(id, march);
         Ok(id)
@@ -3220,6 +3313,60 @@ impl SimState {
                 }
                 continue;
             }
+            if march.kind == MarchKind::CityAttack {
+                let raid_id = march.city_id;
+                let can_raid = raid_id.is_some_and(|cid| {
+                    self.rival_cities
+                        .get(&cid)
+                        .is_some_and(|c| !c.garrison.is_empty() && !c.is_raided(now))
+                        && !self.battles.values().any(|b| b.city_id == Some(cid))
+                });
+                if let Some(cid) = raid_id.filter(|_| can_raid) {
+                    let (att, def_stat, hp) = march
+                        .commander
+                        .and_then(|ccid| self.commanders.get(&ccid))
+                        .map_or((0, 0, 0), |c| {
+                            let (a, d, h, _, _) = c.derived_stats();
+                            (a, d, h)
+                        });
+                    let garrison = self
+                        .rival_cities
+                        .get(&cid)
+                        .map_or(TroopCounts::default(), |c| c.garrison);
+                    let battle_id = self.next_battle_id;
+                    self.next_battle_id += 1;
+                    let battle = Battle {
+                        id: battle_id,
+                        player_id: march.owner,
+                        camp_id: 0,
+                        city_id: Some(cid),
+                        pos: march.to,
+                        march_id,
+                        attacker: march.troops,
+                        defender: garrison,
+                        attacker_start: march.troops,
+                        defender_start: garrison,
+                        attacker_commander: march.commander,
+                        attacker_attack: att,
+                        attacker_defense: def_stat,
+                        attacker_health: hp,
+                        round: 0,
+                        max_rounds: 20,
+                        started_tick: now,
+                        rally_shares: march.rally_shares.clone(),
+                    };
+                    self.battles.insert(battle_id, battle);
+                    if let Some(m) = self.marches.get_mut(&march_id) {
+                        m.state = MarchState::AtBattle;
+                    }
+                    events.push(SimEvent::BattleStarted {
+                        battle_id,
+                        player_id: march.owner,
+                        camp_id: 0,
+                    });
+                    continue;
+                }
+            }
             let camp_id = self.camp_at(march.to).map(|c| c.id);
             if let Some(camp_id) = camp_id {
                 if self.camps.get(&camp_id).is_some_and(|c| !c.is_defeated())
@@ -3242,6 +3389,7 @@ impl SimState {
                         id: battle_id,
                         player_id: march.owner,
                         camp_id,
+                        city_id: None,
                         pos: march.to,
                         march_id,
                         attacker: march.troops,
@@ -3329,7 +3477,23 @@ impl SimState {
                 .saturating_sub(battle.defender.total()) as u32;
             let mut loot_food = 0;
             let mut loot_gold = 0;
-            if let Some(camp) = self.camps.get_mut(&battle.camp_id) {
+            if let Some(cid) = battle.city_id {
+                // Pass 11 city attack: raiding a rival governor city.
+                if let Some(rcity) = self.rival_cities.get_mut(&cid) {
+                    if victory {
+                        loot_food = rcity.loot_food;
+                        loot_gold = rcity.loot_gold;
+                        if active_event_kind == Some(EventKind::RoyalFair) {
+                            loot_food = loot_food.saturating_mul(3) / 2;
+                            loot_gold = loot_gold.saturating_mul(3) / 2;
+                        }
+                        rcity.garrison = battle.defender;
+                        rcity.raided_tick = Some(now);
+                    } else if battle.round >= battle.max_rounds && !battle.defender.is_empty() {
+                        rcity.garrison = battle.defender;
+                    }
+                }
+            } else if let Some(camp) = self.camps.get_mut(&battle.camp_id) {
                 if victory {
                     loot_food = camp.loot_food;
                     loot_gold = camp.loot_gold;
@@ -3389,6 +3553,7 @@ impl SimState {
                 battle_id,
                 player_id: battle.player_id,
                 camp_id: battle.camp_id,
+                city_id: battle.city_id,
                 pos: battle.pos,
                 victory,
                 rounds: battle.round,
@@ -3493,6 +3658,7 @@ impl SimState {
             .map(|m| MarchView {
                 id: m.id,
                 kind: m.kind,
+                city_id: m.city_id,
                 from: m.from,
                 to: m.to,
                 state: m.state,
@@ -3523,6 +3689,21 @@ impl SimState {
                 loot_gold: c.loot_gold,
             })
             .collect();
+        let rival_cities: Vec<RivalCityView> = self
+            .rival_cities
+            .values()
+            .map(|c| RivalCityView {
+                id: c.id,
+                name_key: c.name_key.clone(),
+                x: c.pos.x,
+                y: c.pos.y,
+                level: c.level,
+                total_troops: c.garrison.total() as u32,
+                loot_food: c.loot_food,
+                loot_gold: c.loot_gold,
+                raided: c.is_raided(self.tick),
+            })
+            .collect();
         let battles: Vec<BattleView> = self
             .battles
             .values()
@@ -3530,6 +3711,7 @@ impl SimState {
             .map(|b| BattleView {
                 id: b.id,
                 camp_id: b.camp_id,
+                city_id: b.city_id,
                 x: b.pos.x,
                 y: b.pos.y,
                 attacker: b.attacker,
@@ -3823,6 +4005,7 @@ impl SimState {
             alliance_flags,
             trade,
             rallies,
+            rival_cities,
         })
     }
 }
@@ -3861,6 +4044,8 @@ pub struct ResourceAmountView {
 pub struct MarchView {
     pub id: u64,
     pub kind: MarchKind,
+    #[serde(default)]
+    pub city_id: Option<u32>,
     pub from: WorldPos,
     pub to: WorldPos,
     pub state: MarchState,
@@ -4029,6 +4214,8 @@ pub struct SimSnapshot {
     pub trade: TradeView,
     #[serde(default)]
     pub rallies: Vec<RallyView>,
+    #[serde(default)]
+    pub rival_cities: Vec<RivalCityView>,
 }
 
 /// Typed client intent carried inside the versioned protocol.

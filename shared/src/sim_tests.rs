@@ -1128,3 +1128,75 @@ fn alliance_rally_pools_troops_and_returns_survivors() {
     sim.advance_ticks(RALLY_WINDOW_TICKS + 2);
     assert!(!sim.rallies.contains_key(&r3));
 }
+
+#[test]
+fn city_attack_raids_a_rival_governor_city() {
+    let mut sim = SimState::new();
+    let hero = player();
+    let target = sim.rival_cities.get(&12).unwrap().clone();
+    assert_eq!(target.pos, WorldPos::new(16, 18));
+    // Muster a royal army big enough to storm the level-4 garrison.
+    if let Some(city) = sim.city_mut(hero) {
+        city.troops = TroopCounts {
+            infantry: 400,
+            archer: 300,
+            cavalry: 160,
+            siege: 40,
+        };
+    }
+    let army = TroopCounts {
+        infantry: 360,
+        archer: 260,
+        cavalry: 140,
+        siege: 30,
+    };
+    let gold_before = sim.city(hero).unwrap().resources.amount(ResourceKind::Gold);
+    let id = sim
+        .start_march(hero, WorldPos::new(20, 20), target.pos, army)
+        .unwrap();
+    assert_eq!(sim.marches.get(&id).unwrap().kind, MarchKind::CityAttack);
+    assert_eq!(sim.marches.get(&id).unwrap().city_id, Some(12));
+    let mut battle_seen = false;
+    let mut vict = false;
+    for _ in 0..120 {
+        let events = sim.advance_tick();
+        for e in &events {
+            match e {
+                SimEvent::BattleStarted { camp_id, .. } => {
+                    // city battles carry no camp id (camp 0)
+                    assert_eq!(*camp_id, 0);
+                    battle_seen = true;
+                }
+                SimEvent::BattleEnded { victory, .. } => {
+                    vict = *victory;
+                }
+                _ => {}
+            }
+        }
+        let snap = sim.snapshot(hero).unwrap();
+        if battle_seen && !snap.battles.iter().any(|b| b.city_id == Some(12)) {
+            break;
+        }
+    }
+    assert!(battle_seen && vict);
+    let report = sim.battle_reports.last().unwrap().clone();
+    assert_eq!(report.city_id, Some(12));
+    assert!(report.loot_gold > 0 && report.loot_food > 0);
+    let gold_after = sim.city(hero).unwrap().resources.amount(ResourceKind::Gold);
+    assert!(gold_after > gold_before);
+    // The raided city is cooling down: a new raid is rejected with a typed error.
+    let again = sim.start_march(
+        hero,
+        WorldPos::new(20, 20),
+        target.pos,
+        TroopCounts {
+            infantry: 10,
+            ..TroopCounts::default()
+        },
+    );
+    assert_eq!(again, Err(TnsError::CityAlreadyRaided));
+    let snap = sim.snapshot(hero).unwrap();
+    let view = snap.rival_cities.iter().find(|c| c.id == 12).unwrap();
+    assert!(view.raided);
+    assert!(view.total_troops < target.garrison.total() as u32);
+}
