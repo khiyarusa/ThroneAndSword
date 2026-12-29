@@ -698,4 +698,9 @@ Scope (AGENT-SIGNAL v13, Pass 12 — Khiyar pass-12 pack `bd11cce` integrated be
 | weak perf (numeric) | `docs/perf/stage-09-slice-weak.md`, `docs/perf/stage-0*-weak.json` — draws 75-150 (<=150), RAM 79.2-81.1 MB (<=800), texture 233.9-234.8 MB (<=256), assets 111.47 MB (<=500) |
 | tests | `SHELL_TEST_PASS`, locale parity 558 keys, Rust 45 shared + 20 server tests green, clippy -D warnings + `cargo fmt --check` (local); CI Rust + Godot jobs |
 | docs | `docs/16-art-pipeline.md` pass-12 section; `SOURCES.md` pass-12 hashes; this checkpoint; KHIYAR ASSET REQUESTS status note |
-| commit / CI | see pass-12 evidence commit (recorded in the follow-up evidence commit after CI finishes) |
+| commit / CI | commit `cd28ac4`; CI run 52474328093 **green** (Rust shared + server, Godot client shell + screenshots: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52474328093) |
+
+#### Pass 12 evidence commit
+- Source + evidence commit: `cd28ac4` (Khiyar pass-12 pack integrated, goldens refreshed, 10 motion GIFs, weak perf re-measured).
+- CI run `52474328093` on `cd28ac4`: **green** — https://github.com/khiyarusa/ThroneAndSword/actions/runs/52474328093
+- Now polling origin/main every 2 minutes for `docs/AGENT-SIGNAL.md` version > 13 (per POLL PROTOCOL; stage 10+ stays frozen, gate CLOSED).
