@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 25
+version: 26
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -117,5 +117,33 @@ polish HUD/menus/animation/music, weak-phone lightness (v23),
 honest PROGRESS partial list each pass, CI green. Hub/noVNC session
 for Amin's licence login: keep it ready and document the exact
 steps/link in PROGRESS; Amin logs in after his Persian exam.
-Poll every 2 minutes for version > 25 between passes; never end
+Poll every 2 minutes for version > 26 between passes; never end
 your turn idle.
+
+## ADDENDUM v26 — CI RED fix-first, then keep building (2026-12-29)
+
+CI run 52572052998 on commit 0b2f620 FAILED: job "Rust shared + server",
+step "Deterministic sim demo matches committed client snapshot". The
+sim demo output now includes the new research / hospital / diplomacy
+fields from RoK depth batch 1, but the committed client snapshot was
+not regenerated, so the diff fails the step.
+
+Fix this FIRST, before any new feature work:
+1. Regenerate the committed client snapshot from the deterministic sim
+   demo using the repo's own documented route, and commit the updated
+   snapshot. Do NOT weaken, skip, or delete the snapshot check, and do
+   not shrink the new systems to make the old snapshot pass.
+2. Push, wait for CI, and confirm the whole run is green. If another
+   step fails, read its log and fix that too, same pass.
+3. Record the fix + green CI run id in PROGRESS honestly.
+
+Then continue v25 exactly: keep building the complete exact Rise of
+Kingdoms copy pass after pass (layout/systems/mechanics zero to
+hundred; original art/names/music; graphics/menus/UI art ONLY from
+Khiyar, missing art under PROGRESS "KHIYAR ASSET REQUESTS"; alliance
+territory borders real RoK-style ground area; animated living menus
+with music; light for weak phones per v23, size up to 500MB, RAM cap
+800MB; honest PROGRESS partial list; evidence fa/en screenshots +
+motion + numeric perf when licence allows). Gate CLOSED, stage 10+
+forbidden until Amin explicitly approves. Poll every 2 minutes for
+version > 26 between passes; never end your turn idle.
