@@ -196,6 +196,10 @@ def main() -> int:
           "march troop picker must send the real start_march intent")
     check("KhiyarMarchPanel.Open(" in read(RUNTIME / "KhiyarBoot.cs") and "SendMarch(" in mp,
           "map click must open the troop picker and send the picked army")
+    check("TimerChip" in hud and "SetTimerChip(" in hud and "SetTimerChip(" in read(RUNTIME / "KhiyarBoot.cs"),
+          "HUD must show a live build/training timer chip")
+    check("RefreshTimerChip(" in read(RUNTIME / "KhiyarBoot.cs") and "_buildRemain" in read(RUNTIME / "KhiyarBoot.cs"),
+          "snapshot queues must seed a countdown on the HUD")
     check("MenuShot(" in read(RUNTIME / "KhiyarCapture.cs") and "_menu" in read(RUNTIME / "KhiyarCapture.cs") and "frames_menu" in read(RUNTIME / "KhiyarCapture.cs"),
           "capture must include the living menu screenshot and orbit motion frames")
     check("frames_menu" in read(ROOT / "scripts" / "unity_capture.sh"), "capture pipeline must assemble the menu orbit GIF")

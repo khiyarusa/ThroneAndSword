@@ -28,7 +28,9 @@ namespace Khiyar
 
         RectTransform _root;
         GameObject _hudRoot;
-        TextMeshProUGUI _playerName, _playerPower, _vipText, _coordsText, _chatText, _bigCaption, _marchChipText, _statusText;
+        TextMeshProUGUI _playerName, _playerPower, _vipText, _coordsText, _chatText, _bigCaption, _marchChipText, _statusText, _timerText;
+        Image _timerChip;
+        string _timerValue = "";
         TextMeshProUGUI[] _resValue = new TextMeshProUGUI[5];
         Image _xpFill;
         Image _bigIcon;
@@ -229,6 +231,14 @@ namespace Khiyar
             KhiyarUi.Label(chip.transform, "MarchTitle", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -16f),
                 new Vector2(264f, 24f), KhiyarLocale.T("sim.marches_title"), 15f, KhiyarUi.Gold, TextAlignmentOptions.Center, Rtl, true);
             chip.gameObject.name = "MarchChip";
+
+            // live timer chip (build / training queue countdown from the server snapshot)
+            _timerChip = KhiyarUi.Img(_hudRoot.transform, "TimerChip", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-166f, 138f),
+                new Vector2(280f, 44f), KhiyarUi.Rounded(32, 12, new Color(0.05f, 0.065f, 0.09f, 0.88f), new Color(KhiyarUi.Teal.r, KhiyarUi.Teal.g, KhiyarUi.Teal.b, 0.7f), 2),
+                Color.white, Rtl, true);
+            _timerText = KhiyarUi.Label(_timerChip.transform, "TimerText", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(268f, 36f), "", 16f, KhiyarUi.TextMain, TextAlignmentOptions.Center, Rtl);
+            _timerChip.gameObject.SetActive(false);
             _statusText = KhiyarUi.Label(_hudRoot.transform, "StatusLine", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 22f),
                 new Vector2(600f, 24f), "", 15f, KhiyarUi.TextDim, TextAlignmentOptions.Center, Rtl);
         }
@@ -327,6 +337,7 @@ namespace Khiyar
                 _bigIcon.sprite = KhiyarUi.TexSprite(kind == ScreenKind.Map ? "ui/skill_sword" : "ui/skill_book");
             var chip = _marchChipText != null ? _marchChipText.transform.parent.gameObject : null;
             if (chip != null) chip.SetActive(kind == ScreenKind.Map);
+            SetTimerChip(_timerValue);
             RefreshResources();
         }
 
@@ -343,6 +354,14 @@ namespace Khiyar
         public void SetMarchChip(string text)
         {
             if (_marchChipText != null) KhiyarUi.SetText(_marchChipText, text);
+        }
+
+        public void SetTimerChip(string text)
+        {
+            _timerValue = text ?? "";
+            bool show = _timerValue.Length > 0 && (Current == ScreenKind.City || Current == ScreenKind.Map);
+            if (_timerChip != null && _timerChip.gameObject.activeSelf != show) _timerChip.gameObject.SetActive(show);
+            if (_timerText != null && show) KhiyarUi.SetText(_timerText, _timerValue);
         }
     }
 }

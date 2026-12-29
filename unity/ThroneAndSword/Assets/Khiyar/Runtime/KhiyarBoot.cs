@@ -247,6 +247,8 @@ namespace Khiyar
         }
 
         int _garrisonInfantry, _garrisonArcher, _garrisonCavalry, _garrisonSiege;
+        float _buildRemain = -1f, _trainRemain = -1f;
+        string _buildName = "", _trainName = "";
         readonly Dictionary<long, KhiyarMarchColumn> _serverMarches = new Dictionary<long, KhiyarMarchColumn>();
         readonly Dictionary<long, KhiyarBattleMarker> _serverBattles = new Dictionary<long, KhiyarBattleMarker>();
 
@@ -667,27 +669,39 @@ namespace Khiyar
                 KhiyarCourtPanel.RefreshVip(MiniJson.Int(vip, "level", Hud.VipLevel), points, next, progress);
             }
 
-            // city queues
+            // city queues (+ live countdown seeds for the HUD timer chip)
             string buildLine = KhiyarLocale.T("city.queue_empty");
+            _buildRemain = -1f; _buildName = "";
             var buildQueue = MiniJson.Arr(snap.ContainsKey("build_queue") ? snap["build_queue"] : null);
             if (buildQueue.Count > 0)
             {
                 var bq = MiniJson.Obj(buildQueue[0]);
                 string building = MiniJson.Str(bq, "building");
                 buildLine = KhiyarLocale.T("sim.building." + building, building) + "  ->  " + KhiyarLocale.T("sim.level") + " " + MiniJson.Int(bq, "target_level");
+                _buildName = KhiyarLocale.T("sim.building." + building, building) + " -> " + KhiyarLocale.T("sim.level") + " " + MiniJson.Int(bq, "target_level");
                 if (bq.ContainsKey("remaining_ticks"))
-                    buildLine += "   " + (MiniJson.Long(bq, "remaining_ticks") * 0.25f).ToString("0") + "s";
+                {
+                    _buildRemain = (float)(MiniJson.Num(bq, "remaining_ticks") * 0.25);
+                    buildLine += "   " + _buildRemain.ToString("0") + "s";
+                }
             }
-            var trainQueue = MiniJson.Arr(snap.ContainsKey("training_queue") ? snap["training_queue"] : null);
             string trainLine = KhiyarLocale.T("city.training_empty");
+            _trainRemain = -1f; _trainName = "";
+            var trainQueue = MiniJson.Arr(snap.ContainsKey("training_queue") ? snap["training_queue"] : null);
             if (trainQueue.Count > 0)
             {
                 var tq = MiniJson.Obj(trainQueue[0]);
                 string arm = MiniJson.Str(tq, "arm");
-                trainLine = KhiyarLocale.T("arm." + arm, arm) + "  x" + MiniJson.Int(tq, "count") + "   "
-                    + (MiniJson.Long(tq, "remaining_ticks") * 0.25f).ToString("0") + "s";
+                _trainName = KhiyarLocale.T("arm." + arm, arm) + " x" + MiniJson.Int(tq, "count");
+                trainLine = _trainName;
+                if (tq.ContainsKey("remaining_ticks"))
+                {
+                    _trainRemain = (float)(MiniJson.Num(tq, "remaining_ticks") * 0.25);
+                    trainLine += "   " + _trainRemain.ToString("0") + "s";
+                }
             }
             KhiyarCourtPanel.RefreshCity(buildLine, trainLine);
+            RefreshTimerChip();
         }
 
         static string CommanderName(string template)
@@ -727,6 +741,9 @@ namespace Khiyar
             }
             if (Api != null) PollServer();
             KhiyarCourtPanel.TickTimers(Time.deltaTime);
+            if (_buildRemain > 0f) _buildRemain = Mathf.Max(0f, _buildRemain - Time.deltaTime);
+            if (_trainRemain > 0f) _trainRemain = Mathf.Max(0f, _trainRemain - Time.deltaTime);
+            RefreshTimerChip();
 
             // screen shortcuts (interactive play, not while the title menu owns the screen)
             if (InMenu) return;
@@ -739,6 +756,15 @@ namespace Khiyar
             if (Input.GetKeyDown(KeyCode.Escape)) Hud.ClosePanels();
             if (Input.GetKeyDown(KeyCode.Tab))
                 ShowScreen(Hud.LastSceneScreen == KhiyarHud.ScreenKind.Map ? KhiyarHud.ScreenKind.City : KhiyarHud.ScreenKind.Map);
+        }
+
+        void RefreshTimerChip()
+        {
+            if (Hud == null) return;
+            string line = "";
+            if (_buildRemain > 0f) line = KhiyarLocale.T("city.build_queue") + ": " + _buildName + "  " + Mathf.CeilToInt(_buildRemain) + "s";
+            else if (_trainRemain > 0f) line = KhiyarLocale.T("city.training_queue") + ": " + _trainName + "  " + Mathf.CeilToInt(_trainRemain) + "s";
+            Hud.SetTimerChip(line);
         }
 
         public void FinalizePerf()
