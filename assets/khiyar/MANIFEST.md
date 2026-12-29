@@ -136,3 +136,10 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/alliance_panel/ — پر کردن پنل اتحاد
 - sprites/city_map_alive2/ — خیابان و باغ و بیرون دیوار زنده، پلاک کوچک، کارت کامل، منوی خلوت
 - بودجه: حجم تا ۵۰۰MB، RAM تا ۸۰۰MB، کیفیت اول؛ گیت بسته، مرحله ۱۰ به بعد ممنوع
+
+## بسته پاس ۱۳
+- sprites/border_thin/ — مرز باریک تخت سطح زمین قرمز و آبی، نه دیوار
+- sprites/march_hp/ — ستون مرتب، HP کوچک چسبیده، نشان فرمانده
+- sprites/outskirts_alive/ — بیرون شهر زنده مزرعه جاده کاروان روستا
+- sprites/ui_clean/ — کارت تمیز، پلاک خیلی کوچک، چت و پنل روشن، منوی بدون آتش
+- گیت بسته، مرحله ۱۰ به بعد ممنوع
