@@ -259,26 +259,26 @@ namespace Khiyar
         {
             for (int i = 0; i < 5; i++)
             {
-                if (_resValue[i] != null) _resValue[i].text = FormatResource(Resources[i]);
+                if (_resValue[i] != null) KhiyarUi.SetText(_resValue[i], FormatResource(Resources[i]));
             }
-            if (_playerName != null) _playerName.text = KhiyarLocale.T(PlayerNameKey);
-            if (_playerPower != null) _playerPower.text = KhiyarLocale.T("hud.power") + ": " + PlayerPower.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            if (_playerName != null) KhiyarUi.SetText(_playerName, KhiyarLocale.T(PlayerNameKey));
+            if (_playerPower != null) KhiyarUi.SetText(_playerPower, KhiyarLocale.T("hud.power") + ": " + PlayerPower.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         public void SetCoords(float x, float z)
         {
             if (_coordsText != null)
-                _coordsText.text = KhiyarLocale.T("map.coords") + ": " + Mathf.RoundToInt(x) + ", " + Mathf.RoundToInt(z);
+                KhiyarUi.SetText(_coordsText, KhiyarLocale.T("map.coords") + ": " + Mathf.RoundToInt(x) + ", " + Mathf.RoundToInt(z));
         }
 
         public void SetChat(string message)
         {
-            if (_chatText != null) _chatText.text = message;
+            if (_chatText != null) KhiyarUi.SetText(_chatText, message);
         }
 
         public void SetStatus(string message)
         {
-            if (_statusText != null) _statusText.text = message;
+            if (_statusText != null) KhiyarUi.SetText(_statusText, message);
         }
 
         public void ClosePanels()
@@ -294,7 +294,7 @@ namespace Khiyar
             if (_hudRoot != null) _hudRoot.SetActive(kind == ScreenKind.City || kind == ScreenKind.Map);
             KhiyarPanels.Show(kind);
             if (_bigCaption != null)
-                _bigCaption.text = KhiyarLocale.T(kind == ScreenKind.Map ? "nav.city" : "nav.map");
+                KhiyarUi.SetText(_bigCaption, KhiyarLocale.T(kind == ScreenKind.Map ? "nav.city" : "nav.map"));
             if (_bigIcon != null)
                 _bigIcon.sprite = KhiyarUi.TexSprite(kind == ScreenKind.Map ? "ui/skill_sword" : "ui/skill_book");
             var chip = _marchChipText != null ? _marchChipText.transform.parent.gameObject : null;
@@ -314,7 +314,7 @@ namespace Khiyar
 
         public void SetMarchChip(string text)
         {
-            if (_marchChipText != null) _marchChipText.text = text;
+            if (_marchChipText != null) KhiyarUi.SetText(_marchChipText, text);
         }
     }
 }

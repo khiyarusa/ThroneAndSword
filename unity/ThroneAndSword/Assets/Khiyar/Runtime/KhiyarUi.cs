@@ -192,6 +192,13 @@ namespace Khiyar
 
         public static string FormatResourceOrNumber(long value) => KhiyarHud.FormatResource(value);
 
+        /// <summary>Update a label with logical-order text (shaped for Persian when needed).</summary>
+        public static void SetText(TextMeshProUGUI label, string logical)
+        {
+            if (label == null) return;
+            label.text = KhiyarLocale.Rtl ? KhiyarPersianShaper.Visual(logical) : logical;
+        }
+
         public static Sprite TexSprite(string resourcePath)
         {
             string key = "tex:" + resourcePath;
@@ -258,11 +265,18 @@ namespace Khiyar
         {
             var rt = Node(name, parent, anchor, pivot, pos, size, rtl);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            if (rtl)
+            {
+                // Persian: shape into presentation forms and lay the line out visually
+                text = KhiyarPersianShaper.Visual(text);
+                if (align == TextAlignmentOptions.Left) align = TextAlignmentOptions.Right;
+                else if (align == TextAlignmentOptions.Right) align = TextAlignmentOptions.Left;
+            }
             t.text = text;
             t.fontSize = fontSize;
             t.color = color;
             t.alignment = align;
-            t.isRightToLeftText = rtl;
+            t.isRightToLeftText = false;
             t.textWrappingMode = wrap ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
             t.overflowMode = wrap ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
             t.raycastTarget = false;

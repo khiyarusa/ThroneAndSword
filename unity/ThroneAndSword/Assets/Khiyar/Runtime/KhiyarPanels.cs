@@ -104,11 +104,11 @@ namespace Khiyar
         public static void RefreshCommander()
         {
             if (_cmdTopName != null)
-                _cmdTopName.text = KhiyarLocale.T("cmd.ardeshir.name") + "  <color=#f7c95c>Lv " + CommanderLevel + "</color>";
+                KhiyarUi.SetText(_cmdTopName, KhiyarLocale.T("cmd.ardeshir.name") + "  <color=#f7c95c>Lv " + CommanderLevel + "</color>");
             for (int i = 0; i < StarImages.Count; i++)
                 StarImages[i].color = i < CommanderStars ? Color.white : new Color(1f, 1f, 1f, 0.25f);
             if (_cmdTalentHeader != null)
-                _cmdTalentHeader.text = KhiyarLocale.T("cmd.talents_title") + "  ·  " + KhiyarLocale.T("cmd.talent_points") + " " + CommanderTalentPoints;
+                KhiyarUi.SetText(_cmdTalentHeader, KhiyarLocale.T("cmd.talents_title") + "  ·  " + KhiyarLocale.T("cmd.talent_points") + " " + CommanderTalentPoints);
             for (int i = 0; i < RosterCards.Count && i < CommanderIds.Length; i++)
             {
                 bool selected = CommanderIds[i] == SelectedCommanderId;
@@ -121,12 +121,12 @@ namespace Khiyar
         /// <summary>Refresh the alliance stat rows from the server snapshot.</summary>
         public static void RefreshAlliance(string name, long power, string leader, int members, long contribution)
         {
-            if (_allyName != null && !string.IsNullOrEmpty(name)) _allyName.text = name;
-            if (_allyPower != null) _allyPower.text = power.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
-            if (_allyLeader != null && !string.IsNullOrEmpty(leader)) _allyLeader.text = leader;
-            if (_allyMembers != null) _allyMembers.text = members + " / 50";
+            if (_allyName != null && !string.IsNullOrEmpty(name)) KhiyarUi.SetText(_allyName, name);
+            if (_allyPower != null) KhiyarUi.SetText(_allyPower, power.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
+            if (_allyLeader != null && !string.IsNullOrEmpty(leader)) KhiyarUi.SetText(_allyLeader, leader);
+            if (_allyMembers != null) KhiyarUi.SetText(_allyMembers, members + " / 50");
             if (_allyContrib != null)
-                _allyContrib.text = KhiyarLocale.T("ally.contribution") + ": " + contribution.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+                KhiyarUi.SetText(_allyContrib, KhiyarLocale.T("ally.contribution") + ": " + contribution.ToString("N0", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         /// <summary>Fill the roster strip from the server commanders (name keys + levels).</summary>
@@ -134,8 +134,8 @@ namespace Khiyar
         {
             for (int i = 0; i < RosterNameTexts.Count; i++)
             {
-                if (names != null && i < names.Length && !string.IsNullOrEmpty(names[i])) RosterNameTexts[i].text = names[i];
-                if (levels != null && i < levels.Length) RosterLevelTexts[i].text = "Lv " + levels[i];
+                if (names != null && i < names.Length && !string.IsNullOrEmpty(names[i])) KhiyarUi.SetText(RosterNameTexts[i], names[i]);
+                if (levels != null && i < levels.Length) KhiyarUi.SetText(RosterLevelTexts[i], "Lv " + levels[i]);
             }
         }
 
@@ -146,15 +146,15 @@ namespace Khiyar
             {
                 if (rows != null && i < rows.Count)
                 {
-                    MemberNameTexts[i].text = rows[i][0];
-                    MemberRoleTexts[i].text = rows[i][1];
-                    MemberPowerTexts[i].text = rows[i][2];
+                    KhiyarUi.SetText(MemberNameTexts[i], rows[i][0]);
+                    KhiyarUi.SetText(MemberRoleTexts[i], rows[i][1]);
+                    KhiyarUi.SetText(MemberPowerTexts[i], rows[i][2]);
                 }
                 else
                 {
-                    MemberNameTexts[i].text = "";
-                    MemberRoleTexts[i].text = "";
-                    MemberPowerTexts[i].text = "";
+                    KhiyarUi.SetText(MemberNameTexts[i], "");
+                    KhiyarUi.SetText(MemberRoleTexts[i], "");
+                    KhiyarUi.SetText(MemberPowerTexts[i], "");
                 }
             }
         }

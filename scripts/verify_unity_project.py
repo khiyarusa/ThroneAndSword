@@ -133,7 +133,17 @@ def main() -> int:
     check("new Vector2(120f, 120f)" in hud, "city/map switch button must be 120x120")
     check("hudRoot.SetActive(kind == ScreenKind.City || kind == ScreenKind.Map)" in hud,
           "panel screens must hide the HUD root")
-    check("isRightToLeftText = rtl" in read(RUNTIME / "KhiyarUi.cs"), "labels must switch TMP right-to-left for fa")
+    shaper = read(RUNTIME / "KhiyarPersianShaper.cs")
+    check("class KhiyarPersianShaper" in shaper and "public static string Visual(" in shaper,
+          "Persian shaper missing (TMP does not join Arabic letters)")
+    check(shaper.count('"\\u') >= 60, "Persian shaper must carry the presentation-form tables")
+    ui = read(RUNTIME / "KhiyarUi.cs")
+    check("KhiyarPersianShaper.Visual(text)" in ui and "isRightToLeftText = false" in ui and "public static void SetText(" in ui,
+          "labels must shape Persian text and lay it out visually")
+    check(".text = " not in read(RUNTIME / "KhiyarHud.cs") and ".text = " not in panels,
+          "dynamic HUD/panel text must go through KhiyarUi.SetText (Persian shaping)")
+    check("KhiyarUi.SetText(" in read(RUNTIME / "KhiyarHud.cs") and "KhiyarUi.SetText(" in panels,
+          "dynamic text updates must use KhiyarUi.SetText")
 
     panels = read(RUNTIME / "KhiyarPanels.cs")
     check("for (int i = 0; i < 4; i++)" in panels and "SkillCard" in panels, "commander screen needs 4 skill cards")
