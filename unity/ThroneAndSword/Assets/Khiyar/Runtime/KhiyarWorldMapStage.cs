@@ -17,7 +17,14 @@ namespace Khiyar
         public Light Sun;
         readonly List<KhiyarMarchColumn> _marches = new List<KhiyarMarchColumn>();
         public System.Action<KhiyarCityInfo> OnCitySelected;
+        public Transform ServerMarchRoot { get; private set; }
         GameObject _selectionRing;
+
+        /// <summary>Map-tile coordinates (40x40, as the server stores them) to world space.</summary>
+        public Vector3 TileToWorld(float tileX, float tileY)
+        {
+            return new Vector3((tileX - 20f) * 7.5f, 0f, (tileY - 20f) * 7.5f);
+        }
         Vector3 _camTarget = new Vector3(0f, 4f, 14f);
         float _camDistance = 236f;
         float _camAzimuth = 6f;
@@ -39,6 +46,8 @@ namespace Khiyar
 
         void BuildStage()
         {
+            ServerMarchRoot = new GameObject("ServerMarches").transform;
+            ServerMarchRoot.SetParent(StageRoot, false);
             BuildTerrain();
             BuildWater();
             BuildRoads();

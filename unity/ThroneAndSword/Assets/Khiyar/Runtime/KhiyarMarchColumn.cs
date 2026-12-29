@@ -21,6 +21,7 @@ namespace Khiyar
         float _bobPhase;
         Transform _commander;
         float _minT, _maxT;
+        public bool ServerDriven;
 
         public static KhiyarMarchColumn Create(Transform parent, KhiyarMarchInfo info, List<Vector2> road, Color color)
         {
@@ -38,6 +39,42 @@ namespace Khiyar
             column._bobPhase = info.id * 1.3f;
             column.Build();
             return column;
+        }
+
+        /// <summary>A column driven by the authoritative server snapshot (progress 0..1 along a straight leg).</summary>
+        public static KhiyarMarchColumn CreateServerMarch(Transform parent, long id, Vector3 fromWorld, Vector3 toWorld,
+            float progress, int infantry, int archer, int cavalry, int siege, int commander, Color color)
+        {
+            var go = new GameObject("ServerMarch_" + id);
+            go.transform.SetParent(parent, false);
+            var column = go.AddComponent<KhiyarMarchColumn>();
+            column.Info = new KhiyarMarchInfo
+            {
+                id = (int)(id % 100000),
+                alliance = KhiyarWorld.PlayerAlliance,
+                commander = commander,
+                infantry = infantry,
+                archer = archer,
+                cavalry = cavalry,
+                siege = siege,
+            };
+            column._road = new List<Vector2> { new Vector2(fromWorld.x, fromWorld.z), new Vector2(toWorld.x, toWorld.z) };
+            column._color = color;
+            column._alliance = KhiyarWorld.PlayerAlliance;
+            column._t = Mathf.Clamp01(progress);
+            column._dir = 1f;
+            column._minT = 0f;
+            column._maxT = 1f;
+            column._bobPhase = (float)(id % 7);
+            column.ServerDriven = true;
+            column.Build();
+            return column;
+        }
+
+        public void SetProgress(float progress)
+        {
+            _t = Mathf.Clamp01(progress);
+            ApplyPosition(false);
         }
 
         static Mesh BuildRing(float radius, float width, int seg)
@@ -88,40 +125,58 @@ namespace Khiyar
             var banner = KhiyarFigures.Banner(transform, Vector3.zero, 5.4f, 1.9f, 2.8f, _color, 0f, true, "MarchBanner");
             PlaceLocal(banner, new Vector3(1.1f, 0.4f, 0.4f), 0f, 1f);
 
-            // infantry: 3 ranks x 4 files directly behind the commander
+            // infantry: 4 files per rank directly behind the commander (max 3 ranks shown)
+            int infantryRanks = Mathf.Clamp(Mathf.CeilToInt(Info.infantry / 4f), 1, 3);
             int idx = 0;
-            for (int rank = 0; rank < 3; rank++)
+            for (int rank = 0; rank < infantryRanks; rank++)
             {
                 for (int file = 0; file < 4; file++)
                 {
+                    if (rank * 4 + file >= Mathf.Max(1, Info.infantry)) break;
                     var mesh = KhiyarFigures.Person(1 + (idx % 6), true, false, 1.78f);
                     var go = KhiyarFigures.Spawn(transform, mesh, Vector3.zero, 0f, 1.08f, true, true, "Infantry");
                     PlaceLocal(go, new Vector3(-1.95f + file * 1.3f, 0f, -3.6f - rank * 2.15f), 0f, 1.08f);
                     idx++;
                 }
             }
-            // archers: 2 ranks x 3 files behind the infantry
-            for (int rank = 0; rank < 2; rank++)
+            float tail = -3.6f - infantryRanks * 2.15f;
+            // archers: 3 files per rank behind the infantry (max 2 ranks shown)
+            int archerRanks = Mathf.Clamp(Mathf.CeilToInt(Info.archer / 3f), 1, 2);
+            if (Info.archer > 0)
             {
-                for (int file = 0; file < 3; file++)
+                for (int rank = 0; rank < archerRanks; rank++)
                 {
-                    var mesh = KhiyarFigures.Person(9 + rank * 3 + file, false, true, 1.74f);
-                    var go = KhiyarFigures.Spawn(transform, mesh, Vector3.zero, 0f, 1.04f, true, true, "Archer");
-                    PlaceLocal(go, new Vector3(-1.4f + file * 1.4f, 0f, -10.4f - rank * 2.1f), 0f, 1.04f);
+                    for (int file = 0; file < 3; file++)
+                    {
+                        if (rank * 3 + file >= Info.archer) break;
+                        var mesh = KhiyarFigures.Person(9 + rank * 3 + file, false, true, 1.74f);
+                        var go = KhiyarFigures.Spawn(transform, mesh, Vector3.zero, 0f, 1.04f, true, true, "Archer");
+                        PlaceLocal(go, new Vector3(-1.4f + file * 1.4f, 0f, tail - 1.4f - rank * 2.1f), 0f, 1.04f);
+                    }
                 }
+                tail -= archerRanks * 2.1f + 0.8f;
             }
-            // cavalry: 2 ranks x 2 riders behind the archers
-            for (int rank = 0; rank < 2; rank++)
+            // cavalry: 2 riders per rank behind the archers (max 2 ranks shown)
+            int cavalryRanks = Mathf.Clamp(Mathf.CeilToInt(Info.cavalry / 2f), 1, 2);
+            if (Info.cavalry > 0)
             {
-                for (int file = 0; file < 2; file++)
+                for (int rank = 0; rank < cavalryRanks; rank++)
                 {
-                    var go = KhiyarFigures.Spawn(transform, KhiyarFigures.HorseRider(2 + rank * 2 + file, false), Vector3.zero, 0f, 1.15f, true, true, "Cavalry");
-                    PlaceLocal(go, new Vector3(-1.6f + file * 3.2f, 0f, -15.6f - rank * 2.9f), 0f, 1.15f);
+                    for (int file = 0; file < 2; file++)
+                    {
+                        if (rank * 2 + file >= Info.cavalry) break;
+                        var go = KhiyarFigures.Spawn(transform, KhiyarFigures.HorseRider(2 + rank * 2 + file, false), Vector3.zero, 0f, 1.15f, true, true, "Cavalry");
+                        PlaceLocal(go, new Vector3(-1.6f + file * 3.2f, 0f, tail - 2.0f - rank * 2.9f), 0f, 1.15f);
+                    }
                 }
+                tail -= cavalryRanks * 2.9f + 1.2f;
             }
             // siege engine at the tail
-            var siege = KhiyarFigures.Spawn(transform, KhiyarFigures.Catapult(), Vector3.zero, 0f, 0.85f, true, true, "Siege");
-            PlaceLocal(siege, new Vector3(0f, 0f, -22.5f), 0f, 0.85f);
+            if (Info.siege > 0)
+            {
+                var siege = KhiyarFigures.Spawn(transform, KhiyarFigures.Catapult(), Vector3.zero, 0f, 0.85f, true, true, "Siege");
+                PlaceLocal(siege, new Vector3(0f, 0f, tail - 0.6f), 0f, 0.85f);
+            }
 
             ApplyPosition(true);
         }
@@ -157,6 +212,7 @@ namespace Khiyar
 
         void Update()
         {
+            if (ServerDriven) return;
             if (_road == null || _road.Count == 0) return;
             float step = _speed * Time.deltaTime;
             float next = _t + step * _dir;

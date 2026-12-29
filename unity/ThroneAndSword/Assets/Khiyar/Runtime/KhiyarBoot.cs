@@ -103,6 +103,11 @@ namespace Khiyar
             Map.OnCitySelected = OnMapCitySelected;
             Hud.Init(ScreenFrom(screen));
             ShowScreen(ScreenFrom(screen));
+            if (KhiyarWorld.I.marches.Count > 0)
+            {
+                var m0 = KhiyarWorld.I.marches[0];
+                Hud.SetMarchChip(m0.infantry + " / " + m0.archer + " / " + m0.cavalry + " / " + m0.siege);
+            }
 
             if (!string.IsNullOrEmpty(ServerAddress))
                 StartCoroutine(ConnectServer());
@@ -176,6 +181,49 @@ namespace Khiyar
         }
 
         int _garrisonInfantry, _garrisonArcher, _garrisonCavalry, _garrisonSiege;
+        readonly Dictionary<long, KhiyarMarchColumn> _serverMarches = new Dictionary<long, KhiyarMarchColumn>();
+
+        /// <summary>Render the player's live marches from snapshot.marches on the 3D map.</summary>
+        void SyncServerMarches(List<object> marchViews)
+        {
+            if (Map == null || Map.ServerMarchRoot == null) return;
+            var seen = new HashSet<long>();
+            foreach (object o in marchViews)
+            {
+                var m = MiniJson.Obj(o);
+                long id = MiniJson.Long(m, "id");
+                if (id <= 0) continue;
+                seen.Add(id);
+                var from = MiniJson.Obj(m.ContainsKey("from") ? m["from"] : null);
+                var to = MiniJson.Obj(m.ContainsKey("to") ? m["to"] : null);
+                Vector3 fromW = Map.TileToWorld((float)MiniJson.Num(from, "x", 20), (float)MiniJson.Num(from, "y", 20));
+                Vector3 toW = Map.TileToWorld((float)MiniJson.Num(to, "x", 20), (float)MiniJson.Num(to, "y", 20));
+                float progress = Mathf.Clamp01((float)MiniJson.Num(m, "progress_milli", 0) / 1000f);
+                var troops = MiniJson.Obj(m.ContainsKey("troops") ? m["troops"] : null);
+                if (_serverMarches.TryGetValue(id, out var existing) && existing != null)
+                {
+                    existing.SetProgress(progress);
+                }
+                else
+                {
+                    Color color = KhiyarWorld.I.AllianceColor(KhiyarWorld.PlayerAlliance);
+                    _serverMarches[id] = KhiyarMarchColumn.CreateServerMarch(Map.ServerMarchRoot, id, fromW, toW, progress,
+                        MiniJson.Int(troops, "infantry"), MiniJson.Int(troops, "archer"),
+                        MiniJson.Int(troops, "cavalry"), MiniJson.Int(troops, "siege"),
+                        MiniJson.Int(m, "commander", 1), color);
+                }
+                if (Hud != null)
+                    Hud.SetMarchChip(MiniJson.Int(troops, "infantry") + " / " + MiniJson.Int(troops, "archer") + " / "
+                                     + MiniJson.Int(troops, "cavalry") + " / " + MiniJson.Int(troops, "siege"));
+            }
+            var stale = new List<long>();
+            foreach (var kv in _serverMarches) if (!seen.Contains(kv.Key)) stale.Add(kv.Key);
+            foreach (long id in stale)
+            {
+                if (_serverMarches[id] != null) Destroy(_serverMarches[id].gameObject);
+                _serverMarches.Remove(id);
+            }
+        }
 
         /// <summary>Send a gameplay intent to the authoritative Rust server.</summary>
         public void SendIntent(Dictionary<string, object> intent)
@@ -321,6 +369,8 @@ namespace Khiyar
                 _garrisonCavalry = MiniJson.Int(garrison, "cavalry");
                 _garrisonSiege = MiniJson.Int(garrison, "siege");
             }
+
+            SyncServerMarches(MiniJson.Arr(snap.ContainsKey("marches") ? snap["marches"] : null));
 
             var chats = MiniJson.Arr(snap.ContainsKey("chats") ? snap["chats"] : null);
             if (chats.Count > 0)

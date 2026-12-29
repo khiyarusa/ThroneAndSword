@@ -186,6 +186,9 @@ def main() -> int:
           "world map must pick cities on click and show a selection ring")
     check("ApplyQuality" in boot and "-khiyarQuality" in boot, "client must expose weak/high quality profiles")
     check("WeakProfile" in city and "WeakProfile" in wm, "3D stages must honour the weak quality profile")
+    check("CreateServerMarch" in march and "SyncServerMarches" in boot and "ServerMarchRoot" in wm,
+          "snapshot marches must render as server-driven columns on the 3D map")
+    check("TileToWorld" in wm and "progress_milli" in boot, "server marches must map tile coordinates and progress")
     check('type == "response"' in boot and "needs.sync" not in boot, "boot must handle server intent responses")
     check("RefreshCommander()" in boot and "RefreshAlliance(" in boot, "snapshot must refresh the commander and alliance screens")
 
