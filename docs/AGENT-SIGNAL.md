@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 21
+version: 22
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -54,3 +54,20 @@ every 2 minutes for version > 20; do not stop while waiting.
   exam; until then the workflow may stay disabled/placeholder and no
   downloadable build is expected. Do not invent or commit licence
   secrets.
+
+## ADDENDUM v22 — Unity already installed (Amin, 2026-12-29)
+
+Correction to v21: Unity 6000.0.64f1 is already installed on this
+server and runs; only the licence gate stops it. Amin's order: since
+Unity is installed and can build, do NOT forbid local builds — let it
+work. So:
+- Local Unity builds on this box ARE allowed once the licence is
+  activated. Watch disk/RAM; clean caches, do not fill the disk.
+- Push the offline activation request file (.alf) to the repo (or
+  tell us its path in PROGRESS) so Amin can activate a free Unity
+  Personal licence in his browser after his Persian exam and return
+  the .ulf. Never commit licence secrets/passwords.
+- GameCI on GitHub Actions stays the release route later; local
+  builds are for evidence and test APK/exe.
+- Keep writing the Unity project meanwhile; do not idle waiting for
+  the licence.
