@@ -913,3 +913,218 @@ fn alliance_tech_help_and_flags_work() {
     assert_eq!(snap.alliance_flags.len(), 3);
     assert!(snap.alliances[0].tech_levels[0] == 1);
 }
+
+#[test]
+fn market_trade_applies_fee_quota_and_vip_discount() {
+    let mut sim = SimState::new();
+    let p = player();
+    let food_before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    let gold_before = sim.city(p).unwrap().resources.amount(ResourceKind::Gold);
+    // Worth: food 1, gold 4 → 100 food -> 25 gold gross, 15% fee → 21 gold.
+    let got = sim
+        .trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+        .unwrap();
+    assert_eq!(got, 21);
+    assert_eq!(
+        sim.city(p).unwrap().resources.amount(ResourceKind::Food),
+        food_before - 100
+    );
+    assert_eq!(
+        sim.city(p).unwrap().resources.amount(ResourceKind::Gold),
+        gold_before + 21
+    );
+    assert_eq!(
+        sim.trade_resource(p, ResourceKind::Gold, ResourceKind::Gold, 10),
+        Err(TnsError::InvalidTrade)
+    );
+    assert_eq!(
+        sim.trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 0),
+        Err(TnsError::InvalidTrade)
+    );
+    // VIP discount: tier 3 drops the fee to 12% → 100 food -> 22 gold.
+    sim.cities.get_mut(&p).unwrap().vip_points = 700;
+    let got_vip = sim
+        .trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+        .unwrap();
+    assert_eq!(got_vip, 22);
+    // Snapshot exposes quota and fee.
+    let snap = sim.snapshot(p).unwrap();
+    assert_eq!(snap.trade.trades_used, 2);
+    assert_eq!(snap.trade.trades_cap, TRADE_MAX_PER_WINDOW);
+    assert_eq!(snap.trade.fee_pct, 12);
+    assert_eq!(snap.trade.worth, [1, 1, 2, 4]);
+    // Quota is exhausted at the cap, then rolls over after the window.
+    for _ in 2..TRADE_MAX_PER_WINDOW {
+        sim.trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+            .unwrap();
+    }
+    assert_eq!(
+        sim.trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100),
+        Err(TnsError::TradeLimitReached)
+    );
+    sim.advance_ticks(TRADE_WINDOW_TICKS + 1);
+    assert!(sim
+        .trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+        .is_ok());
+    // Buying with gold honours the cap check before spending.
+    let p2 = PlayerId(2);
+    sim.add_player(p2);
+    sim.cities
+        .get_mut(&p2)
+        .unwrap()
+        .resources
+        .add_capped(ResourceKind::Gold, 5000);
+    assert!(matches!(
+        sim.trade_resource(p2, ResourceKind::Gold, ResourceKind::Wood, 2000),
+        Err(TnsError::ResourceCapExceeded { .. })
+    ));
+    assert_eq!(
+        sim.cities
+            .get_mut(&p2)
+            .unwrap()
+            .resources
+            .amount(ResourceKind::Gold),
+        5000
+    );
+}
+
+#[test]
+fn alliance_rally_pools_troops_and_returns_survivors() {
+    let mut sim = SimState::new();
+    let leader = player();
+    let ally = PlayerId(2);
+    sim.add_player(ally);
+    sim.join_alliance(leader, 1).unwrap();
+    sim.join_alliance(ally, 1).unwrap();
+    let camp = sim.camps.get(&1).unwrap();
+    let target = camp.pos;
+    let from = WorldPos::new(20, 20);
+    // Non-members cannot rally.
+    let outsider = PlayerId(3);
+    sim.add_player(outsider);
+    assert_eq!(
+        sim.start_rally(outsider, from, target),
+        Err(TnsError::NotInAlliance)
+    );
+    let rally_id = sim.start_rally(leader, from, target).unwrap();
+    // One open rally per alliance.
+    assert_eq!(
+        sim.start_rally(leader, from, target),
+        Err(TnsError::InvalidRally)
+    );
+    // Pledge troops: escrowed from each garrison.
+    let ally_inf_before = sim.city(ally).unwrap().troops.infantry;
+    let leader_inf_before = sim.city(leader).unwrap().troops.infantry;
+    sim.join_rally(
+        leader,
+        rally_id,
+        TroopCounts {
+            infantry: 60,
+            archer: 40,
+            cavalry: 20,
+            siege: 0,
+        },
+    )
+    .unwrap();
+    sim.join_rally(
+        ally,
+        rally_id,
+        TroopCounts {
+            infantry: 40,
+            archer: 20,
+            cavalry: 10,
+            siege: 0,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        sim.city(ally).unwrap().troops.infantry,
+        ally_inf_before - 40
+    );
+    assert_eq!(
+        sim.city(leader).unwrap().troops.infantry,
+        leader_inf_before - 60
+    );
+    // Snapshot shows the open rally with pooled troops for both members.
+    let snap = sim.snapshot(ally).unwrap();
+    assert_eq!(snap.rallies.len(), 1);
+    assert_eq!(snap.rallies[0].troops.infantry, 100);
+    assert_eq!(snap.rallies[0].joins.len(), 2);
+    // Only the leader launches.
+    assert_eq!(
+        sim.launch_rally(ally, rally_id),
+        Err(TnsError::InvalidRally)
+    );
+    let march_id = sim.launch_rally(leader, rally_id).unwrap();
+    assert!(sim.rallies.is_empty());
+    let march = sim.marches.get(&march_id).unwrap();
+    assert_eq!(march.kind, MarchKind::Attack);
+    assert_eq!(march.troops.infantry, 100);
+    assert_eq!(march.rally_shares.len(), 2);
+    // Travel to the camp starts a battle; run it to the end.
+    let mut started = false;
+    for _ in 0..400 {
+        let events = sim.advance_tick();
+        if events
+            .iter()
+            .any(|e| matches!(e, SimEvent::BattleStarted { .. }))
+        {
+            started = true;
+            break;
+        }
+    }
+    assert!(
+        started,
+        "rally march should reach the camp and start a battle"
+    );
+    for _ in 0..60 {
+        let events = sim.advance_tick();
+        if events
+            .iter()
+            .any(|e| matches!(e, SimEvent::BattleEnded { .. }))
+        {
+            break;
+        }
+    }
+    assert!(sim.battles.is_empty(), "rally battle should finish");
+    // Survivors returned to each pledger (or lost to battle); nobody is left
+    // escrowed: total garrisons + losses match the pledge.
+    let ally_inf_after = sim.city(ally).unwrap().troops.infantry;
+    let leader_inf_after = sim.city(leader).unwrap().troops.infantry;
+    let report = sim.battle_reports.last().unwrap();
+    let loss_att = u64::from(report.attacker_losses);
+    assert!(
+        loss_att <= 120,
+        "attacker losses cannot exceed the rally pool: {loss_att}"
+    );
+    assert!(
+        u64::from(ally_inf_after) + u64::from(leader_inf_after)
+            >= u64::from(ally_inf_before - 40 + leader_inf_before - 60),
+        "rally survivors return to their governors"
+    );
+    // An expired rally with pledges auto-launches on its own.
+    let camp2 = sim.camps.get(&2).unwrap().pos;
+    let r2 = sim.start_rally(leader, from, camp2).unwrap();
+    sim.join_rally(
+        leader,
+        r2,
+        TroopCounts {
+            infantry: 30,
+            archer: 0,
+            cavalry: 0,
+            siege: 0,
+        },
+    )
+    .unwrap();
+    sim.advance_ticks(RALLY_WINDOW_TICKS + 2);
+    assert!(
+        sim.rallies.is_empty(),
+        "expired rally should launch or drop"
+    );
+    // An expired rally without pledges simply disappears.
+    sim.advance_ticks(400);
+    let camp3 = sim.camps.get(&3).unwrap().pos;
+    let r3 = sim.start_rally(leader, from, camp3).unwrap();
+    sim.advance_ticks(RALLY_WINDOW_TICKS + 2);
+    assert!(!sim.rallies.contains_key(&r3));
+}

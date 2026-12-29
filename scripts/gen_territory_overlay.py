@@ -523,29 +523,70 @@ def main():
                     ex = tx + side
                     runs.append((1, aid, ty0, ty, ex))
 
-    # --- Pass 08: continuous organic royal frontier ribbon (Khiyar's delivered
-    # border_strip_crimson / border_strip_turquoise laid along every real
-    # frontier run) baked into the overlay so it costs zero extra draw calls.
-    ribbon_shadow = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
-    ribbon_layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
-    strip_cache: dict = {}
-    STRIP_FOR = {
-        "Lions": "border_strip_crimson", "Eagles": "border_strip_turquoise",
-        "Sun Shield": "border_strip_crimson", "Crown": "border_strip_crimson",
-        "Star": "border_strip_turquoise",
-    }
-
+    # --- Pass 10: subtle dotted-gold royal frontier (the garish crimson /
+    # turquoise lava ribbon is gone). Along every real frontier run a fine
+    # dotted gold bead line is baked into the overlay (zero draw calls), styled
+    # after Khiyar's delivered border_dotted_gold beads: small gold beads with
+    # a dark contact shadow and every Nth bead a brighter gem bead with a
+    # highlight. The delivered loop sprite itself is drawn live around each
+    # alliance capital and flags mark the frontier at intervals.
     def tile_to_overlay(gx: float, gy: float):
         ix = (gx - gy) * 64.0
         iy = (gx + gy) * 32.0
         return ((ix - min_x) * SCALE, (iy - min_y) * SCALE)
 
+    border_arr = np.asarray(base_img, dtype=np.float32) / 255.0
+
+    def blend_disc(cx: float, cy: float, radius: float, col, alpha: float = 1.0, soft: float = 0.55):
+        R = radius + 1.0
+        x0 = max(0, int(cx - R))
+        x1 = min(out_w, int(cx + R) + 2)
+        y0 = max(0, int(cy - R))
+        y1 = min(out_h, int(cy + R) + 2)
+        if x1 <= x0 or y1 <= y0:
+            return
+        xs = np.arange(x0, x1, dtype=np.float32) + 0.5 - cx
+        ys = np.arange(y0, y1, dtype=np.float32) + 0.5 - cy
+        d = np.sqrt(xs[None, :] ** 2 + ys[:, None] ** 2)
+        cov = np.clip((radius + soft - d) / max(soft, 1e-3), 0.0, 1.0) * alpha
+        sub = border_arr[y0:y1, x0:x1]
+        sa = sub[..., 3]
+        oa = cov + sa * (1.0 - cov)
+        den = np.maximum(oa, 1e-6)
+        for ci in range(3):
+            sub[..., ci] = (col[ci] * cov + sub[..., ci] * sa * (1.0 - cov)) / den
+        sub[..., 3] = oa
+
+    def dotted_run(pts: list):
+        spacing = 6.4
+        acc = spacing * 0.42
+        bead_i = 0
+        for i in range(len(pts) - 1):
+            x0, y0 = pts[i]
+            x1, y1 = pts[i + 1]
+            seg = math.hypot(x1 - x0, y1 - y0)
+            if seg < 1e-4:
+                continue
+            t = acc
+            while t <= seg:
+                f = t / seg
+                cx = x0 + (x1 - x0) * f
+                cy = y0 + (y1 - y0) * f
+                gem = (bead_i % 7 == 3)
+                blend_disc(cx + 0.6, cy + 0.9, 2.0 if gem else 1.5, (0.05, 0.04, 0.025), 0.40, 0.9)
+                if gem:
+                    blend_disc(cx, cy, 1.42, (0.36, 0.21, 0.04), 0.92, 0.40)
+                    blend_disc(cx, cy, 1.00, (0.98, 0.76, 0.26), 0.97, 0.45)
+                    blend_disc(cx - 0.30, cy - 0.34, 0.42, (1.0, 0.92, 0.62), 0.92, 0.35)
+                else:
+                    blend_disc(cx, cy, 0.92, (0.33, 0.19, 0.04), 0.88, 0.36)
+                    blend_disc(cx, cy, 0.60, (0.95, 0.73, 0.27), 0.95, 0.40)
+                    blend_disc(cx - 0.18, cy - 0.20, 0.25, (1.0, 0.90, 0.55), 0.82, 0.30)
+                bead_i += 1
+                t += spacing
+            acc = t - seg
+
     for axis, aid, a0, a1, line in runs:
-        aname = alliance_names[aid]
-        sname = STRIP_FOR.get(aname, "border_strip_crimson")
-        if sname not in strip_cache:
-            strip_cache[sname] = load_straight_strip(sname, 9)
-        band = strip_cache[sname]
         if axis == 0:
             p0 = tile_to_overlay(float(a0) - 0.05, float(line))
             p1 = tile_to_overlay(float(a1) + 0.05, float(line))
@@ -554,10 +595,9 @@ def main():
             p1 = tile_to_overlay(float(line), float(a1) + 0.05)
         n0 = math.sin(a0 * 12.9898 + line * 78.233 + aid * 3.7)
         n1 = math.sin(a1 * 39.346 + line * 11.135 + aid * 1.9)
-        pts = wobble_path(p0, p1, n0, n1, amp=6.0, step=7.0)
-        # pass 09: subtle semi-transparent royal frontier band (no opaque paint)
-        stamp_curved(ribbon_layer, ribbon_shadow, band, pts, alpha_scale=0.36)
-    out_img = Image.alpha_composite(Image.alpha_composite(base_img, ribbon_shadow), ribbon_layer)
+        pts = wobble_path(p0, p1, n0, n1, amp=4.5, step=7.0)
+        dotted_run(pts)
+    out_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
 
     # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
     # strongest city (the realm's capital).
@@ -575,12 +615,16 @@ def main():
             borders.append({"alliance": aname, "sprite": "border_alliance_plaque",
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 1.35,
                             "flip": False})
+            # pass 10: delivered dotted-gold loop around the realm capital
+            # (drawn behind the city as a subtle royal seal on the ground).
+            borders.append({"alliance": aname, "sprite": "border_dotted_gold_loop",
+                            "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 0.5,
+                            "flip": False})
 
-    # Curved natural border pieces along every frontier run: each run is cut into
-    # ~3-tile chunks, one curved piece per chunk, cycling the delivered set so
-    # flags, torches, carpet arcs and fences alternate along the whole realm.
-    PIECE_CYCLE = ["border_flags_row", "border_torches_row", "border_fence_curve"]
-    CHUNK = 10.5
+    # Pass 10: flags only along the frontier (no torches / carpet arcs / fences
+    # so the subtly dotted gold line stays the star of the border).
+    PIECE_CYCLE = ["border_flags_row"]
+    CHUNK = 20.0
     piece_i = 0
     for axis, aid, a0, a1, line in runs:
         length = float(a1 - a0)
@@ -599,6 +643,17 @@ def main():
             borders.append({"sprite": spr, "alliance": alliance_names[aid],
                             "x": gx, "y": gy, "flip": False})
 
+    # Pass 10: the noisy tile frontier splits into many short runs, so thin the
+    # frontier flags down to markers spaced ~5 tiles apart along the realm line.
+    thinned_flags: list = []
+    for b in borders:
+        if b["sprite"] != "border_flags_row":
+            continue
+        if any(abs(b["x"] - o["x"]) + abs(b["y"] - o["y"]) < 5.0 for o in thinned_flags):
+            continue
+        thinned_flags.append(b)
+    borders = [b for b in borders if b["sprite"] != "border_flags_row"] + thinned_flags
+
     # Carved realm stones at frontier corners (both an iso-x and iso-y run turn
     # there), thinned so they stay spread along the whole frontier.
     corner_flags: dict = {}
@@ -615,7 +670,7 @@ def main():
         step = len(items) / float(cap)
         return [items[int(i * step)] for i in range(cap)]
 
-    for (tx, ty) in thin(turn_corners, 7):
+    for (tx, ty) in thin(turn_corners, 5):
         if any(abs(float(b["x"]) - tx) + abs(float(b["y"]) - ty) < 1.6 for b in borders if b["sprite"] == "border_stone_marker"):
             continue
         borders.append({"sprite": "border_stone_marker", "x": float(tx), "y": float(ty), "flip": False})

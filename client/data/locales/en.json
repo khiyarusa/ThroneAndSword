@@ -233,7 +233,7 @@
   "cmd.skill.kianoush.2.desc": "Strengthens defense of camps and alliance structures.",
   "cmd.skill.kianoush.3.name": "Army Engineering",
   "cmd.skill.kianoush.3.desc": "Speeds up construction and repair of army structures.",
-  "cmd.talent.0.name": "Wrath of the Blade",
+  "cmd.talent.0.name": "Blade Wrath",
   "cmd.talent.0.desc": "Raises commander and troop attack by 6%.",
   "cmd.talent.1.name": "Steel Shield",
   "cmd.talent.1.desc": "Raises commander and troop defense by 6%.",
@@ -520,5 +520,16 @@
   "sim.building_district_bath": "Bathhouse",
   "cmd.sum_skills": "Skills",
   "cmd.sum_talents": "Talents",
-  "cmd.sum_equipment": "Equipment"
+  "cmd.sum_equipment": "Equipment",
+  "court.tab.trade": "Trade",
+  "court.trade.quota": "Market orders",
+  "court.trade.fee": "Market fee",
+  "court.trade.window": "Quota resets in (ticks)",
+  "court.trade.sell": "Sell",
+  "court.trade.buy": "Buy",
+  "court.trade.sell_btn": "Sell",
+  "court.trade.buy_btn": "Buy",
+  "court.trade.done": "Market order settled.",
+  "notify.trade_done": "%s resources received from the market",
+  "notify.rally_launched": "The alliance rally has launched"
 }

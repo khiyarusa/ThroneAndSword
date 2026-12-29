@@ -100,14 +100,23 @@ func _draw() -> void:
     # dark royal backing
     draw_rect(Rect2(0, 0, w, h), Color(0.028, 0.043, 0.066, 0.94), true)
     # painted kingdom plate + ornate diamond frame
-    var pw := minf(w - FRAME_PAD * 2.0 - 2.0, (h - FRAME_PAD * 2.0 - 2.0) * PLATE_ASPECT)
-    if pw < 40.0:
-        pw = 40.0
-    var ph := pw / PLATE_ASPECT
-    var px := (w - pw) * 0.5
-    var py := (h - ph) * 0.5
-    _draw_art("minimap_painted", Rect2(px, py, pw, ph))
-    _draw_art("minimap_frame", Rect2(px - FRAME_PAD, py - FRAME_PAD, pw + FRAME_PAD * 2.0, (pw + FRAME_PAD * 2.0) / FRAME_ASPECT))
+    var fw := minf(w - FRAME_PAD * 2.0 - 2.0, (h - FRAME_PAD * 2.0 - 2.0) * PLATE_ASPECT)
+    if fw < 40.0:
+        fw = 40.0
+    var fh := fw / PLATE_ASPECT
+    var fx := (w - fw) * 0.5
+    var fy := (h - fh) * 0.5
+    # Pass 10: bright detailed chart — the delivered minimap_painted is zoomed
+    # 15% past the frame edge (cropped behind the ornate ring), backed by a warm
+    # glow and drawn brighter so the painted kingdom pops inside the frame.
+    var zoom_p := 1.15
+    var pw := fw * zoom_p
+    var ph := fh * zoom_p
+    var px := fx - (pw - fw) * 0.5
+    var py := fy - (ph - fh) * 0.5
+    KhiyarAssets.draw_sprite(self, "fx_march_dust", Vector2(fx + fw * 0.5, fy + fh * 0.5), fw * 1.5, _weak, false, Color(1.0, 0.84, 0.50, 0.34), Vector2(0.5, 0.5))
+    _draw_art("minimap_painted", Rect2(px, py, pw, ph), Color(1.22, 1.17, 1.06, 1.0))
+    _draw_art("minimap_frame", Rect2(fx - FRAME_PAD, fy - FRAME_PAD, fw + FRAME_PAD * 2.0, (fw + FRAME_PAD * 2.0) / FRAME_ASPECT))
 
     # Every marker is a Khiyar atlas sprite drawn consecutively (same texture,
     # no flip transform) so the chart stays well inside the weak draw budget.

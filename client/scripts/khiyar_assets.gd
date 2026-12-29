@@ -214,8 +214,11 @@ static func commander_portrait_name(template: String) -> String:
 	return "commander_1"
 
 ## Mounted march commander sprites: pass 03 delivered solid-body riders for the
-## four original commanders (commander_march_solid_1..4); pass 04 delivered the
-## matching mounted riders for commanders 5-8 (commander_march_5..8).
+## four original commanders (commander_march_solid_1..4); pass 10 delivered
+## full mounted commander-with-banner riders for commanders 5-8 (derived from
+## commander_march_full_5..8 into commander_march_full_archer/engineer/naval/
+## sword), used for mahin (sword knight), arash (archer), daryush (naval) and
+## kaveh (siege engineer). Falls back to the pass-04 riders when not built.
 static func commander_march_name(template: String) -> String:
 	match template:
 		"ardeshir":
@@ -227,13 +230,13 @@ static func commander_march_name(template: String) -> String:
 		"kianoush":
 			return "commander_march_solid_4"
 		"mahin":
-			return "commander_march_5"
+			return "commander_march_full_sword" if has_atlas_sprite("commander_march_full_sword", true) else "commander_march_5"
 		"arash":
-			return "commander_march_6"
+			return "commander_march_full_archer" if has_atlas_sprite("commander_march_full_archer", true) else "commander_march_6"
 		"daryush":
-			return "commander_march_7"
+			return "commander_march_full_naval" if has_atlas_sprite("commander_march_full_naval", true) else "commander_march_7"
 		"kaveh":
-			return "commander_march_8"
+			return "commander_march_full_engineer" if has_atlas_sprite("commander_march_full_engineer", true) else "commander_march_8"
 	return "commander_march_solid_1"
 
 static func building_sprite(kind: String) -> String:

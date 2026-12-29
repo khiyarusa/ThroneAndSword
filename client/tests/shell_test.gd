@@ -273,7 +273,7 @@ func _initialize() -> void:
     await process_frame
     check(menu.court_overlay.visible, "fa court overlay opens")
     check(menu.court_button.text == "دیوان پادشاهی", "fa court button")
-    check(menu.court_tabs.size() == 6, "six court tabs")
+    check(menu.court_tabs.size() == 7, "seven court tabs")
     check(menu.court_content.get_child_count() == 7, "seven quest rows rendered")
     menu._on_court_tab("rankings")
     await process_frame
@@ -284,6 +284,9 @@ func _initialize() -> void:
     menu._on_court_tab("vip")
     await process_frame
     check(menu.court_content.get_child_count() >= 4, "vip privileges rendered")
+    menu._on_court_tab("trade")
+    await process_frame
+    check(menu.court_content.get_child_count() >= 1, "trade rows rendered")
     menu.close_court()
     check(not menu.court_overlay.visible, "court closes")
     menu.open_court("quests", 0.0)

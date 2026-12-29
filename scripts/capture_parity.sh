@@ -58,7 +58,7 @@ shoot() {
   done
 }
 
-for tab in quests events rankings reports notifications vip; do
+for tab in quests events rankings reports notifications vip trade; do
   shoot "court_${tab}" --screen=court --court-tab="$tab"
 done
 shoot "city_barracks" --screen=city --city-select=barracks

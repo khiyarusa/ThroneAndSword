@@ -83,7 +83,7 @@ if [ "$SCREEN_MODE" = "battle" ]; then
       "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
       -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
       --gate-user="bat_${lang}" --gate-pass="sword-of-royal" --gate-action=register \
-      --map-march=camp --map-siege=10 --map-wait-battle --map-focus=battle --map-wait=0.05 --shot="$target" 2>&1)"
+      --map-march=camp --map-siege=10 --map-active=mahin --map-wait-battle --map-focus=battle --map-wait=0.05 --shot="$target" 2>&1)"
     status=$?
     set -e
     kill "$SERVER_PID" 2>/dev/null || true
@@ -126,7 +126,7 @@ if [ "$SCREEN_MODE" = "march" ]; then
         "$GODOT_BIN" --path "$ROOT/client" --rendering-driver opengl3 --resolution 1280x720 \
         -- --lang="$lang" --server="127.0.0.1:$PORT" --screen=map \
         --gate-user="march_${lang}_${focus}" --gate-pass="sword-of-royal" --gate-action=register \
-        --map-march=camp --map-focus="$focus" --map-wait="$wait_s" --shot="$target" 2>&1)"
+        --map-march=camp --map-active=mahin --map-focus="$focus" --map-wait="$wait_s" --shot="$target" 2>&1)"
       status=$?
       set -e
       kill "$SERVER_PID" 2>/dev/null || true

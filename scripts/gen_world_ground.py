@@ -19,9 +19,59 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
+KHIYAR = ROOT / "assets" / "khiyar"
 MAP_JSON = ROOT / "client" / "data" / "map_demo.json"
 OUT_DIR = ROOT / "client" / "assets" / "map"
 SCALE = 0.60  # output pixels per iso unit (tile 128x64 -> 76.8x38.4 px -> 3072x1574)
+
+
+def khiyar_sample(name: str, iso_x, iso_y, period_tiles: float, ox: float, oy: float):
+    """Pass 10: sample one of Khiyar's delivered seamless_* ground diamonds
+    (45-degree painted texture tiles) in world tile space. One texture tile
+    spans `period_tiles` world tiles in both ground axes; the diamond content
+    is sampled in its own (a,b) square coordinates so the hand-painted detail
+    flows continuously across the map for the one-draw continuous ground."""
+    sp = KHIYAR / f"{name}.png"
+    if not sp.exists():
+        return None
+    arr = np.asarray(Image.open(sp).convert("RGB"), dtype=np.float32) / 255.0
+    h, w = arr.shape[:2]
+    X = 0.5 * (iso_x / 64.0 + iso_y / 32.0)
+    Y = 0.5 * (iso_y / 32.0 - iso_x / 64.0)
+    u = X / period_tiles + ox
+    v = Y / period_tiles + oy
+    fu = (u - np.floor(u)).astype(np.float32)
+    fv = (v - np.floor(v)).astype(np.float32)
+    # mirrored repeat: both edges of the tile meet the same texture edge, so no
+    # straight seam line ever shows between repeated diamonds
+    fu = 1.0 - np.abs(2.0 * fu - 1.0)
+    fv = 1.0 - np.abs(2.0 * fv - 1.0)
+    # keep the sample inside the painted diamond: the delivered tiles are
+    # diamond-shaped with a transparent antialiased rim, so stay 4.5% inside
+    fu = 0.045 + fu * 0.91
+    fv = 0.045 + fv * 0.91
+    sx = np.clip((w * 0.5) * (1.0 + fu - fv), 0.0, w - 1.001)
+    sy = np.clip((h * 0.5) * (fu + fv), 0.0, h - 1.001)
+    x0 = sx.astype(np.int32)
+    y0 = sy.astype(np.int32)
+    fx = (sx - x0)[..., None]
+    fy = (sy - y0)[..., None]
+    return (arr[y0, x0] * (1.0 - fx) * (1.0 - fy) + arr[y0, x0 + 1] * fx * (1.0 - fy)
+            + arr[y0 + 1, x0] * (1.0 - fx) * fy + arr[y0 + 1, x0 + 1] * fx * fy)
+
+
+def khiyar_blend(col, weight, sample, amount: float, cap: float = 0.80):
+    """Blend a Khiyar seamless sample into the painted ground over `weight`,
+    re-matching the sample's mean colour to the paint under that weight so the
+    kingdom palette stays unified while the detail is Khiyar's own art."""
+    if sample is None:
+        return col
+    m = np.clip(weight * amount, 0.0, cap)[..., None]
+    total = max(float(m.sum()), 1e-4)
+    cur_mean = (col * m).sum((0, 1)) / total
+    tile_mean = (sample * m).sum((0, 1)) / total
+    adj = np.clip(sample * (cur_mean / np.maximum(tile_mean, 1e-3)), 0.0, 1.35)
+    return col * (1.0 - m) + adj * m
 
 
 def tile_to_iso(x, y):
@@ -163,6 +213,11 @@ def main():
     deep_col = mix(deep_col, deep_hi, np.clip((wave - 0.72) * 1.2, 0, 0.12))
     shallow_col = mix(shallow, foam, np.clip((wave - 0.88) * 1.2, 0, 0.06))
     water_col = mix(deep_col, shallow_col, np.clip(masks[1] * 1.4 + masks[2] * 0.9, 0, 1))
+    # Pass 10: Khiyar seamless water detail (shallow ripples / deep current)
+    water_col = khiyar_blend(water_col, np.clip(masks[1] + masks[2], 0, 1),
+                             khiyar_sample("seamless_shallow_water", iso_x, iso_y, 2.8, 0.21, 0.63), 0.42)
+    water_col = khiyar_blend(water_col, np.clip(masks[0], 0, 1),
+                             khiyar_sample("seamless_deep_water", iso_x, iso_y, 3.2, 0.47, 0.11), 0.46)
 
     # --- land base: grass / sand / rock blended continuously ---
     veg = 0.5 * n_low + 0.55 * n_mid + 0.28 * n_med + 0.10 * n_hi
@@ -226,6 +281,25 @@ def main():
     snow_mask = np.clip((elev - 17.0) * 0.09 + (n_med - 0.56) * 1.1 + (n_hi - 0.5) * 0.6, 0, 1) * mount_w
     rock_col = mix(rock_col, snow, snow_mask * 0.55)
     land_col = mix(land_col, rock_col, np.clip(mount_w * 1.05, 0, 1))
+
+    # --- Pass 10: Khiyar seamless ground detail, blended per terrain class ----
+    # Each biome samples Khiyar's delivered seamless_* diamonds (two offset
+    # periods per class break visible repetition) colour-matched to the paint.
+    gl_s = khiyar_sample("seamless_grass_light", iso_x, iso_y, 2.4, 0.13, 0.41)
+    gd_s = khiyar_sample("seamless_grass_dark", iso_x, iso_y, 3.1, 0.57, 0.23)
+    if gl_s is not None and gd_s is not None:
+        gmix = np.clip(0.30 + (n_low - 0.5) * 1.7 + (n_mid - 0.5) * 0.7, 0, 1)[..., None]
+        land_col = khiyar_blend(land_col, masks[4], gd_s * (1.0 - gmix) + gl_s * gmix, 0.60)
+    land_col = khiyar_blend(land_col, masks[3],
+                            khiyar_sample("seamless_beach_sand", iso_x, iso_y, 3.0, 0.31, 0.77), 0.55)
+    de_s = khiyar_sample("seamless_dry_earth", iso_x, iso_y, 2.6, 0.71, 0.19)
+    sc_s = khiyar_sample("seamless_scorched", iso_x, iso_y, 3.3, 0.27, 0.63)
+    if de_s is not None and sc_s is not None:
+        rmix = np.clip(0.30 + (n_mid - 0.5) * 1.5 + (n_hi - 0.5) * 0.6, 0, 1)[..., None]
+        land_col = khiyar_blend(land_col, masks[5], de_s * (1.0 - rmix) + sc_s * rmix, 0.52)
+        land_col = khiyar_blend(land_col, masks[6], sc_s * 0.6 + de_s * 0.4, 0.42)
+        land_col = khiyar_blend(land_col, masks[6] * snow_mask,
+                                khiyar_sample("seamless_snow", iso_x, iso_y, 3.4, 0.83, 0.37), 0.50)
 
     # --- farmland plots & irrigated strips around farm estates and cities ---
     field_centers = []

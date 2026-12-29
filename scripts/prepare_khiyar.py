@@ -120,6 +120,17 @@ ATLAS_WEAK_ONLY = [
     "seamless_grass", "seamless_desert", "seamless_paving",
     "frame_corner_gold", "commander_panel_bg",
     "button_state_normal", "button_state_pressed", "button_state_disabled",
+    # pass 10 pack (AGENT-SIGNAL v10): city life walkers/carts/caravan/boat,
+    # seamless map ground variants, big HP bars + skill pip + name plate +
+    # dotted gold border, large equipment row / list card / portrait frame.
+    "citizen_walk", "guard_patrol", "worker_cart", "camel_caravan",
+    "horse_cart", "woman_water_jar", "child_dog", "fishing_boat",
+    "seamless_beach_sand", "seamless_deep_water", "seamless_dry_earth",
+    "seamless_grass_dark", "seamless_grass_light", "seamless_scorched",
+    "seamless_shallow_water", "seamless_snow",
+    "border_dotted_gold", "city_name_plate_small", "hp_bar_green", "hp_bar_red",
+    "skill_pip_large", "equipment_row_large", "commander_list_card",
+    "portrait_frame_gold",
 ]
 
 ATLAS_NAMES = [
@@ -200,19 +211,17 @@ CITY_DISTRICTS = [
 CITY_CENTER = (5.6, 5.6)
 CITY_WALL_Q = 4.0  # rounded-square radius of the wall line (cells), pass 08 compact walled city
 
+# Pass 10: countryside anchors around the wall ring — plowed field plots. The
+# continuous ground bakes a tilled-soil apron under each plot (the delivered
+# plowed_field sprites are drawn as ground decals by city_view.gd) so the
+# countryside is one living farm belt instead of floating scenery islets.
 CITY_RING_SCENERY = [
-    ("terraced_farms", 0.17, 9.21, 0.54),
-    ("palm_grove", 1.21, 3.42, 0.52),
-    ("watch_hill", 2.64, 1.07, 0.54),
-    ("forest_edge", 7.22, -2.09, 0.30),
-    ("village", 10.45, 0.27, 0.54),
-    ("caravanserai", 12.63, 3.01, 0.54),
-    ("city_road", 13.68, 5.50, 0.56),
-    ("rocky_ridge", 0.75, 10.92, 0.30),
-    ("stone_bridge", 4.55, 13.86, 0.52),
-    ("oasis_large", 13.96, 8.36, 0.30),
-    ("watermill", 2.83, 13.30, 0.54),
-    ("forest_edge", -0.68, 6.65, 0.30),
+    ("field_w1", 2.15, 10.95, 1.45),
+    ("field_w2", 3.55, 12.10, 1.45),
+    ("field_w3", 0.95, 10.15, 1.25),
+    ("field_e1", 11.55, 8.25, 1.45),
+    ("field_e2", 12.60, 8.95, 1.45),
+    ("field_e3", 10.95, 9.45, 1.25),
 ]
 # Tiles are drawn 8% larger than the 96x48 cell so each diamond overlaps its
 # neighbours and the transparent antialias rim never shows as a grid seam.
@@ -409,6 +418,10 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
         "plaza": _quilt_material(tiles["tile2_plaza"], seed=13, inner=(176, 118, 336, 138)),
         "road": _quilt_material(tiles["tile2_road"], seed=17, inner=(176, 118, 336, 138)),
     }
+    # pass 10: tilled field soil material from the delivered plowed_field art
+    pf_path = SRC / "plowed_field.png"
+    if pf_path.exists():
+        mats["field"] = _quilt_material(Image.open(pf_path), seed=29, inner=(150, 190, 300, 390))
 
     sx = (np.arange(w, dtype=np.float32) + 0.5)[None, :]
     sy = (np.arange(h, dtype=np.float32) + 0.5)[:, None]
@@ -454,7 +467,13 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     paving = np.clip(inside - plaza - road_in, 0.0, 1.0)
 
     outside = 1.0 - inside
-    gate_road = _sstep(wall_q - 0.2, wall_q + 0.2, dy) * (1.0 - _sstep(0.48, 0.82, np.abs(dx))) * (1.0 - _sstep(wall_q + 2.4, wall_q + 3.2, c))
+    # Pass 10: both gate roads (main gate +y, side gate +x) run out into the
+    # countryside so the city connects to its farm belt instead of sitting on a
+    # floating island.
+    gate_road = np.maximum(
+        _sstep(wall_q - 0.2, wall_q + 0.2, dy) * (1.0 - _sstep(0.48, 0.82, np.abs(dx))),
+        _sstep(wall_q - 0.2, wall_q + 0.2, dx) * (1.0 - _sstep(0.48, 0.82, np.abs(dy))),
+    ) * (1.0 - _sstep(wall_q + 2.6, wall_q + 3.4, c))
     # wall strip: packed earth + cast shadow right along the wall line
     ring = (1.0 - _sstep(0.20, 0.42, np.abs(c - (wall_q + 0.30)))) * (1.0 - gate_road)
     country = np.clip(outside - ring - gate_road * outside, 0.0, 1.0)
@@ -505,34 +524,33 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     wall_sh = (1.0 - _sstep(0.05, 0.42, np.abs(c - (wall_q + 0.42)))) * (1.0 - canal)
     col = col * (1.0 - 0.26 * wall_sh)[..., None]
 
-    # Outer-ring scenery grounding: every delivered scenery vignette gets a
-    # blended soil apron (so its baked edge melts into the ground), a soft cast
-    # contact shadow to the lower-right (sun from upper-left) and a worn dirt
-    # path tying it to the city ring — no floating cut-outs, no bare grass gaps.
-    apron_col = (_sample_material(mats["dirt"], sx, sy, 1.11, 91.0, 33.0) * 0.56
-                 + _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0) * 0.44)
-    path_col = (_sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0) * 0.58
-                + _sample_material(mats["dirt"], sx, sy, 1.07, 29.0, 83.0) * 0.42)
+    # Pass 10 countryside: tilled-soil aprons under every plowed field plot
+    # (the delivered plowed_field decals are laid on top by city_view.gd) with a
+    # soft shaded rim so the farm belt melts into the grass; no scenery islets.
+    apron_col = (_sample_material(mats["dirt"], sx, sy, 1.11, 91.0, 33.0) * 0.72
+                 + _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0) * 0.28)
+    field_mat = mats.get("field")
+    n_furrow = _vnoise_np(tx, ty, 1.1, 73)
     for _nm, ax, ay, _sc in CITY_RING_SCENERY:
         rr = np.sqrt((tx - ax) ** 2 + (ty - ay) ** 2)
-        apron = (1.0 - _sstep(0.62, 1.36, rr)) * outside
-        mottle_ring = 0.70 + 0.42 * _vnoise_np(tx, ty, 0.9, 97 + int(ax * 7) + int(ay * 3))
-        col = mix_into(col, apron_col, apron * np.clip(mottle_ring, 0.0, 1.0) * 0.74)
-        rs = np.sqrt((tx - ax - 0.20) ** 2 + (ty - ay - 0.20) ** 2)
-        shadow = (1.0 - _sstep(0.25, 0.98, rs)) * apron
-        col = col * (1.0 - 0.30 * shadow)[..., None]
-        kk = (CITY_WALL_Q + 0.45) / max(abs(ax - 5.5), abs(ay - 5.5), 1e-3)
-        ex = 5.5 + (ax - 5.5) * min(kk, 1.0)
-        ey = 5.5 + (ay - 5.5) * min(kk, 1.0)
-        vx = ex - ax
-        vy = ey - ay
-        vv = vx * vx + vy * vy
-        if vv > 1e-4:
-            tpar = np.clip(((tx - ax) * vx + (ty - ay) * vy) / vv, 0.0, 1.0)
-            dseg = np.sqrt((tx - (ax + tpar * vx)) ** 2 + (ty - (ay + tpar * vy)) ** 2)
-            w_path = (1.0 - _sstep(0.06, 0.21, dseg)) * _sstep(wall_q + 0.30, wall_q + 0.62, c)
-            w_path = w_path * (0.68 + 0.32 * _vnoise_np(tx, ty, 0.55, 67))
-            col = mix_into(col, path_col, w_path * 0.86)
+        apron = (1.0 - _sstep(_sc * 0.80, _sc * 1.30, rr)) * outside
+        mottle_ring = 0.72 + 0.40 * _vnoise_np(tx, ty, 0.9, 97 + int(ax * 7) + int(ay * 3))
+        col = mix_into(col, apron_col, apron * np.clip(mottle_ring, 0.0, 1.0) * 0.80)
+        if field_mat is None:
+            continue
+        qd = (np.abs(tx - ax) ** 4 + np.abs(ty - ay) ** 4) ** 0.25
+        plot = (1.0 - _sstep(_sc * 0.70, _sc * 0.94, qd + (n_patch - 0.5) * 0.24)) * outside
+        soil = _sample_material(field_mat, sx, sy, 1.0, 37.0 + ax * 11.0, 19.0 + ay * 7.0) / 255.0
+        # bright crop rows: sunlit gold and green strips, with the delivered
+        # plowed_field furrow texture (luminance) modulating the ridge shading
+        furrow = np.clip(soil.mean(axis=-1, keepdims=True) * 0.85 + 0.42, 0.72, 1.24)
+        rows = (0.5 + 0.5 * np.sin((tx * 4.7 + ty * 0.6 + n_furrow * 0.5) * 2.6))[..., None]
+        crop_col = (np.array([0.34, 0.47, 0.20], dtype=np.float32) * (1.0 - rows)
+                    + np.array([0.78, 0.63, 0.31], dtype=np.float32) * rows)
+        field_col = np.clip(crop_col * (1.08 + 0.12 * n_patch[..., None]) * furrow * 255.0, 0.0, 255.0)
+        col = mix_into(col, field_col, plot * 0.92)
+        rim = (1.0 - _sstep(_sc * 0.88, _sc * 1.12, qd)) * (1.0 - plot) * outside
+        col = col * (1.0 - 0.16 * rim)[..., None]
 
     # Royal core: paving, cross + diagonal roads, central plaza. Pass 07: deeper
     # warm stone tones + darker cobbled streets so the urban fabric reads as
@@ -914,6 +932,91 @@ def main() -> None:
                 stale = DST / (hname + "_full.png")
                 if stale.exists():
                     stale.unlink()
+
+    # 2c. Pass 10 mounted commander-with-banner sheets: each of
+    # commander_march_full_5..8 is a 400px-wide sheet holding two stacked
+    # riders (files 5/6 repeat the archer + siege engineer pair, files 7/8
+    # repeat the naval knight + red sword knight pair), each with its banner
+    # to the right. Split the two rows out, trim to content and keep four
+    # named full-body riders (weak 256 tall, still ~150px wide).
+    cmf_specs = [
+        ("commander_march_full_archer", "commander_march_full_5", 0),
+        ("commander_march_full_engineer", "commander_march_full_5", 1),
+        ("commander_march_full_naval", "commander_march_full_7", 0),
+        ("commander_march_full_sword", "commander_march_full_7", 1),
+    ]
+    for dname, sname, row in cmf_specs:
+        sp = SRC / (sname + ".png")
+        if not sp.exists():
+            continue
+        sheet_im = Image.open(sp).convert("RGBA")
+        sw, sh = sheet_im.size
+        row_im = sheet_im.crop((0, int(sh * row / 2), sw, int(sh * (row + 1) / 2)))
+        bbox = row_im.getbbox()
+        if bbox:
+            row_im = row_im.crop(bbox)
+        ratio = min(1.0, SPRITE_WEAK_MAX / max(row_im.size))
+        wsize = (max(1, int(round(row_im.width * ratio))), max(1, int(round(row_im.height * ratio))))
+        weak_row = row_im.resize(wsize, Image.LANCZOS)
+        weak_row.save(weak_dir / (dname + ".png"), "PNG", optimize=True)
+        atlas_weak[dname] = weak_row
+        meta["files"][dname] = {
+            "source": f"assets/khiyar/{sname}.png (row {row})",
+            "size": list(row_im.size),
+            "weak": f"client/assets/khiyar/weak/{dname}.png",
+            "weak_size": list(wsize),
+            "derived": True,
+        }
+
+    # 2d. Pass 10 sheet splits (pack art as-is, cropped to the usable part):
+    # border_dotted_gold.png holds the closed dotted-gold loop on the left and
+    # a small sword card at the right; city_name_plate_small.png holds the
+    # crown plate (y 0..260, x>=26) plus a stray sliver/pointer at the edges.
+    split_specs = [
+        ("border_dotted_gold_loop", "border_dotted_gold", (0, 0, 347, 413)),
+        ("city_plate_khiyar", "city_name_plate_small", (26, 0, 443, 268)),
+        ("commander_list_card_single", "commander_list_card", (133, 0, 448, 461)),
+    ]
+    for dname, sname, box in split_specs:
+        sp = SRC / (sname + ".png")
+        if not sp.exists():
+            continue
+        sheet_im = Image.open(sp).convert("RGBA")
+        cut = sheet_im.crop(box)
+        bbox = cut.getbbox()
+        if bbox:
+            cut = cut.crop(bbox)
+        ratio = min(1.0, SPRITE_WEAK_MAX / max(cut.size))
+        wsize = (max(1, int(round(cut.width * ratio))), max(1, int(round(cut.height * ratio))))
+        weak_cut = cut.resize(wsize, Image.LANCZOS)
+        weak_cut.save(weak_dir / (dname + ".png"), "PNG", optimize=True)
+        atlas_weak[dname] = weak_cut
+        meta["files"][dname] = {
+            "source": f"assets/khiyar/{sname}.png (crop {box})",
+            "size": list(cut.size),
+            "weak": f"client/assets/khiyar/weak/{dname}.png",
+            "weak_size": list(wsize),
+            "derived": True,
+        }
+
+    # 2e. Pass 10: mirrored stone road (road_segment reflected left-right) so a
+    # delivered road can run along the other iso axis (+x side-gate road) from
+    # the same weak atlas, batched with the ground decals.
+    rs_path = SRC / "road_segment.png"
+    if rs_path.exists():
+        rs_im = Image.open(rs_path).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT)
+        ratio = min(1.0, SPRITE_WEAK_MAX / max(rs_im.size))
+        wsize = (max(1, int(round(rs_im.width * ratio))), max(1, int(round(rs_im.height * ratio))))
+        weak_rs = rs_im.resize(wsize, Image.LANCZOS)
+        weak_rs.save(weak_dir / "road_segment_flip.png", "PNG", optimize=True)
+        atlas_weak["road_segment_flip"] = weak_rs
+        meta["files"]["road_segment_flip"] = {
+            "source": "assets/khiyar/road_segment.png (mirrored)",
+            "size": list(rs_im.size),
+            "weak": f"client/assets/khiyar/weak/road_segment_flip.png",
+            "weak_size": list(wsize),
+            "derived": True,
+        }
 
     missing = [n for n in ATLAS_NAMES if n not in atlas_full]
     if missing:

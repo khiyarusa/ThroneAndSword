@@ -652,3 +652,62 @@ frame and extends `CITY_DISTRICTS` anchors + fill pads).
   live 140, commanders 145, map march 130, battle 111, alliance 75 (all <= 150); RAM
   77.4-78.6 MB (<= 600); texture 215.0-215.8 MB (<= 256); client assets 83.42 MB (<= 150
   target, cap 250). No budget or test weakened.
+
+
+## Pass 10 — dense battle/march, dotted-gold frontier, city life, filled commander panel, systems deeper (AGENT-SIGNAL v10)
+
+Khiyar's pass-10 pack (`a33f63a`, 28 PNGs + manifest; 310 PNGs total) folded before
+evidence:
+
+- **Pack sources**: `assets/khiyar/` (310 PNGs; `commander_march_full_5..8` = 8 sheets split
+  into `commander_march_full_archer/engineer/naval/sword` by `prepare_khiyar.py`; `citizen_walk`,
+  `guard_patrol`, `worker_cart`, `camel_caravan`, `horse_cart`, `woman_water_jar`, `child_dog`,
+  `fishing_boat`; `seamless_*` 8 tileable ground variants blended into `world_ground.png` at
+  tile scale; `border_dotted_gold` loop + sword-card split; `city_name_plate_small` crown plate
+  split `city_plate_khiyar`; derived `road_segment_flip`).
+- **Battle (`world_map_view.gd`)**: `_draw_khiyar_battles` draws a burnt-earth plate in 3
+  softened layers (`cov.grow(36/10/-24)`) with 3 warm radial glow pools, 11 scorch/dust sprites
+  and 8 ember flecks; two facing armies (front melee rank infantry+spearmen, cavalry, archers,
+  siege) sorted back to front; mounted `commander_march_full_*` (168*bu) large in front of his
+  own line; `hp_bar_green/red` bars 120-168 px with numeric totals attached over each army;
+  `skill_pip_large` in the gap plus caption pill, selection ring suppressed under
+  `_under_cover`.
+- **March ordered rows**: `_draw_khiyar_marches`: packed column along the march axis, arms in
+  order cavalry 76u -> archers -> infantry -> spearmen -> siege (file step 0.92 x unit width,
+  arm gap 0.38, lateral stagger 0.34, per-arm tint).
+- **Territory subtle, small crown plates, bright minimap**: `scripts/gen_territory_overlay.py`,
+  `gen_world_ground.py`, `world_map_view.gd`, `minimap.gd`: dotted-gold bead frontier
+  (spacing 6.4 px, bead r 0.92/0.60/0.25, gem every 7th), capital `border_dotted_gold_loop`
+  on the ground, flags thinned to >=5 tiles (36); `world_ground.png` (3072x1574) blends the
+  delivered `seamless_*` diamonds (mirrored repeat + 4.5% inset, colour-matched) into
+  water/grass/beach/dry/mountain.
+- **City (`prepare_khiyar.py`, `city_view.gd`)**: 6 painted crop-row field plots + both gate
+  roads (`road_segment`/`road_segment_flip`) replace the empty apron and the 12 detached
+  islets; 14 outside-wall walkers (citizens, guards, carts, camel caravan, water carrier,
+  child+dog, fishing boat) on polyline routes with shadow + flip; outer tree/palm belt
+  extended.
+- **Commander panel (`main_menu.gd`)**: hero portrait in `portrait_frame_gold` (264x290
+  frame node, 159x186 holder), 2-column `CmdRosterCard` roster (`commander_list_card_single`,
+  portrait cover-crop, 11-17 px name, level/rarity, earned stars lit), 13 px stat cells,
+  Train/Star ascension, skills 2x2 with inline `CmdPipsRow` (`skill_pip_large` orbs), 4 talent
+  cards 13/12 px, `equipment_row_large` strip + three unclipped equipment rows (26 px icon /
+  14 px label / 206x24 button); `_cmd_detail_style()` pads the detail panel to fit 720p with no
+  scroll (543x614 content vs 576x614 viewport).
+- **Systems deeper** — `shared/src/sim.rs`, `sim_tests.rs`, `main_menu.gd`, locales:
+  **Royal Market** `TradeResource` (worth table 1/1/2/4, 15% fee - 1%/VIP min 5%, 12 orders
+  per 300-tick window, cap check, `TradeView` snapshot) with Court 7th tab `Trade` (live
+  sell/buy rows, 200-unit orders); **alliance rally** `StartRally`/`JoinRally`/`LaunchRally`
+  (one open rally per alliance vs a live camp, 90-tick window, escrowed pledges, pooled Attack
+  march, proportional survivor return, auto-launch on expiry); `RallyView` in snapshot.
+- **UI perf fix-first in the same pass**: Commanders measured **190** draw calls (>150) after
+  the roster cards landed; fixed without weakening by drawing `CmdPipsRow` from
+  `skill_pip_large` (one atlas quad per pip instead of 3 primitive circles) and by drawing
+  only earned stars as sprites over the delivered card's painted gems -> **147** draws
+  (<=150).
+- **Tests/perf honesty:** `SHELL_TEST_PASS` (7 court tabs + trade rows), locale parity 533
+  keys, playtests 02/05/06/07/08/09 + parity PASS (`PARITY_LIVE_PLAYTEST_PASS`), golden verify
+  22/22 `mean_diff 0.000`, capture_parity 22 fa/en screenshots.
+- **Evidence (local, this pass):** screenshots stage-00..09 recaptured (fa/en 22 + 4 march),
+  9 motion GIFs regenerated, weak perf re-measured (`docs/perf/stage-09-slice-weak.md`,
+  `docs/perf/stage-0*-weak.json`); review pack `screenshots/khiyar-pass-10/` (README + 26 PNGs
+  + 9 GIFs + 2 court_trade); web gallery `/review/khiyar-pass-10/`.

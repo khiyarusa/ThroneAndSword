@@ -208,6 +208,14 @@ pub enum TnsError {
     AllianceFlagTooFar,
     #[error("alliance flag is too close to another flag")]
     AllianceFlagTooClose,
+    #[error("invalid trade order")]
+    InvalidTrade,
+    #[error("trade limit reached for this window")]
+    TradeLimitReached,
+    #[error("invalid rally order")]
+    InvalidRally,
+    #[error("rally is not available")]
+    RallyNotFound,
 }
 
 impl TnsError {
@@ -281,6 +289,10 @@ impl TnsError {
             Self::AllianceFlagLimit => "E_ALLIANCE_FLAG_LIMIT",
             Self::AllianceFlagTooFar => "E_ALLIANCE_FLAG_FAR",
             Self::AllianceFlagTooClose => "E_ALLIANCE_FLAG_CLOSE",
+            Self::InvalidTrade => "E_INVALID_TRADE",
+            Self::TradeLimitReached => "E_TRADE_LIMIT",
+            Self::InvalidRally => "E_INVALID_RALLY",
+            Self::RallyNotFound => "E_RALLY_NOT_FOUND",
         }
     }
 
@@ -572,6 +584,18 @@ impl TnsError {
             (Self::AllianceFlagTooClose, Locale::En) => {
                 "That spot is too close to another alliance flag.".to_owned()
             }
+            (Self::InvalidTrade, Locale::Fa) => "سفارش بازار نامعتبر است.".to_owned(),
+            (Self::InvalidTrade, Locale::En) => "That market order is not valid.".to_owned(),
+            (Self::TradeLimitReached, Locale::Fa) => {
+                "سهمیه بازار در این بازه تمام شده است.".to_owned()
+            }
+            (Self::TradeLimitReached, Locale::En) => {
+                "The market quota for this window is used up.".to_owned()
+            }
+            (Self::InvalidRally, Locale::Fa) => "فرمان گردهمایی نامعتبر است.".to_owned(),
+            (Self::InvalidRally, Locale::En) => "That rally order is not valid.".to_owned(),
+            (Self::RallyNotFound, Locale::Fa) => "این گردهمایی دیگر در دسترس نیست.".to_owned(),
+            (Self::RallyNotFound, Locale::En) => "That rally is no longer available.".to_owned(),
         }
     }
 }

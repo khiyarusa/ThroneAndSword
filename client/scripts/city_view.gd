@@ -561,6 +561,28 @@ func _khiyar_motion_pools() -> void:
     _walkers.append({"sprite": "infantry_idle", "route": ring_route, "speed": 0.045, "phase": 0.15, "reverse": false, "scale": 0.25})
     _walkers.append({"sprite": "spearmen_idle", "route": ring_route, "speed": 0.040, "phase": 0.62, "reverse": true, "scale": 0.25})
     _walkers.append({"sprite": "cavalry_idle", "route": [Vector2(5.60, 2.55), Vector2(8.65, 5.60), Vector2(5.60, 8.65), Vector2(2.55, 5.60)], "speed": 0.050, "phase": 0.30, "reverse": false, "scale": 0.27})
+    # Pass 10: outside-wall life (delivered pass-10 walkers) along both gate
+    # roads, the farm belt and the canal — citizens, guards, carts, a camel
+    # caravan, a water carrier, a child with a dog and a fishing boat.
+    var main_road: Array = [Vector2(5.60, 9.95), Vector2(5.60, 13.70)]
+    var side_road: Array = [Vector2(9.95, 5.60), Vector2(13.70, 5.60)]
+    var field_w: Array = [Vector2(2.90, 10.60), Vector2(4.10, 11.70), Vector2(3.30, 12.75), Vector2(1.35, 11.45)]
+    var field_e: Array = [Vector2(11.25, 8.15), Vector2(12.85, 8.70), Vector2(12.45, 9.65), Vector2(10.95, 9.30)]
+    var canal_route: Array = [Vector2(2.55, 12.85), Vector2(1.65, 11.90), Vector2(0.55, 10.65)]
+    _walkers.append({"sprite": "citizen_walk", "route": main_road, "speed": 0.040, "phase": 0.05, "reverse": false, "scale": 0.28})
+    _walkers.append({"sprite": "citizen_walk", "route": main_road, "speed": 0.034, "phase": 0.55, "reverse": true, "scale": 0.26})
+    _walkers.append({"sprite": "guard_patrol", "route": main_road, "speed": 0.030, "phase": 0.28, "reverse": true, "scale": 0.30})
+    _walkers.append({"sprite": "guard_patrol", "route": side_road, "speed": 0.030, "phase": 0.12, "reverse": false, "scale": 0.30})
+    _walkers.append({"sprite": "horse_cart", "route": main_road, "speed": 0.026, "phase": 0.74, "reverse": true, "scale": 0.30})
+    _walkers.append({"sprite": "camel_caravan", "route": side_road, "speed": 0.024, "phase": 0.36, "reverse": false, "scale": 0.34})
+    _walkers.append({"sprite": "citizen_walk", "route": side_road, "speed": 0.038, "phase": 0.82, "reverse": true, "scale": 0.26})
+    _walkers.append({"sprite": "worker_cart", "route": field_w, "speed": 0.050, "phase": 0.20, "reverse": false, "scale": 0.28})
+    _walkers.append({"sprite": "worker_cart", "route": field_e, "speed": 0.046, "phase": 0.66, "reverse": true, "scale": 0.28})
+    _walkers.append({"sprite": "woman_water_jar", "route": canal_route, "speed": 0.055, "phase": 0.42, "reverse": false, "scale": 0.26})
+    _walkers.append({"sprite": "woman_water_jar", "route": field_e, "speed": 0.052, "phase": 0.14, "reverse": false, "scale": 0.25})
+    _walkers.append({"sprite": "child_dog", "route": field_w, "speed": 0.075, "phase": 0.86, "reverse": true, "scale": 0.22})
+    _walkers.append({"sprite": "child_dog", "route": main_road, "speed": 0.070, "phase": 0.40, "reverse": false, "scale": 0.22})
+    _walkers.append({"sprite": "fishing_boat", "route": canal_route, "speed": 0.014, "phase": 0.30, "reverse": false, "scale": 0.30})
     _lanterns.clear()
     _motes.clear()
     for i in 18:
@@ -569,10 +591,7 @@ func _khiyar_motion_pools() -> void:
     _smokes.append({"pos": Vector2(5.60, 4.55), "h": 1.35, "phase": 0.2, "size": 1.0})
     _smokes.append({"pos": Vector2(7.55, 4.95), "h": 0.78, "phase": 1.4, "size": 0.8})
     _smokes.append({"pos": Vector2(7.50, 2.85), "h": 0.85, "phase": 2.1, "size": 0.85})
-    # outer ring life: village hearths, watermill and caravanserai kitchen smoke
-    _smokes.append({"pos": Vector2(10.45, 0.27), "h": 0.55, "phase": 0.6, "size": 0.7})
-    _smokes.append({"pos": Vector2(2.83, 13.30), "h": 0.48, "phase": 1.9, "size": 0.65})
-    _smokes.append({"pos": Vector2(12.63, 3.01), "h": 0.50, "phase": 2.7, "size": 0.65})
+    # (pass 10: outer-ring islet smoke removed — the farm belt is open fields)
     _torches.clear()
     # torches flanking the royal main gate, side gate, keep, forge and market
     _torches.append({"pos": Vector2(5.22, 9.62), "scale": 0.95, "phase": 0.0})
@@ -594,10 +613,10 @@ func _khiyar_motion_pools() -> void:
     _sparkles.append({"pos": Vector2(3.60, 7.70), "kind": "gold", "phase": 1.1})
     _sparkles.append({"pos": Vector2(2.60, 5.40), "kind": "farm", "phase": 2.0})
     _sparkles.append({"pos": Vector2(8.30, 7.30), "kind": "stone", "phase": 0.8})
-    # outer-ring life sparkles (oasis water glints, farms, ridge)
-    _sparkles.append({"pos": Vector2(13.96, 8.36), "kind": "gold", "phase": 0.3})
-    _sparkles.append({"pos": Vector2(-0.77, 2.66), "kind": "farm", "phase": 1.5})
-    _sparkles.append({"pos": Vector2(-1.43, 6.65), "kind": "stone", "phase": 2.6})
+    # pass 10: farm-belt sparkles on the plowed fields (the islet anchors moved)
+    _sparkles.append({"pos": Vector2(2.15, 10.95), "kind": "farm", "phase": 0.3})
+    _sparkles.append({"pos": Vector2(12.60, 8.95), "kind": "farm", "phase": 1.5})
+    _sparkles.append({"pos": Vector2(1.65, 11.90), "kind": "gold", "phase": 2.6})
 
 
 func set_quality_tier(tier: String) -> void:
@@ -783,22 +802,12 @@ func _build_khiyar_layout() -> void:
         ["life_statue_c", "lion_statue", 5.00, 8.20, 0.24],
         ["life_statue_d", "lion_statue", 6.20, 5.00, 0.24],
     ]
-    # Outer belt of royal greenery around the walls (delivered trees / palm /
-    # cypress sprites) so the city sits in a living landscape, not on a board.
-    var outer_scenery: Array = [
-        ["life_scene_farms", "terraced_farms", -0.20, 9.30, 0.54],
-        ["life_scene_grove", "palm_grove", 0.90, 3.20, 0.52],
-        ["life_scene_hill", "watch_hill", 2.40, 0.80, 0.54],
-        ["life_scene_forest_tr", "forest_edge", 7.20, -2.40, 0.30],
-        ["life_scene_village", "village", 10.60, -0.10, 0.54],
-        ["life_scene_caravanserai", "caravanserai", 12.90, 2.80, 0.54],
-        ["life_scene_road", "city_road", 14.00, 5.40, 0.56],
-        ["life_scene_ridge_r", "rocky_ridge", 0.40, 11.10, 0.30],
-        ["life_scene_bridge", "stone_bridge", 4.40, 14.20, 0.52],
-        ["life_scene_oasis", "oasis_large", 14.30, 8.40, 0.30],
-        ["life_scene_mill", "watermill", 2.60, 13.60, 0.54],
-        ["life_scene_forest_l", "forest_edge", -1.00, 6.60, 0.30],
-    ]
+    # Pass 10: the separated outer scenery islets are gone. The countryside is
+    # ONE continuous farm belt built from the ground (canal, both gate roads,
+    # tilled soil aprons), the delivered plowed fields + stone roads drawn in
+    # _draw_khiyar_countryside_ground and the countryside walkers in
+    # _khiyar_motion_pools. Only the green belt of delivered trees stays here.
+    var outer_scenery: Array = []
     # outer green belt (trees/palms/cypress) on the country band outside the walls
     var outer_green: Array = [
         ["life_tree_a", "trees", 0.02, 5.80, 0.26],
@@ -836,6 +845,21 @@ func _build_khiyar_layout() -> void:
         ["life_palm_k", "palm", 11.10, 11.40, 0.26],
         ["life_palm_l", "palm", -1.30, 5.40, 0.24],
         ["life_cypress_k", "cypress", 12.80, 1.60, 0.24],
+        # pass 10: tree belts framing the farm plots and both gate roads
+        ["life_tree_u", "trees", 1.70, 9.90, 0.24],
+        ["life_tree_v", "trees", 0.90, 11.60, 0.24],
+        ["life_tree_w", "trees", 2.90, 12.90, 0.24],
+        ["life_tree_x", "trees", 4.60, 13.40, 0.26],
+        ["life_tree_y", "trees", 11.00, 7.40, 0.24],
+        ["life_tree_z", "trees", 12.30, 7.60, 0.24],
+        ["life_tree_aa", "trees", 13.40, 8.20, 0.24],
+        ["life_tree_ab", "trees", 13.00, 9.70, 0.26],
+        ["life_tree_ac", "trees", 10.40, 10.20, 0.24],
+        ["life_tree_ad", "trees", 6.90, 12.40, 0.24],
+        ["life_tree_ae", "trees", 7.90, 11.60, 0.24],
+        ["life_cypress_l", "cypress", 3.90, 13.40, 0.22],
+        ["life_palm_m", "palm", 12.90, 10.90, 0.24],
+        ["life_palm_n", "palm", 1.40, 12.70, 0.22],
     ]
     var life_i := 0
     for li in life_list:
@@ -913,6 +937,38 @@ func _draw_khiyar_ground_tiles() -> void:
             continue
         # warm sandstone grade so the cool paving settles into the desert city
         draw_texture_rect_region(tex, Rect2(c.x - w * 0.5, c.y - h * 0.5, w, h), reg, Color(1.0, 0.95, 0.87, 0.94))
+
+
+func _draw_khiyar_countryside_ground() -> void:
+    # Pass 10: the countryside outside the wall ring — delivered road_segment
+    # stone roads running out of the main gate (+y) and the side gate (+x,
+    # mirrored road) from the weak atlas (batched with the ground decals). The
+    # tilled farm plots themselves are baked into the continuous city ground
+    # (prepare_khiyar compose_city_ground, from the delivered plowed_field
+    # soil) so the farm belt is part of the living terrain, not cut-out mats.
+    var tex := KhiyarAssets.atlas_tex(_khiyar_weak)
+    if tex == null:
+        return
+    var vp := size
+    var roads: Array = [
+        ["road_segment", 5.60, 10.60, 186.0],
+        ["road_segment", 5.60, 12.20, 186.0],
+        ["road_segment", 5.60, 13.80, 186.0],
+        ["road_segment_flip", 10.60, 5.60, 186.0],
+        ["road_segment_flip", 12.20, 5.60, 186.0],
+        ["road_segment_flip", 13.80, 5.60, 186.0],
+    ]
+    for rd in roads:
+        var rname := str(rd[0])
+        var rreg := KhiyarAssets.region_exact(rname, _khiyar_weak)
+        if rreg.size.x <= 0.0:
+            continue
+        var c2 := tile_to_screen(Vector2(float(rd[1]), float(rd[2])))
+        var rw := float(rd[3]) * zoom
+        var rh := rw * rreg.size.y / rreg.size.x
+        if c2.x + rw * 0.5 < -10.0 or c2.x - rw * 0.5 > vp.x + 10.0 or c2.y + rh * 0.5 < -10.0 or c2.y - rh * 0.5 > vp.y + 10.0:
+            continue
+        draw_texture_rect_region(tex, Rect2(c2.x - rw * 0.5, c2.y - rh * 0.5, rw, rh), rreg, Color(1.0, 0.94, 0.84, 0.97))
 
 
 func _draw_khiyar_shadow(base: Vector2, w: float, alpha: float) -> void:
@@ -1101,6 +1157,7 @@ func _draw() -> void:
             var k_sz := khiyar_ground_iso_size * zoom
             draw_texture_rect(khiyar_ground_tex, Rect2(k_tl, k_sz), false)
             _draw_khiyar_ground_tiles()
+            _draw_khiyar_countryside_ground()
             _draw_cloud_shadows(vp)
             draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.03, 0.05, 0.08), true)
         elif _khiyar_mode:

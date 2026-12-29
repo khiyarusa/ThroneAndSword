@@ -520,5 +520,16 @@
   "sim.building_district_bath": "گرمابه",
   "cmd.sum_skills": "مهارت‌ها",
   "cmd.sum_talents": "استعدادها",
-  "cmd.sum_equipment": "تجهیزات"
+  "cmd.sum_equipment": "تجهیزات",
+  "court.tab.trade": "بازار",
+  "court.trade.quota": "سفارش‌های بازار",
+  "court.trade.fee": "کارمزد بازار",
+  "court.trade.window": "بازنشانی سهمیه تا (تیک)",
+  "court.trade.sell": "فروش",
+  "court.trade.buy": "خرید",
+  "court.trade.sell_btn": "بفروش",
+  "court.trade.buy_btn": "بخر",
+  "court.trade.done": "سفارش بازار انجام شد.",
+  "notify.trade_done": "%s منبع از بازار دریافت شد",
+  "notify.rally_launched": "گردهمایی اتحاد به راه افتاد"
 }

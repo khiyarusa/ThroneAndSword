@@ -406,6 +406,8 @@ pub struct March {
     pub cargo_kind: Option<ResourceKind>,
     #[serde(default)]
     pub cargo_amount: u64,
+    #[serde(default)]
+    pub rally_shares: Vec<RallyJoin>,
 }
 
 impl March {
@@ -506,6 +508,10 @@ pub struct CityState {
     pub notifications: Vec<Notification>,
     #[serde(default)]
     pub next_notification_id: u64,
+    #[serde(default)]
+    pub trades_used: u32,
+    #[serde(default)]
+    pub trade_window_tick: u64,
 }
 
 impl CityState {
@@ -535,6 +541,8 @@ impl CityState {
             counters: QuestCounters::default(),
             notifications: Vec::new(),
             next_notification_id: 1,
+            trades_used: 0,
+            trade_window_tick: 0,
         }
     }
 
@@ -972,6 +980,79 @@ pub fn vip_level_for(points: u64) -> u8 {
     level
 }
 
+/// Value units per resource unit for the Royal Market (food/wood 1, stone 2, gold 4).
+#[must_use]
+pub const fn resource_worth(kind: ResourceKind) -> u64 {
+    match kind {
+        ResourceKind::Food | ResourceKind::Wood => 1,
+        ResourceKind::Stone => 2,
+        ResourceKind::Gold => 4,
+    }
+}
+
+/// Market fee in percent before the VIP discount.
+pub const TRADE_BASE_FEE_PCT: u64 = 15;
+/// Trade orders allowed per rollover window.
+pub const TRADE_MAX_PER_WINDOW: u32 = 12;
+/// Length of the trade quota window in ticks.
+pub const TRADE_WINDOW_TICKS: u64 = 300;
+/// Maximum open rallies per alliance (one at a time).
+pub const RALLY_WINDOW_TICKS: u64 = 90;
+/// Maximum members (joins) in one rally.
+pub const RALLY_MAX_JOINS: usize = 8;
+
+/// Effective market fee percent after the VIP discount (never below 5%).
+#[must_use]
+pub fn trade_fee_pct(vip_level: u8) -> u64 {
+    TRADE_BASE_FEE_PCT
+        .saturating_sub(u64::from(vip_level))
+        .max(5)
+}
+
+/// Royal Market state as seen by one player.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeView {
+    pub trades_used: u32,
+    pub trades_cap: u32,
+    pub fee_pct: u64,
+    pub window_remaining_ticks: u64,
+    #[serde(default)]
+    pub worth: [u64; 4],
+}
+
+/// One governor's pledged troops in an alliance rally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RallyJoin {
+    pub player_id: PlayerId,
+    pub troops: TroopCounts,
+}
+
+/// Alliance rally: pooled troops attack a barbarian camp when launched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rally {
+    pub id: u64,
+    pub alliance_id: u32,
+    pub leader: PlayerId,
+    pub from: WorldPos,
+    pub target: WorldPos,
+    pub camp_id: u32,
+    pub created_tick: u64,
+    pub expire_tick: u64,
+    pub joins: Vec<RallyJoin>,
+}
+
+/// Snapshot view of an open rally.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RallyView {
+    pub id: u64,
+    pub alliance_id: u32,
+    pub leader: PlayerId,
+    pub target: WorldPos,
+    pub remaining_ticks: u64,
+    pub troops: TroopCounts,
+    pub joins: Vec<RallyJoin>,
+}
+
 /// Active real-time battle at a camp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Battle {
@@ -991,6 +1072,8 @@ pub struct Battle {
     pub round: u32,
     pub max_rounds: u32,
     pub started_tick: u64,
+    #[serde(default)]
+    pub rally_shares: Vec<RallyJoin>,
 }
 
 /// Finished battle summary kept for client feedback.
@@ -1041,6 +1124,27 @@ pub struct BattleView {
     pub max_rounds: u32,
     pub commander: Option<u32>,
     pub skill_round: bool,
+}
+
+/// One governor's share of survivors: `share * survivors / start`, per arm.
+fn proportional_troops(
+    share: TroopCounts,
+    survivors: TroopCounts,
+    start: TroopCounts,
+) -> TroopCounts {
+    let arm = |s_val: u32, sv: u32, st: u32| -> u32 {
+        if st == 0 {
+            0
+        } else {
+            u32::try_from(u64::from(s_val) * u64::from(sv) / u64::from(st)).unwrap_or(u32::MAX)
+        }
+    };
+    TroopCounts {
+        infantry: arm(share.infantry, survivors.infantry, start.infantry),
+        archer: arm(share.archer, survivors.archer, start.archer),
+        cavalry: arm(share.cavalry, survivors.cavalry, start.cavalry),
+        siege: arm(share.siege, survivors.siege, start.siege),
+    }
 }
 
 fn troop_power(t: &TroopCounts) -> u64 {
@@ -1286,6 +1390,10 @@ pub struct SimState {
     next_help_id: u64,
     #[serde(default)]
     next_flag_id: u64,
+    #[serde(default)]
+    pub rallies: BTreeMap<u64, Rally>,
+    #[serde(default)]
+    next_rally_id: u64,
 }
 
 impl Default for SimState {
@@ -1328,6 +1436,8 @@ impl SimState {
             world_events: Vec::new(),
             next_help_id: 1,
             next_flag_id: 1,
+            rallies: BTreeMap::new(),
+            next_rally_id: 1,
         };
         sim.seed_commanders(player_id);
         sim.seed_camps();
@@ -1919,6 +2029,244 @@ impl SimState {
         c.forge_equipment(slot, &mut city.resources)
     }
 
+    /// Exchange one resource for another on the Royal Market. Returns the
+    /// amount received after the (VIP-discounted) market fee.
+    pub fn trade_resource(
+        &mut self,
+        player: PlayerId,
+        give: ResourceKind,
+        want: ResourceKind,
+        amount: u64,
+    ) -> Result<u64, TnsError> {
+        if give == want || amount == 0 || amount > 100_000 {
+            return Err(TnsError::InvalidTrade);
+        }
+        let vip_level = self.cities.get(&player).map_or(0, CityState::vip_level);
+        let fee_pct = trade_fee_pct(vip_level);
+        let received = amount
+            .saturating_mul(resource_worth(give))
+            .saturating_mul(100 - fee_pct)
+            / (resource_worth(want) * 100);
+        if received == 0 {
+            return Err(TnsError::InvalidTrade);
+        }
+        let now = self.tick;
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        if now.saturating_sub(city.trade_window_tick) >= TRADE_WINDOW_TICKS {
+            city.trade_window_tick = now;
+            city.trades_used = 0;
+        }
+        if city.trades_used >= TRADE_MAX_PER_WINDOW {
+            return Err(TnsError::TradeLimitReached);
+        }
+        let cap = city.resources.cap(want);
+        if city.resources.amount(want).saturating_add(received) > cap {
+            return Err(TnsError::ResourceCapExceeded {
+                resource: want.key().to_owned(),
+                cap,
+            });
+        }
+        city.resources.spend(give, amount)?;
+        city.resources.add_capped(want, received);
+        city.trades_used = city.trades_used.saturating_add(1);
+        self.notify(player, "trade", "notify.trade_done", received);
+        Ok(received)
+    }
+
+    /// Open an alliance rally against a barbarian camp. One open rally per
+    /// alliance at a time.
+    pub fn start_rally(
+        &mut self,
+        player: PlayerId,
+        from: WorldPos,
+        to: WorldPos,
+    ) -> Result<u64, TnsError> {
+        self.validate_position(from)?;
+        self.validate_position(to)?;
+        if !self.cities.contains_key(&player) {
+            return Err(TnsError::UnknownPlayer(player.0));
+        }
+        let alliance_id = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let (camp_id, camp_troops) = {
+            let camp = self.camp_at(to).ok_or(TnsError::InvalidMarchTarget)?;
+            (camp.id, camp.troops)
+        };
+        let _ = camp_troops;
+        if self.camps.get(&camp_id).is_some_and(Camp::is_defeated) {
+            return Err(TnsError::CampAlreadyCleared);
+        }
+        if self.battles.values().any(|b| b.camp_id == camp_id) {
+            return Err(TnsError::CampUnderAttack);
+        }
+        if self.rallies.values().any(|r| r.alliance_id == alliance_id) {
+            return Err(TnsError::InvalidRally);
+        }
+        let id = self.next_rally_id;
+        self.next_rally_id = self.next_rally_id.saturating_add(1);
+        self.rallies.insert(
+            id,
+            Rally {
+                id,
+                alliance_id,
+                leader: player,
+                from,
+                target: to,
+                camp_id,
+                created_tick: self.tick,
+                expire_tick: self.tick.saturating_add(RALLY_WINDOW_TICKS),
+                joins: Vec::new(),
+            },
+        );
+        Ok(id)
+    }
+
+    /// Pledge troops to an open rally. The troops are escrowed (removed from
+    /// the governor's garrison) until the rally launches or is released.
+    pub fn join_rally(
+        &mut self,
+        player: PlayerId,
+        rally_id: u64,
+        troops: TroopCounts,
+    ) -> Result<(), TnsError> {
+        if troops.is_empty() {
+            return Err(TnsError::InvalidTroops);
+        }
+        let rally = self.rallies.get(&rally_id).ok_or(TnsError::RallyNotFound)?;
+        if self.player_alliances.get(&player).copied() != Some(rally.alliance_id) {
+            return Err(TnsError::NotInAlliance);
+        }
+        if self.tick > rally.expire_tick {
+            return Err(TnsError::RallyNotFound);
+        }
+        let already = rally.joins.iter().any(|j| j.player_id == player);
+        if !already && rally.joins.len() >= RALLY_MAX_JOINS {
+            return Err(TnsError::InvalidRally);
+        }
+        self.cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?
+            .troops
+            .subtract(&troops)?;
+        let rally = self
+            .rallies
+            .get_mut(&rally_id)
+            .ok_or(TnsError::RallyNotFound)?;
+        if let Some(existing) = rally.joins.iter_mut().find(|j| j.player_id == player) {
+            existing.troops.infantry = existing.troops.infantry.saturating_add(troops.infantry);
+            existing.troops.archer = existing.troops.archer.saturating_add(troops.archer);
+            existing.troops.cavalry = existing.troops.cavalry.saturating_add(troops.cavalry);
+            existing.troops.siege = existing.troops.siege.saturating_add(troops.siege);
+        } else {
+            rally.joins.push(RallyJoin {
+                player_id: player,
+                troops,
+            });
+        }
+        Ok(())
+    }
+
+    /// Sum of all pledged troops in one rally.
+    #[must_use]
+    pub fn rally_troops(joins: &[RallyJoin]) -> TroopCounts {
+        let mut total = TroopCounts::default();
+        for join in joins {
+            total.infantry = total.infantry.saturating_add(join.troops.infantry);
+            total.archer = total.archer.saturating_add(join.troops.archer);
+            total.cavalry = total.cavalry.saturating_add(join.troops.cavalry);
+            total.siege = total.siege.saturating_add(join.troops.siege);
+        }
+        total
+    }
+
+    /// Return escrowed rally troops to the governors who pledged them.
+    fn release_rally(&mut self, rally: &Rally) {
+        for join in &rally.joins {
+            if let Some(city) = self.cities.get_mut(&join.player_id) {
+                city.troops.infantry = city.troops.infantry.saturating_add(join.troops.infantry);
+                city.troops.archer = city.troops.archer.saturating_add(join.troops.archer);
+                city.troops.cavalry = city.troops.cavalry.saturating_add(join.troops.cavalry);
+                city.troops.siege = city.troops.siege.saturating_add(join.troops.siege);
+            }
+        }
+    }
+
+    /// Launch an open rally: the leader marches the pooled troops to the camp.
+    pub fn launch_rally(&mut self, player: PlayerId, rally_id: u64) -> Result<u64, TnsError> {
+        let rally = self
+            .rallies
+            .get(&rally_id)
+            .cloned()
+            .ok_or(TnsError::RallyNotFound)?;
+        if rally.leader != player
+            || self.player_alliances.get(&player).copied() != Some(rally.alliance_id)
+        {
+            return Err(TnsError::InvalidRally);
+        }
+        if self.tick > rally.expire_tick {
+            return Err(TnsError::RallyNotFound);
+        }
+        let camp = self
+            .camps
+            .get(&rally.camp_id)
+            .filter(|c| !c.is_defeated())
+            .ok_or(TnsError::CampAlreadyCleared)?;
+        let _ = camp.id;
+        if self.battles.values().any(|b| b.camp_id == rally.camp_id) {
+            return Err(TnsError::CampUnderAttack);
+        }
+        let total = Self::rally_troops(&rally.joins);
+        if total.is_empty() {
+            return Err(TnsError::InvalidRally);
+        }
+        if self.active_march_count(player) >= self.config.max_marches_per_player as usize {
+            return Err(TnsError::MarchLimitReached);
+        }
+        let commander = self.active_commander.get(&player).copied();
+        let speed_base = commander
+            .and_then(|cid| self.commanders.get(&cid))
+            .map_or(5_000, |c| c.derived_stats().3.max(1));
+        let vip_level = self
+            .cities
+            .get(&player)
+            .map_or(0, |c| u64::from(c.vip_level()));
+        let speed_milli = (u64::from(DEFAULT_SPEED_MILLI_TILES_PER_TICK) * speed_base / 5_000)
+            .max(100)
+            .saturating_mul(100 + vip_level)
+            / 100;
+        let id = self.next_march_id;
+        self.next_march_id = self.next_march_id.saturating_add(1);
+        let dist = distance_milli(rally.from, rally.target);
+        let ticks = travel_ticks(dist, speed_milli.max(1) as u32);
+        self.marches.insert(
+            id,
+            March {
+                id,
+                owner: player,
+                from: rally.from,
+                to: rally.target,
+                troops: total,
+                speed_milli_per_tick: speed_milli.min(u64::from(u32::MAX)) as u32,
+                depart_tick: self.tick,
+                arrive_tick: self.tick.saturating_add(ticks),
+                state: MarchState::Outbound,
+                commander,
+                kind: MarchKind::Attack,
+                node_id: None,
+                cargo_kind: None,
+                cargo_amount: 0,
+                rally_shares: rally.joins.clone(),
+            },
+        );
+        self.rallies.remove(&rally_id);
+        Ok(id)
+    }
+
     /// Donate city resources to the alliance merit treasury.
     pub fn donate_alliance(
         &mut self,
@@ -2497,6 +2845,7 @@ impl SimState {
             node_id,
             cargo_kind,
             cargo_amount: 0,
+            rally_shares: Vec::new(),
         };
         self.marches.insert(id, march);
         Ok(id)
@@ -2704,6 +3053,33 @@ impl SimState {
             alliance.help_requests.retain(|req| req.remaining_ticks > 0);
         }
 
+        // --- Alliance rallies: launch as soon as the join window expires ------
+        let expired_rallies: Vec<u64> = self
+            .rallies
+            .values()
+            .filter(|r| r.expire_tick <= now)
+            .map(|r| r.id)
+            .collect();
+        for rally_id in expired_rallies {
+            let Some(rally) = self.rallies.get(&rally_id).cloned() else {
+                continue;
+            };
+            if Self::rally_troops(&rally.joins).is_empty() {
+                self.rallies.remove(&rally_id);
+                continue;
+            }
+            if let Ok(march_id) = self.launch_rally(rally.leader, rally_id) {
+                events.push(SimEvent::MarchDeparted {
+                    march_id,
+                    player_id: rally.leader,
+                    to: rally.target,
+                });
+            } else {
+                self.release_rally(&rally);
+                self.rallies.remove(&rally_id);
+            }
+        }
+
         // --- Marches: returning gather marches reach the city and deliver cargo ---
         let returning_ids: Vec<u64> = self
             .marches
@@ -2879,6 +3255,7 @@ impl SimState {
                         round: 0,
                         max_rounds: 20,
                         started_tick: now,
+                        rally_shares: march.rally_shares.clone(),
                     };
                     self.battles.insert(battle_id, battle);
                     if let Some(m) = self.marches.get_mut(&march_id) {
@@ -2966,20 +3343,42 @@ impl SimState {
                     camp.troops = battle.defender;
                 }
             }
+            // Rally survivors go home to the governors who pledged them, in
+            // proportion to their share; any rounding remainder goes to the
+            // rally leader.
+            let mut leader_share = battle.attacker;
+            for join in &battle.rally_shares {
+                let back = proportional_troops(join.troops, battle.attacker, battle.attacker_start);
+                leader_share.infantry = leader_share.infantry.saturating_sub(back.infantry);
+                leader_share.archer = leader_share.archer.saturating_sub(back.archer);
+                leader_share.cavalry = leader_share.cavalry.saturating_sub(back.cavalry);
+                leader_share.siege = leader_share.siege.saturating_sub(back.siege);
+                if let Some(city) = self.cities.get_mut(&join.player_id) {
+                    city.troops.infantry = city.troops.infantry.saturating_add(back.infantry);
+                    city.troops.archer = city.troops.archer.saturating_add(back.archer);
+                    city.troops.cavalry = city.troops.cavalry.saturating_add(back.cavalry);
+                    city.troops.siege = city.troops.siege.saturating_add(back.siege);
+                }
+            }
             if let Some(city) = self.cities.get_mut(&battle.player_id) {
                 if victory {
                     city.resources.add_capped(ResourceKind::Food, loot_food);
                     city.resources.add_capped(ResourceKind::Gold, loot_gold);
-                    city.troops.infantry = city
-                        .troops
-                        .infantry
-                        .saturating_add(battle.attacker.infantry);
-                    city.troops.archer = city.troops.archer.saturating_add(battle.attacker.archer);
-                    city.troops.cavalry =
-                        city.troops.cavalry.saturating_add(battle.attacker.cavalry);
-                    city.troops.siege = city.troops.siege.saturating_add(battle.attacker.siege);
+                    city.troops.infantry =
+                        city.troops.infantry.saturating_add(leader_share.infantry);
+                    city.troops.archer = city.troops.archer.saturating_add(leader_share.archer);
+                    city.troops.cavalry = city.troops.cavalry.saturating_add(leader_share.cavalry);
+                    city.troops.siege = city.troops.siege.saturating_add(leader_share.siege);
                     city.counters.battles_won = city.counters.battles_won.saturating_add(1);
                     city.vip_points = city.vip_points.saturating_add(20);
+                } else if !battle.rally_shares.is_empty() {
+                    // Defeated or not, the leader keeps the rounding remainder of
+                    // the pooled troops.
+                    city.troops.infantry =
+                        city.troops.infantry.saturating_add(leader_share.infantry);
+                    city.troops.archer = city.troops.archer.saturating_add(leader_share.archer);
+                    city.troops.cavalry = city.troops.cavalry.saturating_add(leader_share.cavalry);
+                    city.troops.siege = city.troops.siege.saturating_add(leader_share.siege);
                 }
             }
             if let Some(march) = self.marches.get_mut(&battle.march_id) {
@@ -3360,6 +3759,39 @@ impl SimState {
                 })
             })
             .collect();
+        let trade_elapsed = self.tick.saturating_sub(city.trade_window_tick);
+        let trade_remaining = if city.trades_used == 0 || trade_elapsed >= TRADE_WINDOW_TICKS {
+            TRADE_WINDOW_TICKS
+        } else {
+            TRADE_WINDOW_TICKS - trade_elapsed
+        };
+        let trade = TradeView {
+            trades_used: city.trades_used,
+            trades_cap: TRADE_MAX_PER_WINDOW,
+            fee_pct: trade_fee_pct(vip_level),
+            window_remaining_ticks: trade_remaining,
+            worth: [
+                resource_worth(ResourceKind::Food),
+                resource_worth(ResourceKind::Wood),
+                resource_worth(ResourceKind::Stone),
+                resource_worth(ResourceKind::Gold),
+            ],
+        };
+        let viewer_alliance = self.player_alliances.get(&player).copied();
+        let rallies: Vec<RallyView> = self
+            .rallies
+            .values()
+            .filter(|r| Some(r.alliance_id) == viewer_alliance)
+            .map(|r| RallyView {
+                id: r.id,
+                alliance_id: r.alliance_id,
+                leader: r.leader,
+                target: r.target,
+                remaining_ticks: r.expire_tick.saturating_sub(self.tick),
+                troops: Self::rally_troops(&r.joins),
+                joins: r.joins.clone(),
+            })
+            .collect();
         Ok(SimSnapshot {
             protocol_version: PROTOCOL_VERSION,
             tick: self.tick,
@@ -3389,6 +3821,8 @@ impl SimState {
             alliance_rankings,
             player_city,
             alliance_flags,
+            trade,
+            rallies,
         })
     }
 }
@@ -3591,6 +4025,10 @@ pub struct SimSnapshot {
     pub alliance_rankings: Vec<AllianceRankingView>,
     pub player_city: PlayerCityView,
     pub alliance_flags: Vec<AllianceFlagView>,
+    #[serde(default)]
+    pub trade: TradeView,
+    #[serde(default)]
+    pub rallies: Vec<RallyView>,
 }
 
 /// Typed client intent carried inside the versioned protocol.
@@ -3667,6 +4105,22 @@ pub enum GameIntent {
     PlantAllianceFlag {
         pos: WorldPos,
     },
+    TradeResource {
+        give: ResourceKind,
+        want: ResourceKind,
+        amount: u64,
+    },
+    StartRally {
+        from: WorldPos,
+        to: WorldPos,
+    },
+    JoinRally {
+        rally: u64,
+        troops: TroopCounts,
+    },
+    LaunchRally {
+        rally: u64,
+    },
 }
 
 impl GameIntent {
@@ -3694,6 +4148,10 @@ impl GameIntent {
             Self::UpgradeAllianceTech { .. } => "upgrade_alliance_tech",
             Self::HelpAlliance { .. } => "help_alliance",
             Self::PlantAllianceFlag { .. } => "plant_alliance_flag",
+            Self::TradeResource { .. } => "trade_resource",
+            Self::StartRally { .. } => "start_rally",
+            Self::JoinRally { .. } => "join_rally",
+            Self::LaunchRally { .. } => "launch_rally",
         }
     }
 }
@@ -3799,6 +4257,22 @@ impl SimState {
             }
             GameIntent::PlantAllianceFlag { pos } => {
                 self.plant_alliance_flag(player, *pos)?;
+                Ok(Vec::new())
+            }
+            GameIntent::TradeResource { give, want, amount } => {
+                self.trade_resource(player, *give, *want, *amount)?;
+                Ok(Vec::new())
+            }
+            GameIntent::StartRally { from, to } => {
+                self.start_rally(player, *from, *to)?;
+                Ok(Vec::new())
+            }
+            GameIntent::JoinRally { rally, troops } => {
+                self.join_rally(player, *rally, *troops)?;
+                Ok(Vec::new())
+            }
+            GameIntent::LaunchRally { rally } => {
+                self.launch_rally(player, *rally)?;
                 Ok(Vec::new())
             }
         }
