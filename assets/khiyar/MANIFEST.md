@@ -103,3 +103,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/border_natural/ — هشت قطعه مرز منحنی طبیعی
 - sprites/city_ground/ — هشت کاشی زمین شهر پیوسته
 - sprites/commander_panel/ — هشت عنصر پرکننده پنل فرمانده
+
+## پاس ۰۸
+- sprites/squads/ — هشت بلوک اسکواد متراکم چندسربازه
+- sprites/city_wall/ — هشت قطعه حلقه دیوار شهر پیوسته
+- sprites/portraits_full/ — چهار پرتره فرمانده تمام‌قاب بدون برش
+- sprites/minimap_border/ — مینی‌مپ نقاشی‌شده، قاب، نوار مرز خوانا، نشان‌ها، قطب‌نما
