@@ -367,9 +367,14 @@ namespace Khiyar
             var art = Img(holder, name + "_art", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
                 new Vector2(diameter, diameter), TexSprite(resourcePath), Color.white, false);
             art.preserveAspect = false;
-            var frame = Img(holder, name + "_ring", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
-                new Vector2(diameter + 6f, diameter + 6f), Ring(96, ringCol, Mathf.Max(3, Mathf.RoundToInt(diameter * 0.075f))), Color.white, false);
+            // The gold ring is a sibling created right after the masked holder: a
+            // child of the holder would be clipped by the circular mask.
+            var ringRt = Node(name + "_ring", parent, anchor, pivot, pos, new Vector2(diameter + 6f, diameter + 6f), rtl);
+            var frame = ringRt.gameObject.AddComponent<Image>();
+            frame.sprite = Ring(96, ringCol, Mathf.Max(3, Mathf.RoundToInt(diameter * 0.075f)));
+            frame.color = Color.white;
             frame.raycastTarget = false;
+            ringRt.SetSiblingIndex(holder.GetSiblingIndex() + 1);
             return art;
         }
     }

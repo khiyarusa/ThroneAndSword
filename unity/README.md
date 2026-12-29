@@ -45,7 +45,7 @@ unity/ThroneAndSword/
 python3 scripts/prepare_unity_project.py
 
 # 2. static gate (runs in CI, no editor needed): layout, LAYOUT-SPEC dimensions,
-#    resources, originals-only, locale parity, 500 MB budget — 143 checks
+#    resources, originals-only, locale parity, 500 MB budget — 156 checks
 python3 scripts/verify_unity_project.py
 
 # 3. compile-check every C# script against the installed Unity 6000.0.64f1
