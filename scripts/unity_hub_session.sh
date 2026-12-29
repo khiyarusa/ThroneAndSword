@@ -53,7 +53,10 @@ start_all() {
     echo $! >> "$RUN/pids"
     sleep 1
     echo "UNITY_HUB_SESSION running (display $DISP, vnc 127.0.0.1:$VNC_PORT, novnc 127.0.0.1:$WS_PORT)"
-    echo "open the protected session URL from PROGRESS (credentials in /root/.unity_hub_session_gate)"
+    local token="" user="" pass=""
+    [[ -f /root/.unity_hub_session_gate ]] && source /root/.unity_hub_session_gate
+    echo "session URL (basic auth user=$user): https://callofdutyz5664.clodhost.com/$token/vnc/vnc.html?path=/$token/ws&autoconnect=true&resize=scale"
+    echo "(the password is in /root/.unity_hub_session_gate; path MUST start with / so noVNC does not double the prefix)"
 }
 
 status_all() {
