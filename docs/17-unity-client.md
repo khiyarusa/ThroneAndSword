@@ -106,7 +106,8 @@ client talks to it).
   centre bottom stays open for the scene.
 - Commander screen (`KhiyarPanels.BuildCommander`): big hero portrait on the left
   third with name/title plate and five stars, top-centre name + level + XP bar,
-  four equal skill cards with icon/name/description/pips, talent tree panel on
+  four equal skill cards with icon/name/description/pips, a star ascension
+  button (`star_upgrade_commander`), talent tree panel on
   the right with four nodes and connectors, six equipment slots in a row with
   levels, big upgrade / talent / equipment buttons, and the commander roster
   strip along the bottom edge.
@@ -123,8 +124,10 @@ client talks to it).
   privileges; city build/training queues with `start_upgrade` and `train_troops`.
   Opened from the HUD right-column buttons or key 5.
 - Chat (`KhiyarChatPanel`): 1040x720 panel with kingdom / alliance tabs, ten
-  message lines, locale phrase buttons and Send emitting `send_chat`; the 640x56
-  HUD chat bar is a button (key 6) and snapshot `chats` fill the thread.
+  message lines, a real `TMP_InputField` (free-text, 200 char limit, Enter sends)
+  plus locale phrase buttons and Send emitting `send_chat`; the 640x56 HUD chat
+  bar is a button (key 6) and snapshot `chats` fill the thread. The draft keeps
+  the logical text (typed or preset) so shaped Persian never leaks into send.
 - Living title menu (`KhiyarMenuPanel`, key-less start screen): dark royal veil
   over a slow cinematic orbit of the real 3D city (citizens, banners, smoke),
   pulsing gold title (`game.title`) + tagline, gold enter button, a one-click row
@@ -239,7 +242,7 @@ Height functions (city plateau blend, river carve, mountain ring, city plateaus 
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198). v24: offline `.alf` activation is closed by Unity; Unity Hub 4.0.4 is installed and `scripts/unity_hub_session.sh` provides a one-session browser desktop for Amin's online Personal activation (screenshot `docs/unity-hub-session.png`) |
 | C# compile of all 22 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 223 checks, assets 14.9 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 225 checks, assets 14.9 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
 | fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{menu,city,map,commander,alliance,court,chat}.png`, motion sequences (menu orbit, city life, map marches) and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 

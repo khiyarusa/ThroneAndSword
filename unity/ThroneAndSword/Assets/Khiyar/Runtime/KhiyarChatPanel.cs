@@ -3,7 +3,7 @@
 // the kingdom and alliance channels and sends real send_chat intents using
 // original preset phrases from the shared locale (the server validates length,
 // membership and rate limits exactly as it does for the Godot client).
-// Free-text keyboard entry is a later pass (see PROGRESS honest list).
+// Free-text keyboard entry uses a TMP_InputField; preset phrases still fill it.
 
 using System.Collections.Generic;
 using TMPro;
@@ -23,7 +23,10 @@ namespace Khiyar
         static readonly List<string> _phrases = new List<string>();
         static readonly List<Image> _phraseButtons = new List<Image>();
         static readonly List<TextMeshProUGUI> _phraseLabels = new List<TextMeshProUGUI>();
-        static TextMeshProUGUI _draft, _status;
+        static TextMeshProUGUI _status;
+        static TMP_InputField _input;
+        static string _draftText = "";
+        static bool _programmatic;
         static Image _kingdomTab, _allianceTab;
 
         static readonly string[] KingdomPhrases = { "chat.seed.kingdom.1", "chat.seed.kingdom.2", "chat.seed.kingdom.3" };
@@ -63,9 +66,28 @@ namespace Khiyar
                 _lines.Add(line);
             }
 
-            // draft + quick phrases
-            _draft = KhiyarUi.Label(panel.transform, "Draft", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(30f, 96f), new Vector2(860f, 36f),
-                "", 19f, KhiyarUi.TextMain, TextAlignmentOptions.Left, _rtl);
+            // free-text input (TMP_InputField) + quick phrases
+            var inputRt = KhiyarUi.Node("ChatInput", panel.transform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(30f, 96f), new Vector2(860f, 44f), _rtl);
+            var inputBg = inputRt.gameObject.AddComponent<Image>();
+            inputBg.sprite = KhiyarUi.Rounded(32, 10, new Color(0.035f, 0.045f, 0.065f, 0.95f),
+                new Color(KhiyarUi.GoldDim.r, KhiyarUi.GoldDim.g, KhiyarUi.GoldDim.b, 0.65f), 2);
+            inputBg.type = Image.Type.Sliced;
+            inputBg.raycastTarget = true;
+            var textArea = KhiyarUi.Stretch("TextArea", inputRt, 14, 5, 14, 5);
+            textArea.gameObject.AddComponent<RectMask2D>();
+            var inputText = KhiyarUi.Label(textArea, "Text", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero,
+                new Vector2(830f, 34f), "", 19f, KhiyarUi.TextMain, TextAlignmentOptions.Left, false);
+            inputText.overflowMode = TextOverflowModes.Truncate;
+            _input = inputRt.gameObject.AddComponent<TMP_InputField>();
+            _input.textViewport = textArea;
+            _input.textComponent = inputText;
+            _input.fontAsset = KhiyarFonts.Body;
+            _input.pointSize = 19;
+            _input.characterLimit = 200;
+            _input.lineType = TMP_InputField.LineType.SingleLine;
+            _input.onValueChanged.AddListener(v => { if (!_programmatic) _draftText = v ?? ""; });
+            _input.onSubmit.AddListener(_ => SendDraft());
             for (int i = 0; i < 3; i++)
             {
                 int idx = i;
@@ -113,13 +135,22 @@ namespace Khiyar
         static void PickPhrase(int idx)
         {
             if (idx < 0 || idx >= _phrases.Count) return;
-            KhiyarUi.SetText(_draft, _phrases[idx]);
+            _draftText = _phrases[idx];
+            if (_input != null)
+            {
+                _programmatic = true;
+                _input.text = _rtl ? KhiyarPersianShaper.Visual(_draftText) : _draftText;
+                _programmatic = false;
+            }
             KhiyarUi.SetText(_status, "");
         }
 
         static void SendDraft()
         {
-            if (string.IsNullOrEmpty(_draft.text))
+            string text = (_draftText ?? "").Trim();
+            if (text.Length == 0 && _input != null && !string.IsNullOrEmpty(_input.text))
+                text = KhiyarLocale.Rtl ? "" : _input.text.Trim();
+            if (text.Length == 0)
             {
                 KhiyarUi.SetText(_status, KhiyarLocale.T("ally.empty_message"));
                 return;
@@ -133,8 +164,15 @@ namespace Khiyar
             {
                 { "type", "send_chat" },
                 { "channel", _channel == 0 ? "kingdom" : "alliance" },
-                { "text", _draft.text },
+                { "text", text },
             });
+            _draftText = "";
+            if (_input != null)
+            {
+                _programmatic = true;
+                _input.text = "";
+                _programmatic = false;
+            }
             KhiyarUi.SetText(_status, KhiyarLocale.T("ally.action_ok"));
         }
 

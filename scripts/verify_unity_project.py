@@ -173,6 +173,8 @@ def main() -> int:
     check("class KhiyarChatPanel" in chat and "send_chat" in chat and "KhiyarChatPanel.Refresh(" in read(RUNTIME / "KhiyarBoot.cs"),
           "chat panel must send send_chat intents and receive snapshot chats")
     check("ally.channel.kingdom" in chat and "ally.channel.alliance" in chat, "chat panel needs kingdom and alliance channels")
+    check("TMP_InputField" in chat and "onSubmit" in chat, "chat panel needs a real free-text input field")
+    check('"star_upgrade_commander"' in panels, "commander screen must emit star_upgrade_commander")
     check("KhiyarChatPanel.Build(this, _root, Rtl)" in hud and "ScreenKind.Chat" in hud,
           "HUD must build the chat panel and open it from the chat bar")
     check("KhiyarChatPanel.Show(" in panels, "screen switching must toggle the chat panel")

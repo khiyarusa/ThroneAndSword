@@ -315,6 +315,12 @@ namespace Khiyar
                     }, _rtl, out _);
             }
 
+            // star ascension (star_upgrade_commander)
+            KhiyarUi.Btn(rt, "CmdStarBtn", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(1348f, 132f),
+                new Vector2(248f, 64f), KhiyarLocale.T("cmd.star_up"), 22f, BtnStyle.Panel,
+                () => { KhiyarAudio.Play("sfx_bell"); Send("star_upgrade_commander", "commander", SelectedCommanderId); }, _rtl, out _,
+                KhiyarUi.TexSprite("ui/commander_star"));
+
             // roster strip along the bottom edge
             var strip = KhiyarUi.PanelBox(rt, "RosterStrip", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(44f, 18f), new Vector2(1832f, 104f), _rtl,
                 new Color(0.05f, 0.065f, 0.09f, 0.92f), KhiyarUi.GoldDim, 14, 2);
