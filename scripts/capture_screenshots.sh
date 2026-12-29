@@ -109,11 +109,11 @@ if [ "$SCREEN_MODE" = "march" ]; then
   # (a shared db left camp 1 defeated for the second focus, so no column was sent).
   for lang in fa en; do
     for focus in city mid; do
-      wait_s="0.55"
-      if [ "$focus" = "mid" ]; then wait_s="1.05"; fi
+      wait_s="0.7"
+      if [ "$focus" = "mid" ]; then wait_s="1.6"; fi
       PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
       DB_PATH="$(mktemp /tmp/tns_march_XXXXXX.sqlite)"
-      "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=200 > /tmp/tns_march_server.log 2>&1 &
+      "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=350 > /tmp/tns_march_server.log 2>&1 &
       SERVER_PID=$!
       for _ in $(seq 1 50); do
         grep -q "TNS_SERVER_READY" /tmp/tns_march_server.log 2>/dev/null && break

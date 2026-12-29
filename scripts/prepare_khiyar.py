@@ -95,6 +95,19 @@ ATLAS_WEAK_ONLY = [
     "ground_market_yard", "ground_lawn", "ground_dirt_yard", "ground_mosaic_plaza",
     "talent_tree_frame", "skill_card_frame", "star_row", "xp_bar",
     "honor_medal", "rank_insignia", "equipment_grid", "panel_bg_pattern",
+    # pass 08 pack (AGENT-SIGNAL v7): dense squad blocks, continuous wall ring
+    # pieces, readable border strips / minimap / compass / world frame. The four
+    # commander_full_* columns ride the atlas too (their joined full-frame
+    # portraits are derived below as commander_full_hero_1..4).
+    "squad_archers", "squad_barbarian_cavalry", "squad_barbarians",
+    "squad_cavalry", "squad_infantry", "squad_royal_guard",
+    "squad_siege", "squad_spearmen",
+    "wall_corner_tower", "wall_curve", "wall_main_gate", "wall_moat_segment",
+    "wall_platform", "wall_segment", "wall_side_gate", "wall_tower_tall",
+    "commander_full_1", "commander_full_2", "commander_full_3", "commander_full_4",
+    "border_strip_crimson", "border_strip_turquoise",
+    "compass_royal", "minimap_army_marker", "minimap_city_marker",
+    "minimap_frame", "minimap_painted", "world_map_frame",
 ]
 
 ATLAS_NAMES = [
@@ -153,35 +166,35 @@ GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
 # ground inside the outer wall line (mirrored in client/scripts/city_view.gd
 # `districts`), so every district is connected by streets/plazas.
 CITY_DISTRICTS = [
-    ("academy", 4.70, -0.10, 0.36),
-    ("library", 6.60, -0.10, 0.36),
-    ("forge", 8.30, -0.10, 0.36),
-    ("archer_tower", 11.00, 1.60, 0.34),
-    ("alliance_hall", 11.00, 3.40, 0.38),
-    ("horse_farm", 11.00, 5.40, 0.38),
-    ("moat_wall", 11.00, 7.60, 0.40),
-    ("stable", 0.30, 5.10, 0.36),
-    ("treasury", 0.10, 6.90, 0.36),
-    ("bathhouse", 0.20, 8.90, 0.36),
-    ("harbor", 2.40, 10.70, 0.38),
-    ("mint", 4.20, 11.00, 0.36),
+    ("academy", 4.30, 3.80, 0.30),
+    ("library", 6.20, 3.30, 0.30),
+    ("forge", 8.40, 3.90, 0.30),
+    ("archer_tower", 8.60, 5.80, 0.30),
+    ("alliance_hall", 7.40, 7.90, 0.32),
+    ("horse_farm", 5.00, 8.40, 0.32),
+    ("moat_wall", 8.20, 8.60, 0.32),
+    ("stable", 2.60, 6.90, 0.30),
+    ("treasury", 4.20, 6.40, 0.30),
+    ("bathhouse", 3.40, 8.60, 0.28),
+    ("harbor", 2.30, 8.00, 0.30),
+    ("mint", 5.20, 6.90, 0.28),
 ]
-CITY_CENTER = (5.5, 5.5)
-CITY_WALL_Q = 6.95  # rounded-square radius of the outer wall line (cells)
+CITY_CENTER = (5.6, 5.6)
+CITY_WALL_Q = 4.0  # rounded-square radius of the wall line (cells), pass 08 compact walled city
 
 CITY_RING_SCENERY = [
-    ("terraced_farms", -0.20, 9.30, 0.54),
-    ("palm_grove", 0.90, 3.20, 0.52),
-    ("watch_hill", 2.40, 0.80, 0.54),
-    ("forest_edge", 7.20, -2.40, 0.30),
-    ("village", 10.60, -0.10, 0.54),
-    ("caravanserai", 12.90, 2.80, 0.54),
-    ("city_road", 14.00, 5.40, 0.56),
-    ("rocky_ridge", 0.40, 11.10, 0.30),
-    ("stone_bridge", 4.40, 14.20, 0.52),
-    ("oasis_large", 14.30, 8.40, 0.30),
-    ("watermill", 2.60, 13.60, 0.54),
-    ("forest_edge", -1.00, 6.60, 0.30),
+    ("terraced_farms", 0.17, 9.21, 0.54),
+    ("palm_grove", 1.21, 3.42, 0.52),
+    ("watch_hill", 2.64, 1.07, 0.54),
+    ("forest_edge", 7.22, -2.09, 0.30),
+    ("village", 10.45, 0.27, 0.54),
+    ("caravanserai", 12.63, 3.01, 0.54),
+    ("city_road", 13.68, 5.50, 0.56),
+    ("rocky_ridge", 0.75, 10.92, 0.30),
+    ("stone_bridge", 4.55, 13.86, 0.52),
+    ("oasis_large", 13.96, 8.36, 0.30),
+    ("watermill", 2.83, 13.30, 0.54),
+    ("forest_edge", -0.68, 6.65, 0.30),
 ]
 # Tiles are drawn 8% larger than the 96x48 cell so each diamond overlaps its
 # neighbours and the transparent antialias rim never shows as a grid seam.
@@ -403,15 +416,15 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     # urban ground with streets and plazas — no grass gaps / vignette islands.
     wall_q = CITY_WALL_Q + n_wall
     inside = 1.0 - _sstep(wall_q - 0.16, wall_q + 0.10, c)
-    plaza = inside * (1.0 - _sstep(2.15, 2.60, adx + ady))
+    plaza = inside * (1.0 - _sstep(1.55, 2.05, adx + ady))
     road_x = (1.0 - _sstep(0.40, 0.58, adx)) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c))
     road_y = (1.0 - _sstep(0.40, 0.58, ady)) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c))
     diag = ((1.0 - _sstep(0.46, 0.70, np.abs(dx - dy)))
             * _sstep(0.75, 1.05, dx) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c)))
     # ring street circling the royal core between the keep quarter and the
     # district belt (links all 12 districts + the radial avenues)
-    ring_road = (1.0 - _sstep(0.26, 0.46, np.abs(c - 4.35)))
-    ring_road2 = (1.0 - _sstep(0.24, 0.44, np.abs(c - 6.25)))
+    ring_road = (1.0 - _sstep(0.26, 0.46, np.abs(c - 2.95)))
+    ring_road2 = (1.0 - _sstep(0.22, 0.40, np.abs(c - 3.82)))
     # plaza pads under each delivered district so every district sits on a
     # paved square (connected to the ring street by the radial spokes)
     district_pads = np.zeros((h, w), dtype=np.float32)
@@ -423,7 +436,7 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     paving = np.clip(inside - plaza - road_in, 0.0, 1.0)
 
     outside = 1.0 - inside
-    gate_road = _sstep(wall_q - 0.2, wall_q + 0.2, dx) * (1.0 - _sstep(0.70, 1.05, np.abs(dx - dy - 0.5))) * (1.0 - _sstep(wall_q + 2.6, wall_q + 3.4, c))
+    gate_road = _sstep(wall_q - 0.2, wall_q + 0.2, dy) * (1.0 - _sstep(0.48, 0.82, np.abs(dx))) * (1.0 - _sstep(wall_q + 2.4, wall_q + 3.2, c))
     # wall strip: packed earth + cast shadow right along the wall line
     ring = (1.0 - _sstep(0.20, 0.42, np.abs(c - (wall_q + 0.30)))) * (1.0 - gate_road)
     country = np.clip(outside - ring - gate_road * outside, 0.0, 1.0)
@@ -850,6 +863,38 @@ def main() -> None:
                 atlas_weak[name] = weak
         elif name in ATLAS_WEAK_ONLY:
             atlas_weak[name] = weak
+
+    # 2b. Pass 08 full-frame commander portraits: Khiyar delivered each 800x800
+    # portrait as two 400px column halves inside commander_full_1..4 (files 1+2
+    # join into the turban king / old vizier pair, files 3+4 into the helmeted
+    # champion / red-veiled heroine pair; top half = hero A/B, bottom = C/D).
+    hero_src = [SRC / f"commander_full_{i}.png" for i in (1, 2, 3, 4)]
+    if all(p.exists() for p in hero_src):
+        cols = [Image.open(p).convert("RGBA") for p in hero_src]
+        hero_specs = [
+            ("commander_full_hero_1", 0, 0, 800),
+            ("commander_full_hero_2", 2, 0, 800),
+            ("commander_full_hero_3", 0, 800, 1600),
+            ("commander_full_hero_4", 2, 800, 1600),
+        ]
+        for hname, ci, y0, y1 in hero_specs:
+            full = Image.new("RGBA", (800, 800), (0, 0, 0, 0))
+            full.paste(cols[ci].crop((0, y0, 400, y1)), (0, 0))
+            full.paste(cols[ci + 1].crop((0, y0, 400, y1)), (400, 0))
+            full.save(DST / (hname + "_full.png"), "PNG", optimize=True)
+            weak_hero = full.resize((360, 360), Image.LANCZOS)
+            weak_hero.save(weak_dir / (hname + ".png"), "PNG", optimize=True)
+            meta["files"][hname] = {
+                "source": "assets/khiyar/commander_full_%d..%d (joined halves)" % (ci + 1, ci + 2),
+                "size": [800, 800],
+                "weak": f"client/assets/khiyar/weak/{hname}.png",
+                "weak_size": [360, 360],
+                "derived": True,
+            }
+            if not ship_full:
+                stale = DST / (hname + "_full.png")
+                if stale.exists():
+                    stale.unlink()
 
     missing = [n for n in ATLAS_NAMES if n not in atlas_full]
     if missing:

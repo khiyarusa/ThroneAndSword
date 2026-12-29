@@ -397,7 +397,7 @@
   "cmd.equip.armor": "زره",
   "cmd.equip.trinket": "طلسم",
   "cmd.equip_level": "درجه %s/%s",
-  "cmd.forge": "ارتقای تجهیزات",
+  "cmd.forge": "ارتقا",
   "cmd.forged": "تجهیزات ارتقا یافت.",
   "cmd.equip_max": "در بالاترین درجه",
   "cmd.equip_hint": "شمشیر: حمله • زره: دفاع و جان • طلسم: سرعت و ظرفیت لشکر",

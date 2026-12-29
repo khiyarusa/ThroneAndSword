@@ -72,7 +72,7 @@ var rtl: bool = true
 var ui_font: Font
 var semi_font: Font
 var zoom: float = 0.92
-var cam_iso: Vector2 = Vector2(0, 312)
+var cam_iso: Vector2 = Vector2(0, 368)
 
 var elapsed: float = 0.0
 var hover_kind: String = ""
@@ -549,45 +549,55 @@ func _draw_object_dest(obj: Dictionary) -> Rect2:
 
 
 func _khiyar_motion_pools() -> void:
-    # City life anchored to the Khiyar city layout: braziers (fx_fire), banners,
-    # chimney smoke, sparkles, birds and dust motes. People/camel walkers await
-    # Khiyar citizen sprites (see PROGRESS KHIYAR ASSET REQUESTS).
+    # City life anchored to the compact walled city (pass 08): braziers (fx_fire),
+    # banners, chimney smoke, sparkles, birds and dust motes; outer-ring hearths
+    # sit on the countryside belt.
     _walkers.clear()
+    # pass 08: real walkers on the ring street and bazaar (delivered life sprites)
+    # — citizens groups, patrolling infantry/spearmen and a mounted guard.
+    var ring_route: Array = [Vector2(5.60, 2.75), Vector2(8.45, 5.60), Vector2(5.60, 8.45), Vector2(2.75, 5.60)]
+    _walkers.append({"sprite": "citizens", "route": [Vector2(5.00, 6.30), Vector2(6.50, 6.30), Vector2(6.90, 7.30), Vector2(5.30, 7.30)], "speed": 0.036, "phase": 0.0, "reverse": false, "scale": 0.30})
+    _walkers.append({"sprite": "citizens", "route": [Vector2(3.00, 7.80), Vector2(4.40, 8.00), Vector2(5.00, 7.00), Vector2(3.40, 6.90)], "speed": 0.030, "phase": 0.45, "reverse": true, "scale": 0.28})
+    _walkers.append({"sprite": "infantry_idle", "route": ring_route, "speed": 0.045, "phase": 0.15, "reverse": false, "scale": 0.25})
+    _walkers.append({"sprite": "spearmen_idle", "route": ring_route, "speed": 0.040, "phase": 0.62, "reverse": true, "scale": 0.25})
+    _walkers.append({"sprite": "cavalry_idle", "route": [Vector2(5.60, 2.55), Vector2(8.65, 5.60), Vector2(5.60, 8.65), Vector2(2.55, 5.60)], "speed": 0.050, "phase": 0.30, "reverse": false, "scale": 0.27})
     _lanterns.clear()
     _motes.clear()
     for i in 18:
         _motes.append({"phase": float(i) * 0.37, "x": 0.08 + float((i * 37) % 84) / 100.0, "y": 0.22 + float((i * 53) % 55) / 100.0, "speed": 0.018 + float(i % 5) * 0.004, "size": 1.6 + float(i % 3) * 0.6})
     _smokes.clear()
-    _smokes.append({"pos": Vector2(5.50, 4.45), "h": 1.35, "phase": 0.2, "size": 1.0})
-    _smokes.append({"pos": Vector2(7.90, 5.65), "h": 0.75, "phase": 1.4, "size": 0.8})
-    _smokes.append({"pos": Vector2(8.10, 2.40), "h": 0.85, "phase": 2.1, "size": 0.85})
+    _smokes.append({"pos": Vector2(5.60, 4.55), "h": 1.35, "phase": 0.2, "size": 1.0})
+    _smokes.append({"pos": Vector2(7.55, 4.95), "h": 0.78, "phase": 1.4, "size": 0.8})
+    _smokes.append({"pos": Vector2(7.50, 2.85), "h": 0.85, "phase": 2.1, "size": 0.85})
     # outer ring life: village hearths, watermill and caravanserai kitchen smoke
-    _smokes.append({"pos": Vector2(12.50, 2.60), "h": 0.55, "phase": 0.6, "size": 0.7})
-    _smokes.append({"pos": Vector2(-0.20, 12.20), "h": 0.48, "phase": 1.9, "size": 0.65})
-    _smokes.append({"pos": Vector2(12.60, 6.60), "h": 0.50, "phase": 2.7, "size": 0.65})
+    _smokes.append({"pos": Vector2(10.45, 0.27), "h": 0.55, "phase": 0.6, "size": 0.7})
+    _smokes.append({"pos": Vector2(2.83, 13.30), "h": 0.48, "phase": 1.9, "size": 0.65})
+    _smokes.append({"pos": Vector2(12.63, 3.01), "h": 0.50, "phase": 2.7, "size": 0.65})
     _torches.clear()
-    _torches.append({"pos": Vector2(9.15, 9.30), "scale": 0.95, "phase": 0.0})
-    _torches.append({"pos": Vector2(10.00, 9.30), "scale": 0.95, "phase": 1.3})
-    _torches.append({"pos": Vector2(5.35, 4.15), "scale": 0.9, "phase": 1.7})
-    _torches.append({"pos": Vector2(10.60, 3.80), "scale": 0.7, "phase": 0.6})
-    _torches.append({"pos": Vector2(3.00, 8.60), "scale": 0.7, "phase": 2.2})
-    _torches.append({"pos": Vector2(7.20, 0.90), "scale": 0.7, "phase": 1.1})
+    # torches flanking the royal main gate, side gate, keep, forge and market
+    _torches.append({"pos": Vector2(5.22, 9.62), "scale": 0.95, "phase": 0.0})
+    _torches.append({"pos": Vector2(5.98, 9.62), "scale": 0.95, "phase": 1.3})
+    _torches.append({"pos": Vector2(5.35, 4.45), "scale": 0.85, "phase": 1.7})
+    _torches.append({"pos": Vector2(9.62, 5.15), "scale": 0.80, "phase": 2.2})
+    _torches.append({"pos": Vector2(9.62, 6.05), "scale": 0.80, "phase": 0.6})
+    _torches.append({"pos": Vector2(2.85, 8.35), "scale": 0.70, "phase": 1.1})
+    _torches.append({"pos": Vector2(8.40, 3.95), "scale": 0.70, "phase": 2.6})
     _banners.clear()
-    _banners.append({"pos": Vector2(5.50, 4.60), "h": 1.90, "size": 1.15, "phase": 0.0})
-    _banners.append({"pos": Vector2(8.10, 2.60), "h": 1.10, "size": 0.72, "phase": 1.8})
-    _banners.append({"pos": Vector2(9.60, 9.60), "h": 1.15, "size": 0.85, "phase": 0.4})
-    _banners.append({"pos": Vector2(3.00, 10.00), "h": 1.00, "size": 0.70, "phase": 2.2})
+    _banners.append({"pos": Vector2(5.60, 4.70), "h": 1.90, "size": 1.15, "phase": 0.0})
+    _banners.append({"pos": Vector2(7.50, 2.85), "h": 1.10, "size": 0.72, "phase": 1.8})
+    _banners.append({"pos": Vector2(5.60, 9.85), "h": 1.15, "size": 0.85, "phase": 0.4})
+    _banners.append({"pos": Vector2(9.85, 5.60), "h": 1.05, "size": 0.72, "phase": 2.2})
     _birds.clear()
     for i in 3:
         _birds.append({"phase": float(i) * 2.2, "speed": 0.05 + float(i) * 0.013, "yoff": 0.16 + float(i) * 0.08, "amp": 0.05})
     _sparkles.clear()
-    _sparkles.append({"pos": Vector2(4.10, 8.10), "kind": "gold", "phase": 1.1})
-    _sparkles.append({"pos": Vector2(2.40, 5.20), "kind": "farm", "phase": 2.0})
-    _sparkles.append({"pos": Vector2(9.20, 7.60), "kind": "stone", "phase": 0.8})
-    # pass-05 ring life: oasis water glints, farm/village/ridge ambience
-    _sparkles.append({"pos": Vector2(8.60, 14.20), "kind": "gold", "phase": 0.3})
-    _sparkles.append({"pos": Vector2(-1.20, 2.40), "kind": "farm", "phase": 1.5})
-    _sparkles.append({"pos": Vector2(-1.90, 6.60), "kind": "stone", "phase": 2.6})
+    _sparkles.append({"pos": Vector2(3.60, 7.70), "kind": "gold", "phase": 1.1})
+    _sparkles.append({"pos": Vector2(2.60, 5.40), "kind": "farm", "phase": 2.0})
+    _sparkles.append({"pos": Vector2(8.30, 7.30), "kind": "stone", "phase": 0.8})
+    # outer-ring life sparkles (oasis water glints, farms, ridge)
+    _sparkles.append({"pos": Vector2(13.96, 8.36), "kind": "gold", "phase": 0.3})
+    _sparkles.append({"pos": Vector2(-0.77, 2.66), "kind": "farm", "phase": 1.5})
+    _sparkles.append({"pos": Vector2(-1.43, 6.65), "kind": "stone", "phase": 2.6})
 
 
 func set_quality_tier(tier: String) -> void:
@@ -596,58 +606,91 @@ func set_quality_tier(tier: String) -> void:
     queue_redraw()
 
 
+func _city_pt(px: float, py: float, k: float) -> Vector2:
+    # Pass 08: compact walled city — interior life/anchors are pulled toward the
+    # walled core (centre 5.6,5.6) while the countryside belt stays outside.
+    return Vector2(5.6 + (px - 5.5) * k, 5.6 + (py - 5.5) * k)
+
+
 func _build_khiyar_layout() -> void:
     # Khiyar royal city set (delivered pack, as-is) on the isometric diamond grid.
-    # Interactive authoritative buildings first.
-    _add_obj("keep", "keep", "khiyar", 5.50, 4.60, 0.70, true, true)
-    _add_obj("farm", "farm", "khiyar", 2.40, 5.20, 0.55, true, true)
-    _add_obj("lumber_mill", "lumber", "khiyar", 5.20, 2.40, 0.55, true, true)
-    _add_obj("quarry", "quarry", "khiyar", 9.20, 7.60, 0.50, true, true)
-    _add_obj("gold_mine", "gold_mine", "khiyar", 4.10, 8.10, 0.55, true, true)
-    _add_obj("barracks", "barracks", "khiyar", 7.90, 5.90, 0.52, true, true)
-    # Royal quarter: temple, warehouse, market, hospital, front gate, wall towers.
-    _add_obj("market", "market", "khiyar", 3.00, 10.10, 0.42, false, false)
-    _add_obj("hospital", "hospital", "khiyar", 6.90, 7.50, 0.42, false, false)
-    _add_obj("temple", "temple", "khiyar", 8.10, 2.60, 0.46, false, false)
-    _add_obj("warehouse", "warehouse", "khiyar", 2.60, 8.00, 0.44, false, false)
-    # Pass 07: the royal gate + 8 perimeter wall towers sit on the outer wall
-    # line (CITY_WALL_Q in prepare_khiyar.py) so the walls ENCLOSE the whole
-    # city (core + district belt) instead of crossing the districts.
-    _add_obj("gate", "gate", "khiyar", 9.40, 9.40, 0.56, false, false)
-    _add_obj("wall_a", "wall_tower", "khiyar", -1.60, 6.60, 0.42, false, false)
-    var wl := _add_obj("wall_b", "wall_tower", "khiyar", 12.60, 2.00, 0.42, false, false)
-    wl["flip"] = true
-    _add_obj("wall_c", "wall_tower", "khiyar", 6.20, -1.60, 0.38, false, false)
-    var wd := _add_obj("wall_d", "wall_tower", "khiyar", 8.40, -1.60, 0.38, false, false)
-    wd["flip"] = true
-    _add_obj("wall_e", "wall_tower", "khiyar", -1.30, 9.00, 0.38, false, false)
-    var wf := _add_obj("wall_f", "wall_tower", "khiyar", 12.60, 6.40, 0.40, false, false)
-    wf["flip"] = true
-    _add_obj("wall_g", "wall_tower", "khiyar", 4.00, 12.40, 0.40, false, false)
-    var wh := _add_obj("wall_h", "wall_tower", "khiyar", 6.60, 11.90, 0.38, false, false)
-    wh["flip"] = true
-    # Pass 06/07: the 12 delivered district buildings ring the royal core on the
-    # continuous paved city ground (same anchors as prepare_khiyar CITY_DISTRICTS:
-    # plaza pads + ring street connect every district; contact shadow per object).
+    # Pass 08: ONE dense walled city — every building sits inside a continuous
+    # wall ring built from the delivered wall_* pieces (corners, segments, main
+    # and side gates, moat wall, platform, tall tower); the city centre is at
+    # tile (5.6, 5.6) with the wall line at 1.6..9.6 on both tile axes.
+    # Interactive authoritative buildings first (compact anchors inside walls).
+    _add_obj("keep", "keep", "khiyar", 5.60, 4.60, 0.62, true, true)
+    _add_obj("farm", "farm", "khiyar", 2.60, 5.40, 0.46, true, true)
+    _add_obj("lumber_mill", "lumber", "khiyar", 4.30, 2.60, 0.46, true, true)
+    _add_obj("quarry", "quarry", "khiyar", 8.30, 7.30, 0.44, true, true)
+    _add_obj("gold_mine", "gold_mine", "khiyar", 3.60, 7.70, 0.46, true, true)
+    _add_obj("barracks", "barracks", "khiyar", 7.60, 4.80, 0.44, true, true)
+    # Royal quarter: temple, warehouse, market, hospital inside the walls.
+    _add_obj("market", "market", "khiyar", 2.80, 8.30, 0.36, false, false)
+    _add_obj("hospital", "hospital", "khiyar", 6.20, 7.60, 0.36, false, false)
+    _add_obj("temple", "temple", "khiyar", 7.50, 2.70, 0.38, false, false)
+    _add_obj("warehouse", "warehouse", "khiyar", 2.80, 3.30, 0.34, false, false)
+    # --- continuous wall ring (pass 08 pack): the delivered wall_* pieces are
+    # assembled on a 1-tile pitch so neighbouring pieces overlap into one
+    # unbroken royal curtain wall around the diamond x/y = 1.6..9.6.
+    # Depth = x + y sorts far walls behind the inner buildings and near walls in
+    # front of them, so the ring always frames the city.
+    var wx0 := 1.60
+    var wx1 := 9.60
+    var wy0 := 1.60
+    var wy1 := 9.60
+    var ws := 0.44
+    var wka := _add_obj("wall_k_a", "wall_corner_tower", "khiyar", wx0, wy0, ws + 0.04, false, false)
+    wka["flip"] = true
+    _add_obj("wall_k_b", "wall_corner_tower", "khiyar", wx1, wy0, ws + 0.04, false, false)
+    var wkd := _add_obj("wall_k_d", "wall_corner_tower", "khiyar", wx0, wy1, ws + 0.04, false, false)
+    wkd["flip"] = true
+    _add_obj("wall_k_c", "wall_tower_tall", "khiyar", wx1, wy1, ws + 0.08, false, false)
+    # far edge, top-right (y = wy0, +x): unflipped wall segments
+    for i in 8:
+        var tx := wx0 + 0.5 + float(i)
+        _add_obj("wall_t_%d" % i, "wall_segment", "khiyar", tx, wy0, ws, false, false)
+    # far edge, top-left (x = wx0, +y): mirrored wall segments
+    for i in 8:
+        var ty := wy0 + 0.5 + float(i)
+        var wl := _add_obj("wall_l_%d" % i, "wall_segment", "khiyar", wx0, ty, ws, false, false)
+        wl["flip"] = true
+    # near edge, front-left (y = wy1, +x): curve, segments, moat wall, royal main gate
+    var edge_pieces: Array = [[2.1, "wall_curve", ws], [3.2, "wall_segment", ws], [4.3, "wall_moat_segment", ws], [6.9, "wall_moat_segment", ws], [8.0, "wall_segment", ws], [9.1, "wall_segment", ws]]
+    for entry in edge_pieces:
+        _add_obj("wall_f_%s" % str(entry[0]), str(entry[1]), "khiyar", float(entry[0]), wy1, float(entry[2]), false, false)
+    _add_obj("gate", "wall_main_gate", "khiyar", 5.60, wy1, ws + 0.08, false, false)
+    # near edge, front-right (x = wx1, +y): mirrored curve, segments, moat + side gate
+    for entry in edge_pieces:
+        var wr := _add_obj("wall_r_%s" % str(entry[0]), str(entry[1]), "khiyar", wx1, float(entry[0]), float(entry[2]), false, false)
+        wr["flip"] = true
+    var wsg := _add_obj("side_gate", "wall_side_gate", "khiyar", wx1, 5.60, ws + 0.08, false, false)
+    wsg["flip"] = true
+    # inner military platform beside the barracks
+    _add_obj("wall_platform_k", "wall_platform", "khiyar", 7.10, 5.90, 0.34, false, false)
+    # Pass 08: the 12 delivered district buildings packed inside the walls on
+    # the paved ring around the royal core (same anchors as prepare_khiyar
+    # CITY_DISTRICTS so streets/plaza pads sit under every district).
     var districts: Array = [
-        ["district_academy", "academy", 4.70, -0.10, 0.36],
-        ["district_library", "library", 6.60, -0.10, 0.36],
-        ["district_forge", "forge", 8.30, -0.10, 0.36],
-        ["district_archery", "archer_tower", 11.00, 1.60, 0.34],
-        ["district_alliance", "alliance_hall", 11.00, 3.40, 0.38],
-        ["district_horses", "horse_farm", 11.00, 5.40, 0.38],
-        ["district_moat", "moat_wall", 11.00, 7.60, 0.40],
-        ["district_stable", "stable", 0.30, 5.10, 0.36],
-        ["district_treasury", "treasury", 0.10, 6.90, 0.36],
-        ["district_bath", "bathhouse", 0.20, 8.90, 0.36],
-        ["district_harbor", "harbor", 2.40, 10.70, 0.38],
-        ["district_mint", "mint", 4.20, 11.00, 0.36],
+        ["district_academy", "academy", 4.30, 3.80, 0.30],
+        ["district_library", "library", 6.20, 3.30, 0.30],
+        ["district_forge", "forge", 8.40, 3.90, 0.30],
+        ["district_archery", "archer_tower", 8.60, 5.80, 0.30],
+        ["district_alliance", "alliance_hall", 7.40, 7.90, 0.32],
+        ["district_horses", "horse_farm", 5.00, 8.40, 0.32],
+        ["district_moat", "moat_wall", 8.20, 8.60, 0.32],
+        ["district_stable", "stable", 2.60, 6.90, 0.30],
+        ["district_treasury", "treasury", 4.20, 6.40, 0.30],
+        ["district_bath", "bathhouse", 3.40, 8.60, 0.28],
+        ["district_harbor", "harbor", 2.30, 8.00, 0.30],
+        ["district_mint", "mint", 5.20, 6.90, 0.28],
     ]
     for di in districts:
         var dobj := _add_obj(str(di[0]), str(di[1]), "khiyar", float(di[2]), float(di[3]), float(di[4]), false, false)
         dobj["district"] = true
     # City life (delivered pass-02 sprites): fountain, statues, lamps, palms,
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
+    # Anchors below are the pass-07 spread, pulled into the walled city (k=0.68).
     var life_list: Array = [
         ["life_fountain", "fountain", 5.95, 6.35, 0.34],
         ["life_statue_a", "lion_statue", 4.35, 6.35, 0.26],
@@ -707,16 +750,6 @@ func _build_khiyar_layout() -> void:
     ]
     # Outer belt of royal greenery around the walls (delivered trees / palm /
     # cypress sprites) so the city sits in a living landscape, not on a board.
-    # Pass 03 outskirts (delivered Khiyar scenery, as-is): terraced farms, palm
-    # grove, watch hill, village, watermill, stone bridge, caravanserai and the
-    # city road frame the walls so the outer ring is dense and alive, not grass.
-    # Pass 05: the full continuous ring around the walls — the 8 pass-03 pieces
-    # plus the pass-04 pack's forest edge, rocky ridge and oasis, each grounded
-    # on a painted soil apron + contact shadow + path (see prepare_khiyar.py
-    # CITY_RING_SCENERY, same anchors) so nothing floats as a cut-out.
-    # Pass 07: ring scenery sits OUTSIDE the outer wall line (same anchors as
-    # prepare_khiyar CITY_RING_SCENERY) so it frames the walled city as
-    # countryside instead of poking through the district belt.
     var outer_scenery: Array = [
         ["life_scene_farms", "terraced_farms", -0.20, 9.30, 0.54],
         ["life_scene_grove", "palm_grove", 0.90, 3.20, 0.52],
@@ -752,9 +785,15 @@ func _build_khiyar_layout() -> void:
         ["life_cypress_h", "cypress", 12.39, 8.31, 0.22],
     ]
     var life_i := 0
-    for li in life_list + outer_scenery + outer_green:
-        var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", float(li[2]), float(li[3]), float(li[4]), false, false)
+    for li in life_list:
+        var lp := _city_pt(float(li[2]), float(li[3]), 0.68)
+        var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", lp.x, lp.y, float(li[4]), false, false)
         lo["phase"] = float(life_i) * 0.73
+        life_i += 1
+    for li in outer_scenery + outer_green:
+        var op := _city_pt(float(li[2]), float(li[3]), 0.95)
+        var oo := _add_obj(str(li[0]), str(li[1]), "khiyar", op.x, op.y, float(li[4]), false, false)
+        oo["phase"] = float(life_i) * 0.73
         life_i += 1
     _apply_building_positions()
     objects.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -774,26 +813,27 @@ func _draw_khiyar_ground_tiles() -> void:
     if tex == null:
         return
     var decals: Array = [
-        # central royal plaza between the keep and the fountain (mosaic)
-        ["ground_mosaic_plaza", 5.60, 5.90, 336.0],
-        # sun plaza in front of the royal gate + the avenue climbing to the keep
-        ["ground_plaza_sun", 8.30, 8.70, 196.0],
-        ["ground_avenue", 8.60, 8.60, 212.0],
-        ["ground_avenue", 7.55, 7.55, 200.0],
-        ["ground_avenue", 6.55, 6.55, 190.0],
-        # ring street around the district belt (four arcs)
-        ["ground_street", 5.50, 0.70, 206.0],
-        ["ground_street", 10.30, 5.10, 206.0],
-        ["ground_street", 0.70, 6.10, 206.0],
-        ["ground_street", 4.90, 10.60, 206.0],
-        # market yard under the bazaar, lawn by the temple, dirt yard by the
-        # quarry, alleys between the district clusters
-        ["ground_market_yard", 3.00, 10.10, 188.0],
-        ["ground_lawn", 7.70, 2.30, 168.0],
-        ["ground_dirt_yard", 9.60, 7.80, 168.0],
-        ["ground_alley", 2.20, 5.10, 132.0],
-        ["ground_alley", 11.05, 3.30, 132.0],
-        ["ground_alley", 4.60, -0.20, 132.0],
+        # royal mosaic plaza between keep and fountain
+        ["ground_mosaic_plaza", 5.60, 5.70, 320.0],
+        # sun plaza inside the main gate + avenue climbing to the keep
+        ["ground_plaza_sun", 5.60, 8.40, 210.0],
+        ["ground_avenue", 5.60, 7.50, 210.0],
+        ["ground_avenue", 5.60, 6.50, 200.0],
+        # ring street around the royal core inside the walled city
+        ["ground_street", 5.60, 2.55, 210.0],
+        ["ground_street", 8.65, 5.60, 210.0],
+        ["ground_street", 5.60, 8.65, 210.0],
+        ["ground_street", 2.55, 5.60, 210.0],
+        # market yard, temple lawn, quarry dirt yard, district alleys
+        ["ground_market_yard", 2.85, 8.30, 156.0],
+        ["ground_lawn", 7.50, 2.75, 150.0],
+        ["ground_dirt_yard", 8.30, 7.30, 150.0],
+        ["ground_alley", 4.30, 3.80, 116.0],
+        ["ground_alley", 6.20, 3.30, 116.0],
+        ["ground_alley", 8.40, 3.90, 116.0],
+        ["ground_alley", 2.60, 6.90, 116.0],
+        ["ground_alley", 4.20, 6.40, 116.0],
+        ["ground_alley", 7.40, 7.90, 116.0],
     ]
     for d in decals:
         var spr := str(d[0])
@@ -842,7 +882,12 @@ func _draw_khiyar_obj(obj: Dictionary, center: Vector2) -> void:
         elif kind == "life_cart":
             base += Vector2(sin(elapsed * 0.16 + phase) * 22.0, 0.0) * zoom
         base.y -= absf(sin(elapsed * 1.7 + phase)) * 1.2 * zoom
-    _draw_khiyar_shadow(base, ns.x * eff * (0.92 if not is_life else 0.66), 0.42 if not is_life else 0.26)
+    var is_wall_piece := kind.begins_with("wall_") or kind == "gate" or kind == "side_gate"
+    if is_wall_piece:
+        # walls stand on their own stone base — a faint contact shadow only
+        _draw_khiyar_shadow(base, ns.x * eff * 0.74, 0.18)
+    else:
+        _draw_khiyar_shadow(base, ns.x * eff * (0.92 if not is_life else 0.66), 0.42 if not is_life else 0.26)
     if is_life and (kind.begins_with("life_palm") or kind.begins_with("life_cypress") or kind.begins_with("life_bunting") or kind.begins_with("life_tree")):
         var sway := sin(elapsed * 1.25 + phase) * (0.03 if kind.begins_with("life_bunting") else 0.012)
         draw_set_transform(base, sway, Vector2.ONE)
@@ -1188,31 +1233,43 @@ func _draw_building_state(kind: String, center: Vector2) -> void:
     draw_rect(Rect2(bar_pos, Vector2(bar_w, 7.0 * zoom)), Color(0.86, 0.68, 0.28, 0.7), false, 1.2 * zoom)
 
 
-func _label_text(kind: String) -> String:
-    var text := _s("sim.building_" + str(kind))
-    return "%s • %s %s" % [text, _s("sim.level"), _fmt_small(int(building_states[kind].get("level", 1)))]
+func _label_rect_free(rect: Rect2, placed: Array) -> bool:
+    if rect.position.x < 6.0 or rect.end.x > size.x - 6.0 or rect.position.y < 8.0 or rect.end.y > size.y - 118.0:
+        return false
+    for pr in placed:
+        if rect.grow(2.5).intersects(pr):
+            return false
+    return true
+
+
+func _label_candidates(c: Vector2, w: float, y0: float) -> Array:
+    var out: Array = []
+    for dy in [0.0, 14.0, 28.0, 42.0, 56.0]:
+        out.append(Vector2(0.0, y0 + dy))
+        for nx in [0.52, 0.86, 1.22]:
+            out.append(Vector2(w * nx + 8.0 * nx, y0 + dy))
+            out.append(Vector2(-(w * nx + 8.0 * nx), y0 + dy))
+    return out
 
 
 func _layout_labels() -> void:
     _label_layout.clear()
     if ui_font == null or building_objects.is_empty():
         return
-    # De-overlap name plates: selected building first, then the rest in screen order.
-    # Try below the building, then above, then lower; hide if no clean slot exists.
+    # Pass 08: a small NAME-ONLY label sits BELOW (or beside) each building base on
+    # the ground, with the level as a compact circular badge beside the name —
+    # never a wide plate laid across the roof. Placement searches directly below
+    # first, then stacks down and steps sideways so close clusters stay readable.
     var items: Array = []
     for kind in building_objects.keys():
-        if not building_states.has(kind):
-            continue
         var obj: Dictionary = building_objects[kind]
-        var c := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
-        if str(obj.get("source", "")) == "khiyar":
-            var keff: float = float(obj["scale"]) * zoom
-            var kns := KhiyarAssets.natural_size(str(obj["sprite"]), false)
-            c.y -= kns.y * keff * 0.80
-        var label := _label_text(str(kind))
-        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-        var ys := str(obj.get("source", "")) == "khiyar"
-        items.append({"kind": str(kind), "c": c, "label": label, "w": maxf(74.0, tw + 12.0), "above": ys})
+        var base := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        base += Vector2(0.0, 10.0 * zoom)
+        var label := _s("sim.building_" + str(kind))
+        var lvl := int(building_states.get(str(kind), {}).get("level", 1))
+        var fs := 11
+        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+        items.append({"kind": str(kind), "c": base, "label": label, "w": maxf(40.0, tw + 24.0), "fs": fs, "h": 15.0, "lvl": lvl, "y0": 18.0})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -1220,29 +1277,20 @@ func _layout_labels() -> void:
             return false
         return float(a["c"].y) < float(b["c"].y))
     var placed: Array = []
-    var cands: Array = [-96.0, -68.0, -128.0, 16.0, -44.0]
-    var khiyar_cands: Array = [-6.0, -24.0, 10.0, -46.0]
     for it in items:
         var c: Vector2 = it["c"]
         var w: float = float(it["w"])
-        var ph := 17.0
-        var use_cands: Array = khiyar_cands if bool(it.get("above", false)) else cands
-        for off in use_cands:
-            var plate_y := c.y + float(off) * zoom
-            var rect := Rect2(c.x - w * 0.5, plate_y - 11.0, w, ph)
-            if rect.position.x < 4.0 or rect.end.x > 1276.0 or rect.position.y < 4.0 or rect.end.y > 650.0:
-                continue
-            var clash := false
-            for pr in placed:
-                if rect.grow(3.0).intersects(pr):
-                    clash = true
-                    break
-            if not clash:
-                placed.append(rect)
-                _label_layout[str(it["kind"])] = {"rect": rect, "plate_y": plate_y, "w": w}
+        var hh: float = float(it["h"])
+        var y0: float = float(it["y0"])
+        var chosen := Rect2(c.x - w * 0.5, c.y + y0 - hh, w, hh + 4.0)
+        for off in _label_candidates(c, w, y0):
+            var rect := Rect2(c.x + off.x - w * 0.5, c.y + off.y - hh, w, hh + 4.0)
+            if _label_rect_free(rect, placed):
+                chosen = rect
                 break
-    # Pass 07: compact labels for the 12 delivered district buildings, placed
-    # after the core building plates (they yield to the interactive buildings).
+        placed.append(chosen)
+        _label_layout[str(it["kind"])] = {"rect": chosen, "label": it["label"], "fs": int(it["fs"]), "w": w, "badge": true, "lvl": int(it["lvl"])}
+    # district labels: name only, small, below the building, after the core labels
     for obj in objects:
         if not bool(obj.get("district", false)):
             continue
@@ -1250,26 +1298,16 @@ func _layout_labels() -> void:
         var dlabel := _s("sim.building_" + dkind)
         if dlabel == "" or dlabel == ("sim.building_" + dkind):
             continue
-        var dcen := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
-        var dns := KhiyarAssets.natural_size(str(obj["sprite"]), false)
-        var deff: float = float(obj["scale"]) * zoom
-        dcen.y -= dns.y * deff * 0.84
-        var dw := maxf(56.0, ui_font.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0)
-        for off in [-8.0, -22.0, 8.0, -36.0, 18.0]:
-            var dpy := dcen.y + float(off) * zoom
-            var drect := Rect2(dcen.x - dw * 0.5, dpy - 9.0, dw, 13.0)
-            if drect.position.x < 6.0 or drect.end.x > 1274.0 or drect.position.y < 8.0 or drect.end.y > 584.0:
-                continue
-            var dclash := false
-            for pr in placed:
-                if drect.grow(2.0).intersects(pr):
-                    dclash = true
-                    break
-            if dclash:
-                continue
-            placed.append(drect)
-            _label_layout[dkind] = {"rect": drect, "plate_y": dpy, "w": dw, "small": true}
-            break
+        var dbase := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"]))) + Vector2(0.0, 10.0 * zoom)
+        var dw := maxf(34.0, ui_font.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0)
+        var dchosen := Rect2(dbase.x - dw * 0.5, dbase.y + 16.0 - 13.0, dw, 16.0)
+        for off in _label_candidates(dbase, dw, 16.0):
+            var drect := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 13.0, dw, 16.0)
+            if _label_rect_free(drect, placed):
+                dchosen = drect
+                break
+        placed.append(dchosen)
+        _label_layout[dkind] = {"rect": dchosen, "label": dlabel, "fs": 10, "w": dw, "badge": false, "lvl": 1}
 
 
 func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
@@ -1279,26 +1317,21 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
         return
     var lay: Dictionary = _label_layout[kind]
     var rect: Rect2 = lay["rect"]
-    var plate_y: float = float(lay["plate_y"])
-    var w: float = float(lay["w"])
-    var x := rect.position.x
-    var small := bool(lay.get("small", false))
-    var label := _s("sim.building_" + kind) if small else _label_text(kind)
-    var col := Color(1.0, 0.88, 0.52, 1.0) if highlight else (Color(0.93, 0.86, 0.70, 0.92) if small else Color(0.95, 0.88, 0.72, 0.96))
-    var plate_tex: Texture2D = KhiyarAssets.ui9_texture("label_plate") if _khiyar_mode else null
-    if plate_tex != null:
-        # Khiyar name plate (navy hex): compact plate sized to the label
-        # (interior = 66% of plate width so the pointed end stays clear of text).
-        var pw := ((w + 9.0) / 0.656) if not small else ((w + 7.0) / 0.656)
-        var ph := 30.0 if not small else 24.0
-        var prect := Rect2(x - pw * 0.2083, plate_y - (19.0 if not small else 15.0), pw, ph)
-        var ptint := Color(1.22, 1.10, 0.94, 1.0) if highlight else (Color(0.84, 0.80, 0.72, 0.94) if small else Color(1, 1, 1, 1))
-        draw_texture_rect(plate_tex, prect, false, ptint)
-    else:
-        draw_rect(Rect2(x - 2.0, plate_y - 13.0, w + 4.0, 19.0), Color(0.86, 0.68, 0.28, 0.92 if highlight else 0.72), true)
-        draw_rect(Rect2(x, plate_y - 11.0, w, 15.0), Color(0.035, 0.070, 0.135, 0.88), true)
-        draw_rect(Rect2(x + 2.0, plate_y - 9.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.28), true)
-    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + (1.0 if not small else 0.0)), label, HORIZONTAL_ALIGNMENT_CENTER, w, (11 if not small else 10), col)
+    var text: String = str(lay["label"])
+    var fs: int = int(lay["fs"])
+    var has_badge := bool(lay.get("badge", false))
+    var col := Color(1.0, 0.92, 0.58, 1.0) if highlight else Color(0.99, 0.95, 0.85, 1.0)
+    var f2 := semi_font if semi_font != null else ui_font
+    # tight soft backing sized exactly to the name — reads as a ground caption,
+    # never a plate over the roof
+    var bw := rect.size.x - (17.0 if has_badge else 0.0)
+    draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, bw, rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.66 if highlight else 0.50), true)
+    draw_string(f2, Vector2(rect.position.x + 4.0, rect.position.y + rect.size.y - 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, bw - 4.0, fs, col)
+    if has_badge:
+        # compact circular level badge beside the name
+        var bc := Vector2(rect.end.x - 8.5, rect.position.y + rect.size.y * 0.5 + 1.0)
+        draw_circle(bc, 7.6, Color(0.96, 0.80, 0.34, 0.98))
+        draw_string(f2, Vector2(bc.x - 6.0, bc.y + 3.6), _fmt_small(int(lay.get("lvl", 1))), HORIZONTAL_ALIGNMENT_CENTER, 12.0, 9, Color(0.16, 0.09, 0.04, 1.0))
 
 
 func _fmt_small(v: int) -> String:
@@ -1337,6 +1370,15 @@ func _draw_walkers() -> void:
         var p := _route_pos(route, t)
         var center := tile_to_screen(p)
         var bob := absf(sin(elapsed * 9.0 + float(w["phase"]) * 5.0)) * 1.6 * zoom
+        var kw_spr := str(w["sprite"])
+        if _khiyar_mode:
+            var kw_ns := KhiyarAssets.natural_size(kw_spr, false)
+            if kw_ns.x <= 0.0:
+                continue
+            var kw_sc: float = float(w.get("scale", 0.30)) * zoom
+            _draw_khiyar_shadow(center + Vector2(0.0, 5.0 * zoom), kw_ns.x * kw_sc * 0.72, 0.24)
+            KhiyarAssets.draw_sprite(self, kw_spr, center + Vector2(0.0, 5.0 * zoom - bob), kw_ns.x * kw_sc, _khiyar_weak, bool(w.get("reverse", false)), Color(1, 1, 1, 1), Vector2(0.5, 1.0))
+            continue
         var scale_f := 0.88 * zoom if str(w["sprite"]) != "camel" else 0.82 * zoom
         var dest := _sprite_dest(center - Vector2(0, bob), str(w["sprite"]), scale_f / zoom)
         if dest.end.x < -10.0 or dest.position.x > size.x + 10.0 or dest.end.y < -10.0 or dest.position.y > size.y + 10.0:

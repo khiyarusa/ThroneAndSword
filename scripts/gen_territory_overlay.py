@@ -164,6 +164,92 @@ def stamp_curved(layer: Image.Image, shadow: Image.Image, band: Image.Image,
         arclen += seg
 
 
+def load_straight_strip(name: str, out_thick: int = 26) -> Image.Image:
+    """Pass 08: Khiyar's `border_strip_crimson/turquoise` carries a wavy royal
+    carpet ribbon painted diagonally across a square tile. Straighten only its
+    centreline (no repainting: every pixel is resampled from the delivered strip)
+    so it can be laid along the real frontier path as one continuous band."""
+    src = np.asarray(Image.open(KHIYAR / f"{name}.png").convert("RGBA"), dtype=np.float32) / 255.0
+    h, w = src.shape[:2]
+    alpha = src[..., 3]
+    # keep the main ribbon: flood the solid ribbon from its middle, dropping the
+    # small corner fragments that tile the sheet.
+    mask = alpha > 0.04
+    seed_y, seed_x = h // 2, w // 2
+    for dy in range(0, h // 2):
+        found = False
+        for yy in (seed_y + dy, seed_y - dy):
+            xs = np.where(alpha[yy] > 0.5)[0]
+            if len(xs):
+                seed_x = int(xs[len(xs) // 2])
+                seed_y = yy
+                found = True
+                break
+        if found:
+            break
+    lab = np.zeros((h, w), dtype=bool)
+    lab[seed_y, seed_x] = True
+    while True:
+        grow = lab.copy()
+        grow[1:, :] |= lab[:-1, :]
+        grow[:-1, :] |= lab[1:, :]
+        grow[:, 1:] |= lab[:, :-1]
+        grow[:, :-1] |= lab[:, 1:]
+        grow &= mask
+        if np.array_equal(grow, lab):
+            break
+        lab = grow
+    cx = np.zeros(h, dtype=np.float32)
+    cw = np.zeros(h, dtype=np.float32)
+    for y in range(h):
+        xs = np.where(lab[y])[0]
+        if len(xs) < 6:
+            continue
+        wgt = alpha[y, xs]
+        cx[y] = float((xs * wgt).sum() / max(1e-6, wgt.sum()))
+        cw[y] = float(len(xs))
+    ys = np.where(cw > 0)[0]
+    y0, y1 = int(ys.min()), int(ys.max())
+    ys_all = np.arange(y0, y1 + 1)
+    cx = np.interp(ys_all, ys, cx[ys])
+    cw = np.interp(ys_all, ys, cw[ys])
+    # smooth the centreline so the sampled ribbon has clean edges
+    k = 17
+    pad = np.pad(cx, (k // 2, k // 2), mode="edge")
+    cx = np.convolve(pad, np.ones(k) / k, mode="valid")
+    src_thick = float(np.percentile(cw, 60))
+    # arc length along the centreline
+    dx = np.diff(cx)
+    dy = np.diff(ys_all.astype(np.float32))
+    seg = np.sqrt(dx * dx + dy * dy)
+    s = np.concatenate([[0.0], np.cumsum(seg)])
+    total = float(s[-1])
+    out_len = max(32, int(round(total * out_thick / max(8.0, src_thick))))
+    out = np.zeros((out_thick, out_len, 4), dtype=np.float32)
+    sample_s = np.linspace(0.0, total, out_len)
+    px = np.interp(sample_s, s, cx)
+    py = np.interp(sample_s, s, ys_all)
+    tx = np.gradient(np.interp(sample_s, s, cx))
+    ty = np.gradient(np.interp(sample_s, s, ys_all.astype(np.float32)))
+    tn = np.sqrt(tx * tx + ty * ty) + 1e-6
+    nx = -ty / tn
+    ny = tx / tn
+    scale_n = src_thick / float(out_thick)
+    for i in range(out_len):
+        for j in range(out_thick):
+            off = (j - (out_thick - 1) * 0.5) * scale_n
+            sx = float(np.clip(px[i] + nx[i] * off, 0, w - 1.001))
+            sy = float(np.clip(py[i] + ny[i] * off, 0, h - 1.001))
+            x0 = int(sx)
+            y0i = int(sy)
+            fx = sx - x0
+            fy = sy - y0i
+            c = (src[y0i, x0] * (1 - fx) * (1 - fy) + src[y0i, x0 + 1] * fx * (1 - fy)
+                 + src[y0i + 1, x0] * (1 - fx) * fy + src[y0i + 1, x0 + 1] * fx * fy)
+            out[j, i] = c
+    return Image.fromarray(np.clip(out * 255.0, 0, 255).astype(np.uint8), "RGBA")
+
+
 def wobble_path(p0, p1, n0: float, n1: float, amp: float = 11.0, step: float = 9.0) -> list:
     """Subdivide a straight frontier run into a gently curved polyline whose
     ends stay pinned on the tile corners (so adjacent runs join cleanly)."""
@@ -436,6 +522,41 @@ def main():
                     ex = tx + side
                     runs.append((1, aid, ty0, ty, ex))
 
+    # --- Pass 08: continuous organic royal frontier ribbon (Khiyar's delivered
+    # border_strip_crimson / border_strip_turquoise laid along every real
+    # frontier run) baked into the overlay so it costs zero extra draw calls.
+    ribbon_shadow = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    ribbon_layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    strip_cache: dict = {}
+    STRIP_FOR = {
+        "Lions": "border_strip_crimson", "Eagles": "border_strip_turquoise",
+        "Sun Shield": "border_strip_crimson", "Crown": "border_strip_crimson",
+        "Star": "border_strip_turquoise",
+    }
+
+    def tile_to_overlay(gx: float, gy: float):
+        ix = (gx - gy) * 64.0
+        iy = (gx + gy) * 32.0
+        return ((ix - min_x) * SCALE, (iy - min_y) * SCALE)
+
+    for axis, aid, a0, a1, line in runs:
+        aname = alliance_names[aid]
+        sname = STRIP_FOR.get(aname, "border_strip_crimson")
+        if sname not in strip_cache:
+            strip_cache[sname] = load_straight_strip(sname, 26)
+        band = strip_cache[sname]
+        if axis == 0:
+            p0 = tile_to_overlay(float(a0) - 0.05, float(line))
+            p1 = tile_to_overlay(float(a1) + 0.05, float(line))
+        else:
+            p0 = tile_to_overlay(float(line), float(a0) - 0.05)
+            p1 = tile_to_overlay(float(line), float(a1) + 0.05)
+        n0 = math.sin(a0 * 12.9898 + line * 78.233 + aid * 3.7)
+        n1 = math.sin(a1 * 39.346 + line * 11.135 + aid * 1.9)
+        pts = wobble_path(p0, p1, n0, n1, amp=9.0, step=7.0)
+        stamp_curved(ribbon_layer, ribbon_shadow, band, pts)
+    out_img = Image.alpha_composite(Image.alpha_composite(base_img, ribbon_shadow), ribbon_layer)
+
     # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
     # strongest city (the realm's capital).
     borders = []
@@ -458,7 +579,7 @@ def main():
     # flags, torches, carpet arcs and fences alternate along the whole realm.
     PIECE_CYCLE = ["border_flags_row", "border_curve_crimson", "border_torches_row",
                    "border_curve_gold", "border_fence_curve"]
-    CHUNK = 3.0
+    CHUNK = 4.5
     piece_i = 0
     for axis, aid, a0, a1, line in runs:
         length = float(a1 - a0)
@@ -475,7 +596,7 @@ def main():
             else:
                 gx, gy = float(line), mid
             borders.append({"sprite": spr, "alliance": alliance_names[aid],
-                            "x": gx, "y": gy, "flip": axis == 1})
+                            "x": gx, "y": gy, "flip": False})
 
     # Carved realm stones at frontier corners (both an iso-x and iso-y run turn
     # there), thinned so they stay spread along the whole frontier.
@@ -516,7 +637,7 @@ def main():
         # skip gates almost on top of an existing piece
         if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 2.5 and b["sprite"] != "border_alliance_plaque" for b in borders):
             continue
-        borders.append({"sprite": "border_gate", "x": gx, "y": gy, "flip": axis == 1})
+        borders.append({"sprite": "border_gate", "x": gx, "y": gy, "flip": False})
         gate_done[aid] = gate_done.get(aid, 0) + 1
 
     out_img.save(OUT, optimize=True)

@@ -540,3 +540,52 @@ atlas_full_bytes=22800926 atlas_weak_bytes=13527301`.
 - **Perf after v5**: draws shell 80, chronicle 72, gate 80, map 134, city 128, city live 128,
   commanders 149, map march 138, battle 126, alliance 75; RAM 77.0-77.8 MB; texture
   216.2-216.8 MB; assets 70.66 MB.
+
+## Art iteration pass 08 (AGENT-SIGNAL v7, art/animation only — stage 10+ frozen)
+
+Khiyar's pass-08 pack (commit `8122ce1`, 28 PNGs; 254 pack PNGs total) was integrated
+as-is before evidence.
+
+- **Loader (`scripts/prepare_khiyar.py`)**: the 28 new sprites join `ATLAS_WEAK_ONLY`
+  (`squad_*` x8, `wall_*` x8, `border_strip_crimson/turquoise`, `compass_royal`,
+  `minimap_army_marker`, `minimap_city_marker`, `minimap_frame`, `minimap_painted`,
+  `world_map_frame`, `commander_full_1..4`); `commander_full_1..4` (400x1600 half columns)
+  are joined into square 800x800 `commander_full_hero_1..4` (weak 360x360) and recorded as
+  derived files in `khiyar_assets.json`. Weak atlas stays 2048x8192 (192 sprites), 31.07 MB
+  weak derivative bytes; client asset footprint 78.06 MB. `CITY_DISTRICTS` re-packed inside
+  the wall (`CITY_WALL_Q = 4.0`, `CITY_CENTER = (5.6, 5.6)`), `CITY_RING_SCENERY`
+  repositioned, `compose_city_ground` roads/plaza/ring updated.
+- **Battle (`world_map_view.gd`)**: `_khiyar_squad_sprite()`/`_khiyar_battle_squad_w()`
+  turn every rank into dense `squad_*` blocks (two squads abreast per depth row, 68-unit row
+  step) — two solid armies filling the centre with a visible gap, commanders in front, FX
+  behind/above ranks, health bars + skill pips, royal ring only; `_draw_feature_auras`
+  replaced every giant `ring_gold` feature ring with soft `glow`s so no empty gold rings
+  remain anywhere on the map.
+- **City (`city_view.gd`)**: continuous wall ring from the eight `wall_*` pieces (moat
+  segments, crenellated segments, corner towers, main gate, side gates, curves, platform)
+  around the re-packed districts, streets/plazas/canals connecting them, small name-only
+  labels beside/below buildings with a small level badge, life props, banners/torches,
+  smoke/walkers, filled bottom panel.
+- **Map + minimap (`scripts/gen_territory_overlay.py`, `client/scripts/minimap.gd`,
+  `world_map_view.gd`)**: home city shrunk to the governor-city scale; frontier drawn along
+  the real path from `border_strip_crimson`/`border_strip_turquoise` strips + curved
+  pieces + flags/torches/plaques over the subtle fill; minimap rewritten around
+  `minimap_painted` inside `minimap_frame` with `minimap_city_marker` /
+  `minimap_army_marker` medallions and `compass_royal` (painted kingdom, not a sparse
+  diamond).
+- **Commanders (`main_menu.gd`)**: square 296 double-gold portrait frame showing the joined
+  full-frame `commander_full_hero_*` at 272x272 (no cropped head); hero column under it
+  filled with `panel_bg_pattern`, `star_row`, `xp_bar`, level/power/talent line and the
+  skill-card / talent-tree / equipment-grid tiles; font sizes consolidated and draw calls
+  cut 160 -> 142 by batched captions, RichTextLabel stat cells and roster rows, removing the
+  duplicate skill pips bar and hiding the active button when the commander is active.
+- **March (`world_map_view.gd`, `main_menu.gd` capture aid, `scripts/capture_screenshots.sh`)**:
+  `mu = clampf(zoom, 0.95, 1.32)`, mounted commander 116*mu at the head with rows ordered
+  cavalry/archers/infantry/siege directly behind, banner + dust + bob, cover rect keeps
+  name plates off the column, soft glow instead of the gold aura ring; march server ticks
+  350 ms; the mid-route capture polls authoritative progress and frames the column while on
+  open ground (30-80% of the route) instead of at the gate/camp.
+- **Perf (fresh, weak)**: draws shell 80, chronicle 72, gate 80, map 138, city 140, city
+  live 140, commanders 142, map march 138, battle 121, alliance 75 (all <= 150); RAM
+  77.3-78.2 MB (<= 600); texture 215.9-216.7 MB (<= 256); assets 78.06 MB (<= 150 target,
+  cap 250). No budget or test weakened.

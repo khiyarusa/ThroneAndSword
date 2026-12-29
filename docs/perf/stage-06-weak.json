@@ -1,13 +1,13 @@
 {
-  "draw_calls": 149.0,
-  "elapsed_ms": 3597.524,
-  "fps_avg": 33.3953094618095,
-  "frame_time_ms_avg": 29.944325,
-  "frame_time_ms_p50": 30.0,
+  "draw_calls": 142.0,
+  "elapsed_ms": 3660.547,
+  "fps_avg": 32.8837638807385,
+  "frame_time_ms_avg": 30.4101441558442,
+  "frame_time_ms_p50": 29.041,
   "frame_time_ms_p95": 33.3333333333333,
   "locale": "fa",
   "node_count": 739.0,
-  "object_count": 3455.0,
+  "object_count": 3489.0,
   "profile": "weak",
   "renderer": "gl_compatibility",
   "resolution": [
@@ -16,8 +16,8 @@
   ],
   "samples": 120,
   "stage": "stage-06",
-  "static_memory_max_mb": 143.26945400238,
-  "static_memory_mb": 77.5485687255859,
-  "texture_memory_mb": 216.791326522827,
-  "video_memory_mb": 223.074094772339
+  "static_memory_max_mb": 145.827924728394,
+  "static_memory_mb": 78.1297521591187,
+  "texture_memory_mb": 216.397613525391,
+  "video_memory_mb": 222.707527160645
 }
