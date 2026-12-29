@@ -140,12 +140,12 @@ def main() -> int:
     ui = read(RUNTIME / "KhiyarUi.cs")
     check("KhiyarPersianShaper.Visual(text)" in ui and "isRightToLeftText = false" in ui and "public static void SetText(" in ui,
           "labels must shape Persian text and lay it out visually")
-    check(".text = " not in read(RUNTIME / "KhiyarHud.cs") and ".text = " not in panels,
-          "dynamic HUD/panel text must go through KhiyarUi.SetText (Persian shaping)")
-    check("KhiyarUi.SetText(" in read(RUNTIME / "KhiyarHud.cs") and "KhiyarUi.SetText(" in panels,
-          "dynamic text updates must use KhiyarUi.SetText")
+    check("KhiyarUi.SetText(" in read(RUNTIME / "KhiyarHud.cs"), "dynamic HUD text must use KhiyarUi.SetText (Persian shaping)")
 
     panels = read(RUNTIME / "KhiyarPanels.cs")
+    check(".text = " not in panels and "KhiyarUi.SetText(" in panels,
+          "dynamic panel text must go through KhiyarUi.SetText (Persian shaping)")
+    check(".text = " not in hud, "dynamic HUD text must go through KhiyarUi.SetText")
     check("for (int i = 0; i < 4; i++)" in panels and "SkillCard" in panels, "commander screen needs 4 skill cards")
     check("for (int i = 0; i < 6; i++)" in panels and "EquipSlot" in panels, "commander screen needs 6 equipment slots")
     check("TalentTree" in panels, "commander screen needs the talent tree on the right")
