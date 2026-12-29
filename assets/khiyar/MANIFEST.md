@@ -129,3 +129,10 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/music_celebration/ — طبل، شیپور، عود، آتش‌بازی، باران سکه، حلقه پیروزی، تاج، نت موزیک
 - MUSIC-DIRECTION.md — جهت موزیک و صدا
 - بودجه: حجم تا ۵۰۰MB، سقف RAM ۸۰۰MB؛ منطق کاملا کپی مکانیک Rise of Kingdoms، هنر و نام اوریجینال، بدون دارایی Lilith
+
+## بسته پاس ۱۲
+- sprites/border_continuous/ — مرز پیوسته قرمز و آبی با پرچم و پلاک، گوشه، دروازه، برجک، سنگ مرز، مشعل
+- sprites/march_battle_readable/ — فرمانده سوار جامد مات، ستون منظم، دود و گرد سبک شفاف، برخورد شمشیر
+- sprites/alliance_panel/ — پر کردن پنل اتحاد
+- sprites/city_map_alive2/ — خیابان و باغ و بیرون دیوار زنده، پلاک کوچک، کارت کامل، منوی خلوت
+- بودجه: حجم تا ۵۰۰MB، RAM تا ۸۰۰MB، کیفیت اول؛ گیت بسته، مرحله ۱۰ به بعد ممنوع
