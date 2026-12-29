@@ -121,3 +121,11 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/city_life_walk/ — شهروند، نگهبان، کارگر، شتر، قایق، گاری، زن کوزه، کودک و سگ
 - sprites/seamless_variants/ — هشت واریانت زمین بدون درز نقشه
 - sprites/battle_ui/ — نوار HP بزرگ، پیپ مهارت، پلاک نام کوچک، مرز نقطه‌چین ظریف، ردیف تجهیزات، کارت فهرست، قاب پرتره
+
+## بسته زنده‌سازی، حکم تازه امین
+- sprites/menu_alive/ — منوی متحرک و آیکون زنده
+- sprites/city_alive/ — شهر زنده: فواره، آسیاب، دود، پرچم، بازار، ساعت، دروازه، چراغ
+- sprites/map_alive/ — مرز اتحاد قرمز و آبی، ابر، پرنده، رود و قایق، کوه و مه، جنگل، آتشفشان
+- sprites/music_celebration/ — طبل، شیپور، عود، آتش‌بازی، باران سکه، حلقه پیروزی، تاج، نت موزیک
+- MUSIC-DIRECTION.md — جهت موزیک و صدا
+- بودجه: حجم تا ۵۰۰MB، سقف RAM ۸۰۰MB؛ منطق کاملا کپی مکانیک Rise of Kingdoms، هنر و نام اوریجینال، بدون دارایی Lilith
