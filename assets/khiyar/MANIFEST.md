@@ -115,3 +115,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/battle_march/ — اسکواد بربر کماندار/نیزه‌دار، ستون مارش، حلقه انتخاب، نشان فرمانده، پرچم ارتش
 - sprites/ground_seamless/ — زمین بدون درز، نوار درخت، لبه ساحل، کانال
 - sprites/ui_city_dense/ — گوشه قاب، حالت دکمه‌ها، خانه متراکم، بازار شلوغ، میدان پر، پس‌زمینه پنل فرمانده
+
+## پاس ۱۰
+- sprites/march_full/ — commander_march_full_5 تا 8 سوار جامد
+- sprites/city_life_walk/ — شهروند، نگهبان، کارگر، شتر، قایق، گاری، زن کوزه، کودک و سگ
+- sprites/seamless_variants/ — هشت واریانت زمین بدون درز نقشه
+- sprites/battle_ui/ — نوار HP بزرگ، پیپ مهارت، پلاک نام کوچک، مرز نقطه‌چین ظریف، ردیف تجهیزات، کارت فهرست، قاب پرتره
