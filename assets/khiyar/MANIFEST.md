@@ -109,3 +109,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/city_wall/ — هشت قطعه حلقه دیوار شهر پیوسته
 - sprites/portraits_full/ — چهار پرتره فرمانده تمام‌قاب بدون برش
 - sprites/minimap_border/ — مینی‌مپ نقاشی‌شده، قاب، نوار مرز خوانا، نشان‌ها، قطب‌نما
+
+## پاس ۰۹
+- sprites/portraits_full2/ — commander_full_5 تا 8
+- sprites/battle_march/ — اسکواد بربر کماندار/نیزه‌دار، ستون مارش، حلقه انتخاب، نشان فرمانده، پرچم ارتش
+- sprites/ground_seamless/ — زمین بدون درز، نوار درخت، لبه ساحل، کانال
+- sprites/ui_city_dense/ — گوشه قاب، حالت دکمه‌ها، خانه متراکم، بازار شلوغ، میدان پر، پس‌زمینه پنل فرمانده
