@@ -1,0 +1,568 @@
+game.title	Throne and Sword
+game.subtitle	A stern kingdom. The fate of an empire.
+game.tagline	Raise your city from stone and fire. Hold the frontier with steel and command.
+shell.enter	Open the Kingdom Gate
+shell.enter_note	Register or sign in to open a session on the authoritative server.
+shell.language	Language
+shell.settings	Settings
+shell.about	About
+shell.close	Close
+shell.stage_badge	Stage 09 preview • first slice
+shell.version_line	Protocol version 1 • authoritative server and secure session
+shell.settings_title	Kingdom Settings
+shell.language_title	Interface language
+shell.language_hint	Copy is written for Persian and English from the start.
+shell.lang_fa	فارسی
+shell.lang_en	English
+shell.quality_title	Graphics quality
+shell.quality_weak	Light
+shell.quality_balanced	Balanced
+shell.quality_ultra	Ultra
+shell.quality_hint	The Light tier targets 60 fps on 2 GB phones.
+shell.about_title	About Throne and Sword
+shell.about_body	A royal online strategy game with an original world, names and art. The server owns resources, armies and battles; the client only sends intents.
+shell.creator_label	Creator's corner
+shell.creator_text	Built in honour of Amin's childhood dream.
+shell.server_label	Server status
+shell.server_ready	Ready for orders
+shell.footer_note	First slice complete: city, commanders, live battle, alliance and chat on the authoritative server.
+nav.chronicle	Chronicle
+sim.title	Kingdom Chronicle
+sim.subtitle	Live output from the server simulation core
+sim.tick	Tick
+sim.time	World time
+sim.hash	State hash
+sim.resources_title	Storage
+sim.buildings_title	Buildings
+sim.marches_title	Marches
+sim.garrison_title	City garrison
+sim.resource_food	Food
+sim.resource_wood	Wood
+sim.resource_stone	Stone
+sim.resource_gold	Gold
+sim.building_keep	Royal Keep
+sim.building_farm	Farm
+sim.building_lumber_mill	Lumber Mill
+sim.building_quarry	Quarry
+sim.building_gold_mine	Gold Mine
+sim.building_barracks	Barracks
+sim.level	Level
+sim.upgrading	Upgrading
+sim.remaining	remaining
+sim.idle	Ready
+sim.per_sec	per sec
+sim.march_outbound	On the march
+sim.march_arrived	Arrived
+sim.route	Route
+sim.progress	Progress
+sim.troops	Troops
+sim.no_marches	No marches are underway.
+sim.troop_infantry	Infantry
+sim.troop_archer	Archers
+sim.troop_cavalry	Cavalry
+sim.troop_siege	Siege
+sim.capacity	capacity
+sim.seconds	sec
+sim.footer	This chronicle is produced by the real deterministic Rust core.
+sim.march_label	March
+sim.from	from
+sim.to	to
+sim.col	column
+sim.row	row
+nav.gate	Kingdom Gate
+gate.title	Kingdom Gate
+gate.subtitle	Secure registration and sign-in on the authoritative server
+gate.server	Server address
+gate.username	Username (latin letters, 3 to 24 characters)
+gate.password	Password (at least 8 characters)
+gate.register	Create commander
+gate.login	Enter the kingdom
+gate.status_idle	Enter a username and password to begin.
+gate.connecting	Connecting to the authoritative server…
+gate.offline	The server is unreachable. Check the connection.
+gate.auth_ok	Session established on the authoritative server.
+gate.failed	The server rejected the request.
+gate.login_first	Sign in before sending an order.
+gate.session_title	Live server session
+gate.session_hint	The session token is stored only as a hash on the server, and no order applies without a server response.
+gate.session_empty	No session has been opened yet.
+gate.session_live	The client only sends orders; the server decides the state.
+gate.player_id	Commander id
+gate.token	Session token
+gate.tick	Server tick
+gate.hash	State hash
+gate.order_upgrade	Send farm upgrade order
+gate.order_replay	Resend the same order
+gate.order_accepted	The server accepted the order and returned the new state.
+gate.order_replayed	A duplicate response came from the idempotency cache; state did not change.
+gate.request_id	Request id
+nav.map	Map
+map.title	Kingdom Map
+map.subtitle	Steppe, river, mountains and the explored frontier
+map.coords	Map center
+map.col	col
+map.row	row
+map.center	City
+map.legend	Drag to pan • scroll to zoom • click tiles to inspect
+map.no_selection	Select a tile to inspect it.
+map.tiles	Visible tiles
+map.chunks	Chunks
+map.lod_full	Full detail
+map.lod_mid	Mid detail
+map.lod_far	Far view
+map.faction.kingdom	Kingdom
+map.faction.neutral	Neutral
+map.faction.barbarian	Barbarian
+map.terrain.deep_water	Deep water
+map.terrain.shallow_water	Shallows
+map.terrain.river	River
+map.terrain.sand	Sand
+map.terrain.grass	Steppe grass
+map.terrain.rock	Rock
+map.terrain.mountain	Mountain
+map.feature.royal_city	Royal city
+map.feature.oasis	Oasis
+map.feature.farm_estate	Farm estate
+map.feature.lumber_camp	Lumber camp
+map.feature.stone_outcrop	Stone outcrop
+map.feature.gold_vein	Gold vein
+map.feature.barbarian_camp	Barbarian camp
+map.feature.pass_watchtower	Pass watchtower
+map.feature.merchant_village	Merchant village
+map.feature.scout_camp	Scout camp
+nav.city	City
+city.title	Royal City
+city.subtitle	Palace, barracks and royal workshops beneath the banners
+city.resources_title	City stores
+city.production	Production
+city.no_production	This building produces nothing.
+city.hint	Click a building to inspect its level, state and output. Banners, smoke, torches and guards are alive.
+city.upgrade_button	Upgrade to level
+city.upgrading_button	Building…
+city.cost	Cost
+city.upgrading_short	Upgrading
+city.max_level	Max level
+city.live_connected	Live session • sync 1.5 s
+city.live_offline	Preview mode without a live session • enter through the gate to send real orders
+city.upgrade_sent	Upgrade accepted; the server deducted the resources.
+city.upgrade_replayed	Duplicate response from the server cache; state did not change.
+city.login_required	Sign in through the gate before sending an order.
+city.upgrading_hint	Workers are building; completion comes from the server.
+nav.commanders	Commanders
+cmd.title	Royal Commanders
+cmd.subtitle	Stars, skills and talents for the army under your command
+cmd.roster	Commander roster
+cmd.stats_title	Commander attributes
+cmd.actions_title	Training and ascension
+cmd.skills_title	Skills
+cmd.talents_title	Talent tree
+cmd.level	Level
+cmd.level_short	Lv
+cmd.xp	XP
+cmd.talent_points	Talent points
+cmd.active	Active commander
+cmd.set_active	Set as active
+cmd.cost	Cost
+cmd.train	Train
+cmd.star_up	Star ascension
+cmd.need_level	Requires level
+cmd.upgrade	Upgrade
+cmd.maxed	Maxed
+cmd.unlock	Unlock
+cmd.unlocked	Unlocked
+cmd.need_stars	Requires stars
+cmd.no_points	No talent points
+cmd.point	point
+cmd.type.active	Active skill
+cmd.type.passive	Passive skill
+cmd.live_connected	Live authoritative session
+cmd.live_offline	Offline preview • enter through the gate for live orders
+cmd.login_required	Sign in through the gate before sending an order.
+cmd.action_ok	The server accepted the order.
+cmd.stat.attack	Attack
+cmd.stat.defense	Defense
+cmd.stat.health	Troop health
+cmd.stat.march_speed_bps	March speed
+cmd.stat.command_capacity	Command capacity
+cmd.rarity.veteran	Veteran
+cmd.rarity.elite	Elite
+cmd.rarity.legendary	Legendary
+cmd.rarity.royal	Royal
+cmd.role.guardian	Guardian
+cmd.role.lancer	Lancer
+cmd.role.marksman	Marksman
+cmd.role.engineer	Siege engineer
+cmd.ardeshir.name	Ardeshir
+cmd.ardeshir.title	Warden of the Royal Gate
+cmd.shapur.name	Shapur
+cmd.shapur.title	Lancer of the Red Steppe
+cmd.farrokh.name	Farrokh
+cmd.farrokh.title	Eye of the Mountain Archers
+cmd.kianoush.name	Kianoush
+cmd.kianoush.title	Architect of the Iron Walls
+cmd.skill.ardeshir.0.name	Royal Bulwark
+cmd.skill.ardeshir.0.desc	Drives back the enemy line and reduces damage to infantry for a few seconds.
+cmd.skill.ardeshir.1.name	Iron Discipline
+cmd.skill.ardeshir.1.desc	Raises infantry defense in long engagements.
+cmd.skill.ardeshir.2.name	Wall Warden
+cmd.skill.ardeshir.2.desc	Reduces siege damage to city walls and the barracks.
+cmd.skill.ardeshir.3.name	Garrison Order
+cmd.skill.ardeshir.3.desc	Speeds up fresh troop assembly in the barracks.
+cmd.skill.shapur.0.name	Lancer Charge
+cmd.skill.shapur.0.desc	Splits the enemy front line with a direct charge.
+cmd.skill.shapur.1.name	Thunder Gallop
+cmd.skill.shapur.1.desc	Boosts cavalry movement on the first strike.
+cmd.skill.shapur.2.name	Desert Rider
+cmd.skill.shapur.2.desc	Cuts cavalry travel cost across sand and steppe.
+cmd.skill.shapur.3.name	Crimson Lance
+cmd.skill.shapur.3.desc	Increases cavalry damage against archers.
+cmd.skill.farrokh.0.name	Arrow Rain
+cmd.skill.farrokh.0.desc	Looses a volley of arrows over a chosen area of the field.
+cmd.skill.farrokh.1.name	Eagle Eye
+cmd.skill.farrokh.1.desc	Improves archer range and accuracy in battle.
+cmd.skill.farrokh.2.name	Mountain Ambush
+cmd.skill.farrokh.2.desc	Deals extra damage to enemy columns in passes and highlands.
+cmd.skill.farrokh.3.name	Swift Tracking
+cmd.skill.farrokh.3.desc	Reduces scouting and march cost for scouts.
+cmd.skill.kianoush.0.name	Heavy Fire
+cmd.skill.kianoush.0.desc	Prepares catapults and trebuchets to batter walls.
+cmd.skill.kianoush.1.name	Siege Works
+cmd.skill.kianoush.1.desc	Lowers the cost of building siege equipment.
+cmd.skill.kianoush.2.name	Field Fortification
+cmd.skill.kianoush.2.desc	Strengthens defense of camps and alliance structures.
+cmd.skill.kianoush.3.name	Army Engineering
+cmd.skill.kianoush.3.desc	Speeds up construction and repair of army structures.
+cmd.talent.0.name	Blade Wrath
+cmd.talent.0.desc	Raises commander and troop attack by 6%.
+cmd.talent.1.name	Steel Shield
+cmd.talent.1.desc	Raises commander and troop defense by 6%.
+cmd.talent.2.name	Lion Heart
+cmd.talent.2.desc	Raises troop health by 8%.
+cmd.talent.3.name	Swift Advance
+cmd.talent.3.desc	March speed +5%, command capacity +10%.
+cmd.stars	Stars
+map.send_march	Send march
+map.march_sent	The army left the gate; watch the march and battle on the map.
+map.no_camp	Select a barbarian camp on the map.
+map.camp_cleared	Cleared
+map.camp_under_attack	Under attack
+map.report_victory	Victory! Loot: %s food and %s gold
+map.report_defeat	Defeat at the camp; the army did not return.
+map.troop_low	Not enough troops in the garrison.
+map.battle_active	Live battle is raging at the barbarian camp.
+nav.alliance	Alliance & Chat
+ally.title	Alliance & Kingdom Chat
+ally.subtitle	Allies, orders and live kingdom conversation
+ally.members_title	Alliance members
+ally.members	Members
+ally.power	Power
+ally.leader	Leader
+ally.no_alliance	You are not in an alliance yet
+ally.no_alliance_hint	Join an alliance or forge your own banner.
+ally.alliances_count	Kingdom alliances: %s
+ally.join_hint	Kingdom alliances are waiting for new allies.
+ally.join	Join
+ally.no_other_alliances	No other alliance to join.
+ally.create	Create alliance
+ally.leave	Leave alliance
+ally.name_placeholder	Alliance name (3 to 24 characters)
+ally.tag_placeholder	Tag
+ally.hint	The server validates name and tag; a governor holds membership in one alliance only.
+ally.channel.kingdom	Kingdom chat
+ally.channel.alliance	Alliance chat
+ally.chat_need_alliance	Join an alliance first to read alliance chat.
+ally.input_placeholder	Write your message…
+ally.send	Send
+ally.tick	tick
+ally.action_ok	The server accepted the alliance and chat order.
+ally.empty_message	An empty message cannot be sent.
+ally.demo_message	Hail to the kingdom; the army stands ready to guard the frontier.
+ally.demo_alliance_message	Sun Shield stands ready; we hold the border together.
+ally.role.leader	Leader
+ally.role.officer	Officer
+ally.role.member	Member
+alliance.sun_shield.name	Sun Shield
+chat.governor	Governor
+npc.arash	Arash
+npc.bardia	Bardia
+npc.parviz	Parviz
+npc.navid	Navid
+chat.seed.kingdom.1	The timber caravan reached the east gate; the market is busy.
+chat.seed.kingdom.2	The northern pass lookout reports movement; stay alert.
+chat.seed.kingdom.3	Miners struck a fresh vein; send men that way.
+chat.seed.alliance.1	Sun Shield is ready to guard the eastern walls.
+chat.seed.alliance.2	Anyone with troops, strike the river camp at once.
+hud.player_name	Dawn Sovereign
+hud.power	Power
+hud.vip	VIP
+hud.missions	Royal Missions
+hud.mission_1	Raise the Royal Keep to level 2
+hud.mission_2	Train a commander
+hud.mission_3	Clear the first barbarian camp
+hud.mission_reward	Reward: 200 gold
+hud.chat_title	Kingdom Chat
+hud.chat_online	247 governors online
+hud.chat_preview	Arash: The timber caravan reached the eastern gate.
+hud.chat_preview_2	Shapur: The border host stands ready to march.
+hud.minimap	Minimap
+hud.gems	Gems
+map.city.1	Arad — [Lions]
+map.city.2	Sepid-Dezh — [Eagles]
+map.city.3	New Nishapur — [Star]
+map.city.4	Parsa — [Sun Shield]
+map.city.5	Damavand — [Crown]
+map.city.6	Susa — [Lions]
+map.city.7	Ray — [Eagles]
+map.city.8	Merv — [Star]
+map.city.9	Shiraz — [Sun Shield]
+map.city.10	Tabaristan — [Crown]
+map.city.11	Kerman — [Lions]
+map.feature.player_city	Governor city
+map.battle_round	Battle • Round %s
+map.city.12	Anshan — [Lions]
+map.city.13	Isfahan — [Sun Shield]
+map.city.14	Hamadan — [Star]
+map.city.15	Bam — [Crown]
+map.city.16	Tabriz — [Eagles]
+map.city.17	Qazvin — [Lions]
+map.city.18	Yazd — [Star]
+map.city.19	Kashan — [Sun Shield]
+map.level_short	Lv %s
+nav.court	Royal Court
+court.title	Royal Court
+court.subtitle	Quests, events, rankings, battle reports and honors
+court.close	Close
+court.tab.quests	Quests
+court.tab.events	Events
+court.tab.rankings	Rankings
+court.tab.reports	Battle Reports
+court.tab.notifications	Notifications
+court.tab.vip	VIP
+court.claim	Claim reward
+court.claimed	Claimed
+court.complete	Complete
+court.in_progress	In progress
+court.reward	Reward
+court.empty	Nothing here yet.
+court.events.active	Active
+court.events.completed	Completed
+court.events.upcoming	Upcoming
+court.events.remaining	Time left
+court.events.boost_gather	Gathering +50%
+court.events.boost_train	Troop training speed +25%
+court.events.boost_loot	Battle loot +50%
+court.rank.governors	Governors
+court.rank.alliances	Alliances
+court.rank.rank	Rank
+court.rank.name	Name
+court.rank.alliance	Alliance
+court.rank.power	Power
+court.rank.members	Members
+court.report.victory	Victory
+court.report.defeat	Defeat
+court.report.rounds	Rounds
+court.report.losses	Losses
+court.report.loot	Loot
+court.vip.points	Honor points
+court.vip.level	Tier
+court.vip.next	Next tier at
+court.vip.priv_prod	+1% resource production per tier
+court.vip.priv_build	+1% build speed per tier
+court.vip.priv_march	+1% march speed per tier
+court.vip.priv_gather	+1% gathering per tier
+hud.claimable	Ready to claim
+hud.no_missions	All quests completed
+city.move_button	Move building
+city.place_mode	Click an empty tile inside the walls.
+city.placed	Building placement updated.
+city.build_queue	Build queue
+city.queue_empty	Build queue is empty.
+city.queue_item	Queued: %s → level %s
+city.training_title	Train troops
+city.train_btn	Train %s
+city.training_queue	Training queue
+city.training_empty	Training queue is empty.
+city.training_item	%s × %s • %s s
+city.train_sent	Training order queued.
+map.resource_node	Resource node
+map.remaining	Remaining
+map.gather_button	Send gathering march
+map.node_depleted	Node depleted
+map.node_under_gather	Being gathered
+map.node_title	%s node • level %s • remaining %s
+map.player_city_dynamic	Your city
+cmd.equipment	Commander equipment
+cmd.equip.weapon	Weapon
+cmd.equip.armor	Armor
+cmd.equip.trinket	Trinket
+cmd.equip_level	Tier %s/%s
+cmd.forge	Forge
+cmd.forged	Equipment forged.
+cmd.equip_max	Max tier
+cmd.equip_hint	Weapon: attack • Armor: defense & health • Trinket: speed & capacity
+ally.tech_title	Alliance technology
+ally.tech.economy	Economy
+ally.tech.military	Military
+ally.tech.defense	Defense
+ally.tech.gathering	Gathering
+ally.tech_upgrade	Upgrade
+ally.treasury	Merit treasury
+ally.donate	Donate 100 gold
+ally.help_title	Help requests
+ally.help_btn	Help
+ally.help_empty	No help requests.
+ally.help_kind.build	Build
+ally.help_kind.training	Training
+ally.flag_title	Territory & flags
+ally.flag_plant	Plant flag near city
+ally.flags_count	Alliance flags
+ally.contribution	Your contribution
+ally.tech_done	Alliance technology upgraded.
+ally.donated	Alliance treasury reinforced.
+ally.helped	Help sent.
+ally.flag_planted	Territory flag planted.
+quest.1.title	First Foundation
+quest.1.desc	Upgrade one building.
+quest.2.title	Fresh Levies
+quest.2.desc	Train 20 troops.
+quest.3.title	Caravan of Plenty
+quest.3.desc	Gather 150 resources from nodes.
+quest.4.title	Fire on the Barbarians
+quest.4.desc	Clear one barbarian camp.
+quest.5.title	Banner and Oath
+quest.5.desc	Join or create an alliance.
+quest.6.title	Master of the Field
+quest.6.desc	Train a commander once.
+quest.7.title	Shared Wisdom
+quest.7.desc	Upgrade one alliance technology.
+event.golden_gather.name	Golden Harvest
+event.golden_gather.desc	Gathering marches collect 50% more resources.
+event.muster.name	Grand Muster
+event.muster.desc	Troop training is 25% faster.
+event.royal_fair.name	Royal Fair
+event.royal_fair.desc	Battle loot is increased by 50%.
+notify.building_upgraded	Construction completed (level %s)
+notify.training_done	%s troops finished training
+notify.event_started	A new world event has begun
+notify.help_received	Alliance help received
+notify.help_sent	Your help was sent
+notify.alliance_donation	%s merit added to the alliance treasury
+notify.alliance_tech	Alliance technology reached level %s
+notify.flag_planted	Territory flag planted
+notify.quest_claimed	Quest reward claimed
+notify.event_claimed	Event reward claimed
+notify.commander_trained	Commander trained (level %s)
+notify.gather_done	%s resources delivered to the city
+notify.battle_won	Battle won! Loot: %s gold
+notify.battle_lost	Battle lost
+gate.player_label	Governor
+arm.infantry	Infantry
+arm.archer	Archer
+arm.cavalry	Cavalry
+arm.siege	Siege
+city.training_order	Train
+city.place_hint	Move
+cmd.mahin.name	Mahin
+cmd.mahin.title	Lioness of the Royal Guard
+cmd.skill.mahin.0.name	Shield Banner
+cmd.skill.mahin.0.desc	Raises the royal banner and hardens the front line against a charge.
+cmd.skill.mahin.1.name	Steadfast Heart
+cmd.skill.mahin.1.desc	Cuts losses to the guard when the line is outnumbered.
+cmd.skill.mahin.2.name	Court Protection
+cmd.skill.mahin.2.desc	Guards the keep and the royal quarter during a siege.
+cmd.skill.mahin.3.name	Rallying Word
+cmd.skill.mahin.3.desc	Quickly restores the guard's order after a clash.
+cmd.arash.name	Arash
+cmd.arash.title	Arrow of the Dawn Ridge
+cmd.skill.arash.0.name	Far Shot
+cmd.skill.arash.0.desc	Opens the battle with a long arrow volley on the enemy front.
+cmd.skill.arash.1.name	Swift Quiver
+cmd.skill.arash.1.desc	Speeds up the archers' shooting rhythm in long battles.
+cmd.skill.arash.2.name	Marked Target
+cmd.skill.arash.2.desc	Marks an enemy company so the whole line hits it harder.
+cmd.skill.arash.3.name	Ridge Watch
+cmd.skill.arash.3.desc	Extends the archers' range when they hold high ground.
+cmd.daryush.name	Daryush
+cmd.daryush.title	Captain of the Azure Fleet
+cmd.skill.daryush.0.name	Tide Charge
+cmd.skill.daryush.0.desc	Leads cavalry like a breaking wave against the enemy flank.
+cmd.skill.daryush.1.name	Sea Road
+cmd.skill.daryush.1.desc	Quickens marches along rivers and shallow water.
+cmd.skill.daryush.2.name	Harbor Supply
+cmd.skill.daryush.2.desc	Raises the food carried home by plundering marches.
+cmd.skill.daryush.3.name	Stout Hull
+cmd.skill.daryush.3.desc	Reduces losses to the vanguard when crossing open ground.
+cmd.kaveh.name	Kaveh
+cmd.kaveh.title	Master of the Siege Workshop
+cmd.skill.kaveh.0.name	Battering Volley
+cmd.skill.kaveh.0.desc	Coordinates catapults to strike the walls together.
+cmd.skill.kaveh.1.name	Braced Frame
+cmd.skill.kaveh.1.desc	Raises the durability of siege engines under fire.
+cmd.skill.kaveh.2.name	Disciplined Lines
+cmd.skill.kaveh.2.desc	Keeps infantry ranks steady while the engines are set up.
+cmd.skill.kaveh.3.name	Field Repairs
+cmd.skill.kaveh.3.desc	Patches damaged engines between volleys.
+sim.building_district_academy	Academy
+sim.building_district_library	Library
+sim.building_district_forge	Forge
+sim.building_district_stable	Stable
+sim.building_district_treasury	Treasury
+sim.building_district_harbor	Harbor
+sim.building_district_mint	Mint
+cmd.power	Power
+cmd.summary_title	Skills, talents and equipment
+map.battle_skill	Skill ready
+sim.building_district_archery	Archer Tower
+sim.building_district_alliance	Alliance Hall
+sim.building_district_horses	Horse Farm
+sim.building_district_moat	Outer Wall
+sim.building_district_bath	Bathhouse
+cmd.sum_skills	Skills
+cmd.sum_talents	Talents
+cmd.sum_equipment	Equipment
+court.tab.trade	Trade
+court.trade.quota	Market orders
+court.trade.fee	Market fee
+court.trade.window	Quota resets in (ticks)
+court.trade.sell	Sell
+court.trade.buy	Buy
+court.trade.sell_btn	Sell
+court.trade.buy_btn	Buy
+court.trade.done	Market order settled.
+notify.trade_done	%s resources received from the market
+notify.rally_launched	The alliance rally has launched
+shell.audio_title	Music & sound
+shell.music_on	Music: on
+shell.music_off	Music: off
+shell.sound_on	Sound: on
+shell.sound_off	Sound: off
+shell.audio_on	on
+shell.audio_off	off
+shell.audio_state	Music: %s · Sound: %s
+map.territory_law	Alliance territory: red border = Lions, blue border = Eagles — members-only realm law
+ally.territory_law	Territory law: the coloured dotted border marks this alliance's land — members gather under the alliance bonus and may not be attacked inside it; outsiders hold no flag right.
+map.rival_city	Rival governor city
+map.raid_button	Raid city
+map.raid_loot	Loot
+map.city_raided	Raided — garrison mustering
+map.city_under_raid	Under raid
+audio.track.menu	Royal hall — lute, strings, bell
+audio.track.city	Royal court — oud, ney, daf
+audio.track.map	Kingdom — soft drums, epic strings, wind & birds
+audio.track.battle	Battle — war drums, trumpet, fast strings
+audio.track.victory	Victory — trumpet, fireworks, coin rain
+audio.track.defeat	Defeat — low drum
+ally.diplomacy_title	Diplomacy
+ally.diplomacy_neutral	Neutral · no treaty
+ally.diplomacy_empty	No other realm power in reach yet.
+ally.territory_law_short	Law: alliance bonus inside, no outside attacks, no outsider flags.
+ally.tab.members	Members
+ally.tab.tech	Technology
+ally.tab.help	Help
+ally.tab.territory	Territory
+ally.tab.diplomacy	Diplomacy
+ally.tab.chat	Chat
+ally.act.help	Help
+ally.act.donate	Donate
+ally.act.tech	Tech
+ally.act.flag	Plant flag

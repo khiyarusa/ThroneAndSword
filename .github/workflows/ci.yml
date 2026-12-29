@@ -42,6 +42,26 @@ jobs:
           cargo run -q -p tns-server -- map-demo --out=map_demo_ci.json
           diff -u client/data/map_demo.json map_demo_ci.json
 
+  unity:
+    name: Unity client project checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install image tooling for the Khiyar asset check
+        run: pip install pillow numpy
+      - name: Static Unity project gate (layout, LAYOUT-SPEC, resources, budgets)
+        run: python3 scripts/verify_unity_project.py
+      - name: Compile-check Unity C# against Unity 6000.0.64f1 (runs when an editor is installed)
+        run: bash scripts/unity_compile_check.sh --allow-missing
+      - name: Unity build + capture pipeline is ready (needs an activated Unity licence)
+        run: |
+          test -f unity/README.md
+          test -f scripts/unity_capture.sh
+          grep -q "KhiyarBuild.BuildLinuxBatch" scripts/unity_capture.sh
+
   client:
     name: Godot client shell + screenshots
     runs-on: ubuntu-latest

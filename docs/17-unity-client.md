@@ -1,0 +1,172 @@
+# 17 — Unity client (real 3D), AGENT-SIGNAL v20 / Unity Pass 1
+
+Engine change: Godot/sprite method ended. The client now lives in
+`unity/ThroneAndSword` on **Unity 6000.0.64f1** with a real 3D scene. The Godot
+project under `client/` and the Rust workspace are kept (existing working
+systems are not thrown away: the Rust server stays authoritative and the Unity
+client talks to it).
+
+## 1. Rendering approach
+
+- Built-in Render Pipeline + `Standard` PBR shader (albedo from Khiyar textures,
+  smoothness/metallic per material) — no URP/HDRP package dependency, so the
+  project opens on a stock editor install and the player build stays small.
+- Project shaders in `Assets/Khiyar/Resources/shaders/`:
+  - `KhiyarTerrain.shader` — 4-way splat surface shader (lawn/earth/rock/sand by
+    vertex weights, world-space tiling) used for the city ground and the world
+    terrain.
+  - `KhiyarWater.shader` — animated river/sea: two scrolling Khiyar water
+    textures, deep tint, glints, transparent.
+  - `KhiyarTerritory.shader` — alliance territory ground wash with frontier
+    brightening and a slow pulse (vertex alpha = frontier factor).
+  - `KhiyarBorder.shader` — additive glowing border ribbon + selection ring
+    (uv.x travel + uv.y cross falloff).
+  - `KhiyarBanner.shader` — vertex-displaced waving cloth for flags/banners.
+  - `KhiyarVertex.shader` — PBR surface shader tinted per vertex, so people,
+    horses, trees, stalls, catapults and siege gear are single-draw-call meshes.
+- Lighting: directional sun (soft shadows, 2048 shadow map, strength 0.80/0.74) +
+  cool sky-fill directional light + trilight ambient + procedural skybox +
+  exponential-squared haze fog. Sky-driven ambient makes the shadowed stone read
+  warm/cool instead of flat.
+
+## 2. City (real 3D isometric) — `KhiyarCityStage`
+
+- Heightfield terrain (132×132) with rolling hills, river valley carved along
+  the east side, 4-way splat weights; wheel-statue-free plateau inside the walls.
+- Walled royal city: wall runs with base plinth, parapet and merlons; 4 corner
+  towers + 8 wall towers (shaft, machicolation corbels, turquoise conical roof,
+  gold finial); main south gate (flanking towers, stepped pointed arch, gold
+  frame, ajar wooden doors) and a west side gate.
+- Palace complex on a raised platform: 28×13×14 main hall, 24-sided drum, gold
+  band, great turquoise dome (28 segments, 10 rings, 12 gold ribs), finial,
+  tall iwan portal with recessed dark arch + gold frame + doors, four minarets
+  (balcony ring, turquoise cap, gold finial), two wing halls with turquoise
+  domes, arched windows, reflecting pools.
+- 28+ houses (plaster/brick, parapets, door, windows with live glow, cloth
+  awnings, corner turret / two-storey / small dome variants), two grand halls
+  with domes facing the plaza.
+- Plaza: ringed paving, octagonal fountain with water disc/upper bowl/finial,
+  eight cloth-canopy market stalls with counters and crates, street lamps,
+  avenues and cross street as separate paving ribbons.
+- Living scene: 40+ animated agents (`KhiyarCitizens`) — plaza strollers, gate
+  avenue walkers, cross-street walkers, market browsers, practising archers,
+  six rampart guards, two gate sentries, two mounted riders (commander + rider)
+  looping through the gate over the bridge, nine birds circling the dome; fountain
+  spray, two fountain ring jets, forge + kitchen smoke particle systems; waving
+  banners on gate, wall towers, corner towers and the iwan.
+- Trees: procedural cypress and palm meshes scattered outside the walls, farm
+  plots, village houses, stone bridge over the river.
+
+## 3. World map (real 3D) — `KhiyarWorldMapStage`
+
+- Heightfield terrain (96×96 over 300×300 world units) from
+  `KhiyarWorld.NaturalHeight`: hills, mountain ring rising to 60+ units, river
+  valley carved along the bundled river spline; 4-way splat weights from height
+  and slope (rock/snow peaks, earth banks, grass plains).
+- River: smoothed ribbon mesh at water level with the animated water shader.
+- Roads: smoothed ribbon meshes hugging the terrain along the three bundled road
+  splines.
+- Cities: every city in `world.json` becomes real geometry — player cities get a
+  walled ring with corner towers and alliance pennants, a keep with turquoise
+  dome, houses and crest banners; the royal city gets a larger ring, a grand
+  gold banded dome, four minarets and halls; barbarian camps become tents +
+  fire glow; merchant villages become houses + a market canopy.
+- Alliance territory as real ground area:
+  - ownership grid (5-unit cells) from `KhiyarWorld.TerritoryOwner` (nearest
+    alliance city within the territory radius, 26×26 central royal domain);
+  - translucent ground fill mesh per owner conforming to the terrain
+    (`Khiyar/Territory`), frontier cells highlighted;
+  - glowing frontier ribbon mesh per owner (`Khiyar/Border`) emitted along every
+    cell edge facing a different owner;
+  - territory rules: `KhiyarWorld.CanEnter(alliance, x, z)` — a march may enter
+    neutral ground, the royal domain and its own alliance's ground, and is turned
+    back at a foreign border (`KhiyarMarchColumn` reverses at hostile cells).
+    Borders use the owning alliance's colour (the player's Sun Shield is
+    turquoise, rivals crimson/gold/purple/teal).
+- City nameplates: world-space billboard canvas (`KhiyarCityTags`) with a dark
+  plate, alliance-coloured pip and border, city name, alliance tag and level.
+- Ordered marches (`KhiyarMarchColumn`), bundled in `world.json`:
+  commander on horseback with cape, lance and banner at the front, selection ring
+  under him, then 3×4 infantry in ranks, 2×3 archers, 2×2 cavalry and the
+  catapult at the tail; the column walks the road spline with a horse-bob and
+  turns at the ends of its route.
+- Resource fields from `world.json` (farms, lumber camps, stone outcrops, gold
+  veins, oases) and 96 scattered cypress/palm trees away from cities, roads and
+  the river.
+
+## 4. HUD and screens (LAYOUT-SPEC, 1920×1080)
+
+- HUD (`KhiyarHud`): portrait 96 px + two-line name/power + XP bar + VIP badge
+  (top-left); five 180×44 resource cells in the order food, wood, stone, gold,
+  gem with icons and a `+` button each (top-centre); 220×160 minimap with
+  coordinates and a search button (top-right); right column of 72 px round
+  buttons with 16 px spacing (events, missions, alliance, email, bag) and left
+  column (commanders, items, research); 640×56 chat bar (bottom-left); 120×120
+  city/map switch button with army buttons and a march chip (bottom-right); the
+  centre bottom stays open for the scene.
+- Commander screen (`KhiyarPanels.BuildCommander`): big hero portrait on the left
+  third with name/title plate and five stars, top-centre name + level + XP bar,
+  four equal skill cards with icon/name/description/pips, talent tree panel on
+  the right with four nodes and connectors, six equipment slots in a row with
+  levels, big upgrade / talent / equipment buttons, and the commander roster
+  strip along the bottom edge.
+- Alliance screen (`KhiyarPanels.BuildAlliance`): six equal top tabs (members,
+  tech, territory, treasury, flags, settings), left panel with emblem, name,
+  power, leader, members and leave button, centre member list (seven rows with
+  rank badge, portrait, name, role and power), right territory map (drawn from
+  the real world model) and treasury chest with donation button, bottom alliance
+  chat and three big buttons.
+- fa/en: `KhiyarLocale.Rtl` mirrors anchors and pivots (`KhiyarUi.A/P/Pos`) and
+  every TMP label sets `isRightToLeftText`; text comes from the shared 568-key
+  locale (converted to TSV at prep time) so the Persian copy matches the Godot
+  client and the Rust server. Fonts: Vazirmatn Regular/Bold (fa), Cinzel for
+  display titles (en), TMP's LiberationSans SDF as the English body fallback.
+
+## 5. Systems and reuse of the Rust server
+
+- `KhiyarApi` implements the server's existing wire protocol
+  (`server/src/net.rs`): newline-delimited JSON over TCP — `register`/`login` →
+  `auth_ok` token, `intent` with `request_id`/`protocol_version` 1, `sync` →
+  `SimSnapshot`. `KhiyarBoot` connects when `-khiyarServer host:port` is passed,
+  registers or logs in, requests a sync and feeds the HUD from the snapshot
+  (resources by kind, VIP level, player city coordinates, last chat line, alliance
+  name) — the simulation stays authoritative on the Rust server.
+- Combat, economy, commanders, alliances, quests/events/VIP, rankings,
+  notifications, marches, battles, camps, trade and rallies all remain implemented
+  server-side (`shared/src/sim.rs`, 4.5k lines + 10.5k lines of Rust). The Unity
+  Pass 1 slice wires the read path (snapshot → HUD) and the three screens; action
+  intents from the Unity UI (upgrade/train/send march…) are the next pass — see
+  the honest table in `PROGRESS.md` (Checkpoint 19).
+- Audio: `KhiyarAudio` plays the project's generated WAVs (`music_city`,
+  `music_map`, `music_menu`, click/panel/skill/coin/bell/trumpet/victory).
+
+## 6. Original art and provenance
+
+- All textures, portraits, icons and WAVs are copied from this repo's own
+  material by `scripts/prepare_unity_project.py`: `assets/khiyar/` (Khiyar's
+  original pack), `client/assets/audio/` (generated WAVs), `client/assets/fonts/`
+  (Vazirmatn OFL, Cinzel) and `client/data/locales`. `verify_unity_project.py`
+  checks that every file in the prepared resource folders is one of those
+  originals and fails on any "Lilith" reference.
+- No imported 3D models or textures: every mesh is generated in code. Khiyar's
+  delivered `wall_tower.obj` / `gate.obj` are used only as proportion references.
+- Missing art (PBR tileable stone/plaster/wood/dome/gold textures, gem icon, HUD
+  side-column icons, optional low-poly kits) is logged as items 18-21 in
+  `PROGRESS.md` → KHIYAR ASSET REQUESTS; the client does not paint replacements.
+
+## 7. Verification in this pass (no Unity licence on this host)
+
+| Check | Result |
+|---|---|
+| Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
+| Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
+| C# compile of all 20 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 143 checks, assets 20.1 MB ≤ 500 MB |
+| `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
+| fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{city,map,commander,alliance}.png`, 16-frame motion sequences per stage and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
+
+Honest note: Pass 1 delivers the complete Unity project, verified to compile
+and pass its static gate, but **no rendered Unity evidence exists until Amin
+activates the free Unity Personal licence**. The .alf is machine-bound to this
+server; uploading it at https://license.unity3d.com/manual and returning the
+`.ulf` unblocks `scripts/unity_capture.sh` in one step.

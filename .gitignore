@@ -14,3 +14,13 @@
 *.log
 __pycache__/
 *.pyc
+
+# Unity project caches / outputs (regenerated when the project opens)
+/unity/ThroneAndSword/Library/
+/unity/ThroneAndSword/Temp/
+/unity/ThroneAndSword/Logs/
+/unity/ThroneAndSword/obj/
+/unity/ThroneAndSword/UserSettings/
+/unity/ThroneAndSword/Build/
+/unity/ThroneAndSword/*.csproj
+/unity/ThroneAndSword/*.sln

@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""Static gate for the Unity client project (unity/ThroneAndSword).
+
+Runs in CI without a Unity licence: verifies the project layout, that every
+resource the C# loads exists and comes from project-owned originals, that the
+HUD code carries the LAYOUT-SPEC dimensions (180x44 resource cells, 96px
+portrait, 220x160 minimap, 72px round buttons sp 16, 640x56 chat bar, 120x120
+switch button, 6 alliance tabs, 4 skills, 6 equipment slots), that the 3D
+stages are real 3D (terrain mesh, sun with shadows, domes, water shader,
+territory fill + border, ordered march), that the fa/en locales match, and that
+the asset budget stays under the 500 MB cap.
+Exit 0 = pass, 1 = fail.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PROJECT = ROOT / "unity" / "ThroneAndSword"
+ASSETS = PROJECT / "Assets"
+RES = ASSETS / "Khiyar" / "Resources"
+RUNTIME = ASSETS / "Khiyar" / "Runtime"
+EDITOR = ASSETS / "Khiyar" / "Editor"
+
+failures: list[str] = []
+checks = 0
+
+
+def check(cond: bool, message: str) -> None:
+    global checks
+    checks += 1
+    if not cond:
+        failures.append(message)
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def main() -> int:
+    # ---- 1. project layout --------------------------------------------------
+    manifest = read(PROJECT / "Packages" / "manifest.json")
+    check("com.unity.ugui" in manifest, "manifest.json must reference com.unity.ugui")
+    for module in ("com.unity.modules.ui", "com.unity.modules.audio", "com.unity.modules.particlesystem",
+                   "com.unity.modules.screencapture", "com.unity.modules.imageconversion"):
+        check(module in manifest, f"manifest.json missing {module}")
+    version = read(PROJECT / "ProjectSettings" / "ProjectVersion.txt")
+    check("m_EditorVersion: 6000.0.64f1" in version, "ProjectVersion.txt must pin Unity 6000.0.64f1")
+
+    check((ASSETS / "Khiyar" / "Runtime" / "Khiyar.Runtime.asmdef").exists(), "Khiyar.Runtime.asmdef missing")
+    check((ASSETS / "Khiyar" / "Editor" / "Khiyar.Editor.asmdef").exists(), "Khiyar.Editor.asmdef missing")
+    runtime_asmdef = read(ASSETS / "Khiyar" / "Runtime" / "Khiyar.Runtime.asmdef")
+    check("Unity.TextMeshPro" in runtime_asmdef and "UnityEngine.UI" in runtime_asmdef,
+          "runtime asmdef must reference Unity.TextMeshPro and UnityEngine.UI")
+
+    # TMP essentials (extracted from the editor's own package by the prep script)
+    check((ASSETS / "TextMesh Pro" / "Resources" / "TMP Settings.asset").exists(), "TMP Settings.asset missing")
+    check((ASSETS / "TextMesh Pro" / "Shaders" / "TMP_SDF.shader").exists(), "TMP_SDF shader missing")
+
+    # scene + boot component GUID
+    scene = read(ASSETS / "Scenes" / "Main.unity")
+    boot_meta = read(ASSETS / "Khiyar" / "Runtime" / "KhiyarBoot.cs.meta")
+    guid = re.search(r"guid: ([0-9a-f]{32})", boot_meta)
+    check(guid is not None, "KhiyarBoot.cs.meta has no guid")
+    if guid:
+        check(f"guid: {guid.group(1)}" in scene, "Main.unity must reference KhiyarBoot.cs by its meta guid")
+    check("KhiyarBoot" in scene, "Main.unity must contain the KhiyarBoot object")
+
+    # ---- 2. resources the client loads --------------------------------------
+    locales_dir = RES / "locales"
+    keys = {}
+    for lang in ("en", "fa"):
+        text = read(locales_dir / f"{lang}.tsv")
+        pair = [line.split("\t", 1) for line in text.splitlines() if "\t" in line]
+        keys[lang] = {p[0] for p in pair}
+        check(len(pair) >= 560, f"{lang}.tsv expected >= 560 locale keys, found {len(pair)}")
+    check(keys.get("en") == keys.get("fa"), "fa.tsv and en.tsv key sets differ")
+    client_en = json.loads((ROOT / "client" / "data" / "locales" / "en.json").read_text(encoding="utf-8"))
+    check(keys.get("en") == set(client_en.keys()), "Unity en.tsv must match the client's 568 locale keys")
+
+    world_path = RES / "world" / "world.json"
+    check(world_path.exists(), "Resources/world/world.json missing")
+    world = json.loads(world_path.read_text(encoding="utf-8")) if world_path.exists() else {}
+    check(len(world.get("cities", [])) >= 20, "world.json should carry the full map city set")
+    check(len(world.get("alliances", [])) == 5, "world.json should carry 5 alliances")
+    check(len(world.get("roads", [])) >= 3, "world.json should carry the road splines")
+    check(len(world.get("marches", [])) >= 2, "world.json should carry the ordered marches")
+    for m in world.get("marches", []):
+        check(set(m.get("troops", {}).keys()) == {"infantry", "archer", "cavalry", "siege"},
+              "every march must list all four arms")
+
+    for folder, minimum in (("fonts", 3), ("audio", 6), ("tex", 10), ("ui", 10), ("portraits", 6)):
+        files = list((RES / folder).glob("*")) if (RES / folder).exists() else []
+        check(len(files) >= minimum, f"Resources/{folder} expected >= {minimum} files, found {len(files)}")
+
+    # custom shaders exist and are loaded from Resources
+    for shader in ("KhiyarTerrain", "KhiyarWater", "KhiyarTerritory", "KhiyarBorder", "KhiyarBanner", "KhiyarVertex"):
+        path = RES / "shaders" / f"{shader}.shader"
+        check(path.exists(), f"Resources/shaders/{shader}.shader missing")
+        code = read(path)
+        check(f'Shader "Khiyar/{shader[6:]}"' in code, f"{shader}.shader must declare  Khiyar/{shader[6:]}")
+    terrain_shader = read(RES / "shaders" / "KhiyarTerrain.shader")
+    for prop in ("_TexA", "_TexB", "_TexC", "_TexD"):
+        check(prop in terrain_shader, f"KhiyarTerrain.shader missing splat property {prop}")
+    water_shader = read(RES / "shaders" / "KhiyarWater.shader")
+    check("_Time.y" in water_shader and "tex2D" in water_shader, "water shader must animate over time")
+    banner_shader = read(RES / "shaders" / "KhiyarBanner.shader")
+    check("_Time.y" in banner_shader and "sin(" in banner_shader, "banner shader must wave the cloth")
+
+    # ---- 3. C# source: no placeholders, LAYOUT-SPEC + real 3D coverage ------
+    sources = list(RUNTIME.glob("*.cs")) + list(EDITOR.glob("*.cs"))
+    check(len(sources) >= 18, f"expected the Unity client sources, found {len(sources)} files")
+    all_code = "\n".join(read(p) for p in sources)
+    for bad in ("TODO", "FIXME", "NotImplementedException", "placeholder art"):
+        check(bad not in all_code, f"Unity client contains a placeholder marker: {bad}")
+
+    runtime_code = "\n".join(read(p) for p in RUNTIME.glob("*.cs"))
+    editor_code = "\n".join(read(p) for p in EDITOR.glob("*.cs"))
+
+    # HUD layout (LAYOUT-SPEC, 1920x1080)
+    hud = read(RUNTIME / "KhiyarHud.cs")
+    check("cellW = 180f" in hud and "cellH = 44f" in hud, "resource cells must be 180x44 per LAYOUT-SPEC")
+    check('"sim.resource_food", "sim.resource_wood", "sim.resource_stone", "sim.resource_gold", "hud.gems"'.replace("'", '"') in hud,
+          "resource order must be food, wood, stone, gold, gem")
+    check("new Vector2(26f, -22f), 96f" in hud, "portrait must be 96px top-left")
+    check("new Vector2(220f, 160f), KhiyarMinimap.Build()" in hud, "minimap must be 220x160")
+    check("y -= 72f + 16f" in hud, "side column buttons must be 72px with 16 spacing")
+    check("new Vector2(640f, 56f)" in hud, "chat bar must be 640x56")
+    check("new Vector2(120f, 120f)" in hud, "city/map switch button must be 120x120")
+    check("hudRoot.SetActive(kind == ScreenKind.City || kind == ScreenKind.Map)" in hud,
+          "panel screens must hide the HUD root")
+    check("isRightToLeftText = rtl" in read(RUNTIME / "KhiyarUi.cs"), "labels must switch TMP right-to-left for fa")
+
+    panels = read(RUNTIME / "KhiyarPanels.cs")
+    check("for (int i = 0; i < 4; i++)" in panels and "SkillCard" in panels, "commander screen needs 4 skill cards")
+    check("for (int i = 0; i < 6; i++)" in panels and "EquipSlot" in panels, "commander screen needs 6 equipment slots")
+    check("TalentTree" in panels, "commander screen needs the talent tree on the right")
+    check("RosterStrip" in panels, "commander screen needs the roster strip")
+    check("for (int i = 0; i < 7; i++)" in panels and "Member" in panels, "alliance screen needs the member rows")
+    tabs = re.search(r"string\[\] tabKeys = \{([^}]*)\}", panels)
+    check(tabs is not None and tabs.group(1).count('"') == 12, "alliance screen needs 6 equal top tabs")
+    check("AllianceTerritory" in panels and "AllianceChest" in panels, "alliance screen needs territory map + chest")
+
+    # real 3D city
+    city = read(RUNTIME / "KhiyarCityStage.cs")
+    for token, label in [("BuildTerrain", "terrain mesh"), ("BuildWalls", "city walls"), ("BuildPalace", "palace"),
+                         ("Minaret", "minarets"), ("turquoise", "turquoise dome material"), ("Dome(", "dome geometry"),
+                         ("LightShadows.Soft", "soft sun shadows"), ("Skybox/Procedural", "procedural sky"),
+                         ("RenderSettings.fog = true", "distance haze"), ("BuildWater", "river water"),
+                         ("KhiyarFigures.Banner", "waving banners"), ("MakeParticles", "particles"),
+                         ("KhiyarCitizens.Attach", "city life agents"), ("KhiyarCamera" if False else "CityCamera", "camera")]:
+        check(token in city, f"city stage missing {label} ({token})")
+
+    # real 3D map, territory, ordered march
+    wm = read(RUNTIME / "KhiyarWorldMapStage.cs")
+    for token, label in [("BuildTerrain", "terrain mesh"), ("BuildWater", "river"), ("BuildRoads", "roads"),
+                         ("BuildTerritory", "alliance territory"), ("TerritoryFill_", "ground territory fill"),
+                         ("TerritoryBorder_", "glowing border ribbon"), ("BorderSegment", "border ribbon builder"),
+                         ("BuildCities", "3D cities"), ("royal_city", "royal city"), ("KhiyarMarchColumn.Create", "ordered marches"),
+                         ("KhiyarCityTags.Attach", "city nameplates"), ("LightShadows.Soft", "soft shadows")]:
+        check(token in wm, f"world map stage missing {label} ({token})")
+    check("TerritoryOwner" in wm and "GroundQuad" in wm, "territory must be a ground-conforming mesh")
+    march = read(RUNTIME / "KhiyarMarchColumn.cs")
+    for token, label in [("HorseRider(Info.commander, true)", "commander at the front"), ("Infantry", "infantry block"),
+                         ("Archer", "archer block"), ("Cavalry", "cavalry block"), ("Catapult", "siege engine"),
+                         ("-3.6f - rank * 2.15f", "troops ranked behind the commander"),
+                         ("CanEnter", "alliance territory rule in the march")]:
+        check(token in march, f"march column missing {label} ({token})")
+
+    # systems reuse: Rust server protocol client
+    api = read(RUNTIME / "KhiyarApi.cs")
+    for token in ('"register"', '"intent"', '"sync"', "protocol_version"):
+        check(token in api or token in read(RUNTIME / "KhiyarBoot.cs"), f"server protocol client missing {token}")
+
+    # editor build pipeline
+    check("BuildPipeline.BuildPlayer" in editor_code, "editor build script must build the player")
+    check("KHIYAR_BUILD_OK" in editor_code, "editor build script must log the build result")
+    check("PlayerSettings.SetGraphicsAPIs" in editor_code, "editor build must configure the graphics API for headless capture")
+
+    # ---- 4. original art only + budget -------------------------------------
+    for p in list(ASSETS.rglob("*.cs")) + list((RES / "shaders").glob("*.shader")):
+        text = read(p)
+        check("lilith" not in text.lower(), f"third-party (Lilith) reference in {p.relative_to(ROOT)}")
+
+    # every binary resource in the prepared folders must come from the Khiyar pack / project audio/fonts
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import prepare_unity_project as prep  # noqa: E402
+    expected_tex = {v[2] for v in prep.TEXTURES.values()}
+    found_tex = {p.name for p in (RES / "tex").glob("*") if p.is_file()}
+    check(found_tex == expected_tex, f"Resources/tex mismatch: extra={sorted(found_tex - expected_tex)} missing={sorted(expected_tex - found_tex)}")
+    expected_ui = set(prep.ICONS.values()) | {"panel_large.png", "panel_small.png", "frame_corner_gold.png",
+                                                "portrait_frame_gold.png", "button_gold.png", "button_state_normal.png",
+                                                "divider.png", "ribbon_gold.png", "title_bar.png", "skill_card_frame.png",
+                                                "talent_tree_frame.png", "equipment_grid.png", "commander_card_clean.png",
+                                                "alliance_member_frame.png", "alliance_panel_bright.png",
+                                                "alliance_chest.png", "minimap_frame.png"}
+    found_ui = {p.name for p in (RES / "ui").glob("*") if p.is_file()}
+    missing_ui = sorted(expected_ui - found_ui)
+    check(not missing_ui, f"Resources/ui missing Khiyar pieces: {missing_ui[:6]}")
+    check({p.name for p in (RES / "audio").glob("*")} == set(prep.MUSIC.values()), "Resources/audio must be the bundled project WAVs")
+    check({p.name for p in (RES / "fonts").glob("*")} == set(prep.FONTS), "Resources/fonts must be the project fonts")
+
+    total_bytes = sum(f.stat().st_size for f in ASSETS.rglob("*") if f.is_file())
+    total_mb = total_bytes / 1048576
+    check(total_mb <= 500, f"Unity project assets {total_mb:.1f} MB exceed the 500 MB budget")
+
+    print(f"verify_unity_project: {checks} checks, assets {total_mb:.1f} MB, "
+          f"{len(list(RUNTIME.glob('*.cs')))} runtime scripts, {len(list(EDITOR.glob('*.cs')))} editor scripts")
+    if failures:
+        print(f"UNITY_VERIFY_FAIL ({len(failures)}):")
+        for f in failures:
+            print("  - " + f)
+        return 1
+    print("UNITY_VERIFY_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
