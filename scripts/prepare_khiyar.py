@@ -108,6 +108,18 @@ ATLAS_WEAK_ONLY = [
     "border_strip_crimson", "border_strip_turquoise",
     "compass_royal", "minimap_army_marker", "minimap_city_marker",
     "minimap_frame", "minimap_painted", "world_map_frame",
+    # pass 09 pack (AGENT-SIGNAL v9): barbarian archer/spearman squads, full
+    # march columns, army banners, selection ring / commander marker, dense
+    # city fill pieces, seamless ground tiles and panel/button pieces.
+    "squad_barbarian_archers", "squad_barbarian_spearmen",
+    "march_column_full", "march_column_infantry",
+    "army_banner_crimson", "army_banner_turquoise",
+    "selection_ring_gold", "commander_marker",
+    "dense_houses_row", "busy_market", "city_square_crowd",
+    "plowed_field", "rocky_ground", "forest_strip", "canal_tile", "coast_edge",
+    "seamless_grass", "seamless_desert", "seamless_paving",
+    "frame_corner_gold", "commander_panel_bg",
+    "button_state_normal", "button_state_pressed", "button_state_disabled",
 ]
 
 ATLAS_NAMES = [
@@ -166,18 +178,24 @@ GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
 # ground inside the outer wall line (mirrored in client/scripts/city_view.gd
 # `districts`), so every district is connected by streets/plazas.
 CITY_DISTRICTS = [
-    ("academy", 4.30, 3.80, 0.30),
-    ("library", 6.20, 3.30, 0.30),
-    ("forge", 8.40, 3.90, 0.30),
-    ("archer_tower", 8.60, 5.80, 0.30),
-    ("alliance_hall", 7.40, 7.90, 0.32),
-    ("horse_farm", 5.00, 8.40, 0.32),
-    ("moat_wall", 8.20, 8.60, 0.32),
-    ("stable", 2.60, 6.90, 0.30),
-    ("treasury", 4.20, 6.40, 0.30),
-    ("bathhouse", 3.40, 8.60, 0.28),
-    ("harbor", 2.30, 8.00, 0.30),
-    ("mint", 5.20, 6.90, 0.28),
+    ("academy", 4.30, 3.75, 0.44),
+    ("library", 6.20, 3.20, 0.44),
+    ("forge", 8.65, 3.75, 0.44),
+    ("archer_tower", 8.75, 5.55, 0.42),
+    ("alliance_hall", 7.45, 8.05, 0.46),
+    ("horse_farm", 4.95, 8.65, 0.46),
+    ("moat_wall", 8.35, 8.85, 0.44),
+    ("stable", 2.30, 6.55, 0.44),
+    ("treasury", 4.15, 6.15, 0.42),
+    ("bathhouse", 3.55, 9.15, 0.42),
+    ("harbor", 2.05, 9.05, 0.42),
+    ("mint", 5.15, 6.75, 0.42),
+    # pass 09 dense fill pieces (housing rows, busy market, central crowd square)
+    ("fill_houses_a", 3.05, 2.05, 0.40),
+    ("fill_houses_b", 6.95, 2.10, 0.40),
+    ("fill_houses_c", 4.45, 9.20, 0.38),
+    ("fill_market", 4.85, 7.55, 0.44),
+    ("fill_square", 5.60, 6.75, 0.54),
 ]
 CITY_CENTER = (5.6, 5.6)
 CITY_WALL_Q = 4.0  # rounded-square radius of the wall line (cells), pass 08 compact walled city
@@ -840,7 +858,8 @@ def main() -> None:
     for src in sorted(SRC.glob("*.png")):
         im = Image.open(src).convert("RGBA")
         name = src.stem
-        if name.startswith("commander_") and not name.startswith("commander_march_"):
+        is_portrait = name.startswith("commander_full_") or (name.startswith("commander_") and name[len("commander_"):].isdigit())
+        if is_portrait:
             w, h = PORTRAIT_WEAK
             ratio = min(w / im.width, h / im.height)
             size = (max(1, int(round(im.width * ratio))), max(1, int(round(im.height * ratio))))

@@ -117,6 +117,15 @@ func _draw() -> void:
     KhiyarAssets.draw_sprite(self, "fx_march_dust", cp, 46.0 + glow * 10.0, _weak, false, Color(1.0, 0.78, 0.36, 0.24 + glow * 0.14), Vector2(0.5, 0.5))
     # home capital: delivered minimap_city_marker medallion (largest)
     KhiyarAssets.draw_sprite(self, "minimap_city_marker", cp, 31.0, _weak, false, Color(1, 1, 1, 1), Vector2(0.5, 0.5))
+    # pass 09: painted realm washes — a soft alliance-tinted glow under every
+    # governor city so the chart reads as one living painted kingdom (batched
+    # from the same atlas texture as the markers, no extra draw call).
+    for f in _cities:
+        var uv_w := _mini_uv(float(f.get("x", 0)) + 0.5, float(f.get("y", 0)) + 0.5)
+        var pw_w := Vector2(px + uv_w.x * pw, py + uv_w.y * ph)
+        var wcol := _city_color(f)
+        var wg := 0.5 + 0.5 * sin(elapsed * 1.7 + float(int(f.get("id", 1))) * 0.9)
+        KhiyarAssets.draw_sprite(self, "fx_march_dust", pw_w, 30.0 + wg * 6.0, _weak, false, Color(wcol.r, wcol.g, wcol.b, 0.30 + wg * 0.14), Vector2(0.5, 0.5))
     # governor cities: delivered medallions tinted by their alliance
     for f in _cities:
         var uv := _mini_uv(float(f.get("x", 0)) + 0.5, float(f.get("y", 0)) + 0.5)

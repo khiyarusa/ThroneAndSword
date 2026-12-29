@@ -619,17 +619,19 @@ func _build_khiyar_layout() -> void:
     # and side gates, moat wall, platform, tall tower); the city centre is at
     # tile (5.6, 5.6) with the wall line at 1.6..9.6 on both tile axes.
     # Interactive authoritative buildings first (compact anchors inside walls).
-    _add_obj("keep", "keep", "khiyar", 5.60, 4.60, 0.62, true, true)
-    _add_obj("farm", "farm", "khiyar", 2.60, 5.40, 0.46, true, true)
-    _add_obj("lumber_mill", "lumber", "khiyar", 4.30, 2.60, 0.46, true, true)
-    _add_obj("quarry", "quarry", "khiyar", 8.30, 7.30, 0.44, true, true)
-    _add_obj("gold_mine", "gold_mine", "khiyar", 3.60, 7.70, 0.46, true, true)
-    _add_obj("barracks", "barracks", "khiyar", 7.60, 4.80, 0.44, true, true)
+    # Pass 09: larger buildings spread across the whole walled interior so the
+    # city reads as ONE dense royal city (no tiny blocks on empty dirt).
+    _add_obj("keep", "keep", "khiyar", 5.60, 4.55, 0.74, true, true)
+    _add_obj("farm", "farm", "khiyar", 2.35, 4.85, 0.58, true, true)
+    _add_obj("lumber_mill", "lumber", "khiyar", 4.15, 2.40, 0.56, true, true)
+    _add_obj("quarry", "quarry", "khiyar", 8.55, 7.55, 0.56, true, true)
+    _add_obj("gold_mine", "gold_mine", "khiyar", 2.95, 7.55, 0.56, true, true)
+    _add_obj("barracks", "barracks", "khiyar", 7.95, 4.65, 0.56, true, true)
     # Royal quarter: temple, warehouse, market, hospital inside the walls.
-    _add_obj("market", "market", "khiyar", 2.80, 8.30, 0.36, false, false)
-    _add_obj("hospital", "hospital", "khiyar", 6.20, 7.60, 0.36, false, false)
-    _add_obj("temple", "temple", "khiyar", 7.50, 2.70, 0.38, false, false)
-    _add_obj("warehouse", "warehouse", "khiyar", 2.80, 3.30, 0.34, false, false)
+    _add_obj("market", "market", "khiyar", 2.55, 8.35, 0.48, false, false)
+    _add_obj("hospital", "hospital", "khiyar", 6.30, 7.75, 0.46, false, false)
+    _add_obj("temple", "temple", "khiyar", 7.70, 2.55, 0.50, false, false)
+    _add_obj("warehouse", "warehouse", "khiyar", 2.55, 3.05, 0.46, false, false)
     # --- continuous wall ring (pass 08 pack): the delivered wall_* pieces are
     # assembled on a 1-tile pitch so neighbouring pieces overlap into one
     # unbroken royal curtain wall around the diamond x/y = 1.6..9.6.
@@ -672,27 +674,34 @@ func _build_khiyar_layout() -> void:
     # the paved ring around the royal core (same anchors as prepare_khiyar
     # CITY_DISTRICTS so streets/plaza pads sit under every district).
     var districts: Array = [
-        ["district_academy", "academy", 4.30, 3.80, 0.30],
-        ["district_library", "library", 6.20, 3.30, 0.30],
-        ["district_forge", "forge", 8.40, 3.90, 0.30],
-        ["district_archery", "archer_tower", 8.60, 5.80, 0.30],
-        ["district_alliance", "alliance_hall", 7.40, 7.90, 0.32],
-        ["district_horses", "horse_farm", 5.00, 8.40, 0.32],
-        ["district_moat", "moat_wall", 8.20, 8.60, 0.32],
-        ["district_stable", "stable", 2.60, 6.90, 0.30],
-        ["district_treasury", "treasury", 4.20, 6.40, 0.30],
-        ["district_bath", "bathhouse", 3.40, 8.60, 0.28],
-        ["district_harbor", "harbor", 2.30, 8.00, 0.30],
-        ["district_mint", "mint", 5.20, 6.90, 0.28],
+        ["district_academy", "academy", 4.30, 3.75, 0.44],
+        ["district_library", "library", 6.20, 3.20, 0.44],
+        ["district_forge", "forge", 8.65, 3.75, 0.44],
+        ["district_archery", "archer_tower", 8.75, 5.55, 0.42],
+        ["district_alliance", "alliance_hall", 7.45, 8.05, 0.46],
+        ["district_horses", "horse_farm", 4.95, 8.65, 0.46],
+        ["district_moat", "moat_wall", 8.35, 8.85, 0.44],
+        ["district_stable", "stable", 2.30, 6.55, 0.44],
+        ["district_treasury", "treasury", 4.15, 6.15, 0.42],
+        ["district_bath", "bathhouse", 3.55, 9.15, 0.42],
+        ["district_harbor", "harbor", 2.05, 9.05, 0.42],
+        ["district_mint", "mint", 5.15, 6.75, 0.42],
     ]
     for di in districts:
         var dobj := _add_obj(str(di[0]), str(di[1]), "khiyar", float(di[2]), float(di[3]), float(di[4]), false, false)
         dobj["district"] = true
+    # Pass 09 pack: delivered dense city fill pieces (housing rows, busy market,
+    # crowded central square) so every gap inside the walls reads as living city.
+    _add_obj("fill_houses_a", "dense_houses_row", "khiyar", 3.05, 2.05, 0.40, false, false)
+    _add_obj("fill_houses_b", "dense_houses_row", "khiyar", 6.95, 2.10, 0.40, false, false)
+    _add_obj("fill_houses_c", "dense_houses_row", "khiyar", 4.45, 9.20, 0.38, false, false)
+    _add_obj("fill_market", "busy_market", "khiyar", 4.85, 7.55, 0.44, false, false)
+    _add_obj("fill_square", "city_square_crowd", "khiyar", 5.60, 6.75, 0.54, false, false)
     # City life (delivered pass-02 sprites): fountain, statues, lamps, palms,
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
     # Anchors below are the pass-07 spread, pulled into the walled city (k=0.68).
     var life_list: Array = [
-        ["life_fountain", "fountain", 5.95, 6.35, 0.34],
+        # pass 09: central plaza crowd sprite carries the fountain + citizens
         ["life_statue_a", "lion_statue", 4.35, 6.35, 0.26],
         ["life_statue_b", "lion_statue", 7.35, 4.75, 0.24],
         ["life_lamp_a", "street_lamp", 4.55, 4.75, 0.24],
@@ -747,6 +756,32 @@ func _build_khiyar_layout() -> void:
         ["life_bunting_c", "bunting", 5.30, 1.40, 0.34],
         ["life_brazier_c", "brazier", 10.60, 3.80, 0.20],
         ["life_brazier_d", "brazier", 3.00, 8.60, 0.20],
+        # pass 09: extra dense-city street life filling every district gap
+        ["life_stall_f", "market_stall", 2.10, 8.30, 0.26],
+        ["life_stall_g", "market_stall", 6.90, 8.70, 0.26],
+        ["life_stall_h", "market_stall", 3.70, 3.30, 0.24],
+        ["life_cart_e", "cart", 7.20, 7.60, 0.26],
+        ["life_cart_f", "cart", 1.60, 5.30, 0.24],
+        ["life_citizens_h", "citizens", 6.60, 6.10, 0.24],
+        ["life_citizens_i", "citizens", 4.20, 5.30, 0.22],
+        ["life_citizens_j", "citizens", 8.10, 4.00, 0.22],
+        ["life_citizens_k", "citizens", 2.80, 7.10, 0.22],
+        ["life_lamp_j", "street_lamp", 6.10, 5.60, 0.24],
+        ["life_lamp_k", "street_lamp", 3.90, 7.40, 0.24],
+        ["life_lamp_l", "street_lamp", 7.60, 3.60, 0.24],
+        ["life_lamp_m", "street_lamp", 4.90, 4.80, 0.22],
+        ["life_palm_k", "palm", 8.80, 6.90, 0.28],
+        ["life_palm_l", "palm", 1.90, 6.00, 0.26],
+        ["life_crates_e", "crates", 5.20, 2.90, 0.22],
+        ["life_crates_f", "crates", 8.20, 8.20, 0.22],
+        ["life_bunting_d", "bunting", 6.60, 4.40, 0.32],
+        ["life_bunting_e", "bunting", 3.10, 6.90, 0.32],
+        ["life_brazier_e", "brazier", 6.80, 8.60, 0.20],
+        ["life_cypress_k", "cypress", 7.30, 5.10, 0.24],
+        ["life_tree_k", "trees", 2.70, 2.60, 0.24],
+        ["life_tree_l", "trees", 8.50, 6.30, 0.24],
+        ["life_statue_c", "lion_statue", 5.00, 8.20, 0.24],
+        ["life_statue_d", "lion_statue", 6.20, 5.00, 0.24],
     ]
     # Outer belt of royal greenery around the walls (delivered trees / palm /
     # cypress sprites) so the city sits in a living landscape, not on a board.
@@ -783,10 +818,28 @@ func _build_khiyar_layout() -> void:
         ["life_cypress_f", "cypress", 1.52, 3.56, 0.22],
         ["life_cypress_g", "cypress", -0.01, 6.78, 0.23],
         ["life_cypress_h", "cypress", 12.39, 8.31, 0.22],
+        # pass 09: outer belt greenery ringing the countryside
+        ["life_tree_k", "trees", 1.20, 1.90, 0.24],
+        ["life_tree_l", "trees", 8.60, 0.40, 0.24],
+        ["life_tree_m", "trees", 11.90, 5.20, 0.24],
+        ["life_tree_n", "trees", 6.20, 12.90, 0.24],
+        ["life_tree_o", "trees", 0.10, 8.40, 0.22],
+        ["life_palm_i", "palm", 12.80, 9.60, 0.24],
+        ["life_palm_j", "palm", 4.20, 0.60, 0.24],
+        ["life_cypress_i", "cypress", 10.40, 12.20, 0.22],
+        ["life_cypress_j", "cypress", -0.60, 4.20, 0.22],
+        ["life_tree_p", "trees", 4.10, -0.60, 0.28],
+        ["life_tree_q", "trees", 9.20, -1.80, 0.26],
+        ["life_tree_r", "trees", 13.10, 4.90, 0.26],
+        ["life_tree_s", "trees", 9.60, 12.80, 0.26],
+        ["life_tree_t", "trees", 2.20, 12.40, 0.26],
+        ["life_palm_k", "palm", 11.10, 11.40, 0.26],
+        ["life_palm_l", "palm", -1.30, 5.40, 0.24],
+        ["life_cypress_k", "cypress", 12.80, 1.60, 0.24],
     ]
     var life_i := 0
     for li in life_list:
-        var lp := _city_pt(float(li[2]), float(li[3]), 0.68)
+        var lp := _city_pt(float(li[2]), float(li[3]), 0.84)
         var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", lp.x, lp.y, float(li[4]), false, false)
         lo["phase"] = float(life_i) * 0.73
         life_i += 1
@@ -834,6 +887,19 @@ func _draw_khiyar_ground_tiles() -> void:
         ["ground_alley", 2.60, 6.90, 116.0],
         ["ground_alley", 4.20, 6.40, 116.0],
         ["ground_alley", 7.40, 7.90, 116.0],
+        # pass 09: additional paved pads under every enlarged building and fill
+        ["ground_street", 2.35, 4.85, 156.0],
+        ["ground_street", 4.15, 2.40, 146.0],
+        ["ground_street", 8.55, 7.55, 146.0],
+        ["ground_street", 2.95, 7.55, 146.0],
+        ["ground_street", 7.95, 4.65, 156.0],
+        ["ground_alley", 3.05, 2.05, 108.0],
+        ["ground_alley", 6.95, 2.10, 108.0],
+        ["ground_alley", 4.45, 9.20, 108.0],
+        ["ground_plaza_sun", 4.85, 7.55, 156.0],
+        ["ground_lawn", 7.70, 2.55, 136.0],
+        ["ground_market_yard", 2.55, 8.35, 156.0],
+        ["ground_plaza_sun", 5.60, 6.75, 190.0],
     ]
     for d in decals:
         var spr := str(d[0])
@@ -1252,14 +1318,27 @@ func _label_candidates(c: Vector2, w: float, y0: float) -> Array:
     return out
 
 
+func _label_blocks(rect: Rect2, blocks: Array) -> bool:
+    for br in blocks:
+        if rect.grow(1.0).intersects(br):
+            return true
+    return false
+
+
 func _layout_labels() -> void:
     _label_layout.clear()
     if ui_font == null or building_objects.is_empty():
         return
-    # Pass 08: a small NAME-ONLY label sits BELOW (or beside) each building base on
-    # the ground, with the level as a compact circular badge beside the name —
-    # never a wide plate laid across the roof. Placement searches directly below
-    # first, then stacks down and steps sideways so close clusters stay readable.
+    # Pass 09: a small NAME-ONLY caption beside/below each building base, with a
+    # compact circular level badge. Every caption avoids the other captions AND
+    # every building footprint so text never covers a roof or another label.
+    var blocks: Array = []
+    var mf := semi_font if semi_font != null else ui_font
+    for obj in objects:
+        if str(obj["kind"]).begins_with("life_"):
+            continue
+        var d := _draw_object_dest(obj)
+        blocks.append(Rect2(d.position.x + d.size.x * 0.16, d.position.y + d.size.y * 0.18, d.size.x * 0.68, d.size.y * 0.58))
     var items: Array = []
     for kind in building_objects.keys():
         var obj: Dictionary = building_objects[kind]
@@ -1267,9 +1346,9 @@ func _layout_labels() -> void:
         base += Vector2(0.0, 10.0 * zoom)
         var label := _s("sim.building_" + str(kind))
         var lvl := int(building_states.get(str(kind), {}).get("level", 1))
-        var fs := 11
-        var tw := ui_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-        items.append({"kind": str(kind), "c": base, "label": label, "w": maxf(40.0, tw + 24.0), "fs": fs, "h": 15.0, "lvl": lvl, "y0": 18.0})
+        var fs := 10
+        var tw := mf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+        items.append({"kind": str(kind), "c": base, "label": label, "w": maxf(34.0, tw + 28.0), "fs": fs, "h": 13.0, "lvl": lvl, "y0": 14.0})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -1282,15 +1361,23 @@ func _layout_labels() -> void:
         var w: float = float(it["w"])
         var hh: float = float(it["h"])
         var y0: float = float(it["y0"])
-        var chosen := Rect2(c.x - w * 0.5, c.y + y0 - hh, w, hh + 4.0)
+        var chosen := Rect2(c.x - w * 0.5, c.y + y0 - hh, w, hh + 3.0)
+        var found := false
         for off in _label_candidates(c, w, y0):
-            var rect := Rect2(c.x + off.x - w * 0.5, c.y + off.y - hh, w, hh + 4.0)
-            if _label_rect_free(rect, placed):
+            var rect := Rect2(c.x + off.x - w * 0.5, c.y + off.y - hh, w, hh + 3.0)
+            if _label_rect_free(rect, placed) and not _label_blocks(rect, blocks):
                 chosen = rect
+                found = true
                 break
+        if not found:
+            for off in _label_candidates(c, w, y0):
+                var rect2 := Rect2(c.x + off.x - w * 0.5, c.y + off.y - hh, w, hh + 3.0)
+                if _label_rect_free(rect2, placed):
+                    chosen = rect2
+                    break
         placed.append(chosen)
         _label_layout[str(it["kind"])] = {"rect": chosen, "label": it["label"], "fs": int(it["fs"]), "w": w, "badge": true, "lvl": int(it["lvl"])}
-    # district labels: name only, small, below the building, after the core labels
+    # district labels: name only, smaller, placed clear of buildings and labels
     for obj in objects:
         if not bool(obj.get("district", false)):
             continue
@@ -1299,15 +1386,23 @@ func _layout_labels() -> void:
         if dlabel == "" or dlabel == ("sim.building_" + dkind):
             continue
         var dbase := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"]))) + Vector2(0.0, 10.0 * zoom)
-        var dw := maxf(34.0, ui_font.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0)
-        var dchosen := Rect2(dbase.x - dw * 0.5, dbase.y + 16.0 - 13.0, dw, 16.0)
-        for off in _label_candidates(dbase, dw, 16.0):
-            var drect := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 13.0, dw, 16.0)
-            if _label_rect_free(drect, placed):
+        var dw := maxf(28.0, mf.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0)
+        var dchosen := Rect2(dbase.x - dw * 0.5, dbase.y + 12.0 - 11.0, dw, 13.0)
+        var dfound := false
+        for off in _label_candidates(dbase, dw, 12.0):
+            var drect := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 11.0, dw, 13.0)
+            if _label_rect_free(drect, placed) and not _label_blocks(drect, blocks):
                 dchosen = drect
+                dfound = true
                 break
+        if not dfound:
+            for off in _label_candidates(dbase, dw, 12.0):
+                var drect2 := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 11.0, dw, 13.0)
+                if _label_rect_free(drect2, placed):
+                    dchosen = drect2
+                    break
         placed.append(dchosen)
-        _label_layout[dkind] = {"rect": dchosen, "label": dlabel, "fs": 10, "w": dw, "badge": false, "lvl": 1}
+        _label_layout[dkind] = {"rect": dchosen, "label": dlabel, "fs": 9, "w": dw, "badge": false, "lvl": 1}
 
 
 func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
@@ -1325,13 +1420,13 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     # tight soft backing sized exactly to the name — reads as a ground caption,
     # never a plate over the roof
     var bw := rect.size.x - (17.0 if has_badge else 0.0)
-    draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, bw, rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.66 if highlight else 0.50), true)
-    draw_string(f2, Vector2(rect.position.x + 4.0, rect.position.y + rect.size.y - 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, bw - 4.0, fs, col)
+    draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, bw, rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
+    draw_string(f2, Vector2(rect.position.x + 3.0, rect.position.y + rect.size.y - 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, col)
     if has_badge:
         # compact circular level badge beside the name
-        var bc := Vector2(rect.end.x - 8.5, rect.position.y + rect.size.y * 0.5 + 1.0)
-        draw_circle(bc, 7.6, Color(0.96, 0.80, 0.34, 0.98))
-        draw_string(f2, Vector2(bc.x - 6.0, bc.y + 3.6), _fmt_small(int(lay.get("lvl", 1))), HORIZONTAL_ALIGNMENT_CENTER, 12.0, 9, Color(0.16, 0.09, 0.04, 1.0))
+        var bc := Vector2(rect.end.x - 7.5, rect.position.y + rect.size.y * 0.5 + 0.5)
+        draw_circle(bc, 6.5, Color(0.96, 0.80, 0.34, 0.98))
+        draw_string(f2, Vector2(bc.x - 5.0, bc.y + 3.0), _fmt_small(int(lay.get("lvl", 1))), HORIZONTAL_ALIGNMENT_CENTER, 10.0, 8, Color(0.16, 0.09, 0.04, 1.0))
 
 
 func _fmt_small(v: int) -> String:

@@ -519,6 +519,7 @@ func _handle_cli() -> void:
     var city_wait := 0.0
     var playtest_city := false
     var map_zoom := 1.0
+    var map_siege := 0
     var motion_dir := ""
     var motion_frames := 14
     var turntable_dir := ""
@@ -599,6 +600,8 @@ func _handle_cli() -> void:
             playtest_city = true
         elif arg.begins_with("--map-zoom="):
             map_zoom = float(arg.trim_prefix("--map-zoom="))
+        elif arg.begins_with("--map-siege="):
+            map_siege = int(arg.trim_prefix("--map-siege="))
         elif arg.begins_with("--gate-user="):
             gate_user = arg.trim_prefix("--gate-user=")
         elif arg.begins_with("--gate-pass="):
@@ -619,6 +622,11 @@ func _handle_cli() -> void:
             perf_samples = maxi(4, int(arg.trim_prefix("--perf-samples=")))
     if shot_path != "":
         CaptureFreeze.enabled = true
+    if map_siege > 0:
+        # Capture aid: the march panel normally offers three arm steppers; for
+        # the battle evidence screenshot the city's starter siege engines ride
+        # along so the siege rank is visible in the clash.
+        map_troop_sel["siege"] = map_siege
     if open_settings_flag:
         open_settings(0.0)
     if open_sim_flag:
@@ -766,56 +774,92 @@ func _handle_cli() -> void:
                 elif map_wait > 0.0:
                     if map_view != null and sent_ok and map_focus == "mid":
                         # Capture aid (mid): poll the authoritative march progress
-                        # and frame the column while it crosses open ground
-                        # between city and camp (never at the gate or already
-                        # stacked on the target feature).
-                        for _i in 60:
+                        # and frame the column on the most open ground between
+                        # city and camp (no mountain, trees, feature or name
+                        # plate inside the column frame).
+                        var best_score := -1
+                        var best_m: Dictionary = {}
+                        for _i in 80:
                             await get_tree().create_timer(0.08).timeout
                             await _city_sync_async()
-                            var framed := false
+                            var pick: Dictionary = {}
+                            var pick_score := -1
+                            var any_live_m := false
                             for m in map_view.live_marches:
                                 if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
                                     continue
+                                any_live_m = true
                                 var recv_m := float(m.get("recv_at", map_view.elapsed))
                                 var fprog_m := 1.0 if CaptureFreeze.enabled else clampf((map_view.elapsed - recv_m) / 0.75, 0.0, 1.0)
                                 var prog_m := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog_m) / 1000.0
-                                if prog_m < 0.30 or prog_m > 0.80:
+                                if prog_m < 0.22 or prog_m > 0.88:
                                     continue
                                 var fdm: Dictionary = m.get("from", {})
                                 var tdm: Dictionary = m.get("to", {})
                                 var pfm := Vector2(float(fdm.get("x", 0)) + 0.5, float(fdm.get("y", 0)) + 0.5).lerp(
                                     Vector2(float(tdm.get("x", 0)) + 0.5, float(tdm.get("y", 0)) + 0.5), clampf(prog_m, 0.0, 1.0))
-                                # Whole column on open ground: modest zoom keeps
-                                # the full ordered formation in frame, mounted
-                                # commander just ahead of centre.
-                                map_view.zoom = 1.22
-                                map_view.cam_iso = Vector2((pfm.x - pfm.y) * 64.0, (pfm.x + pfm.y + 1.0) * 32.0) - Vector2(30.0, 22.0) / map_view.zoom
-                                map_view.queue_redraw()
-                                framed = true
+                                var sc := _map_march_ground_score(pfm.x, pfm.y)
+                                if sc > pick_score:
+                                    pick_score = sc
+                                    pick = m
+                            if not pick.is_empty() and pick_score > best_score:
+                                best_score = pick_score
+                                # Snapshot: live_marches dictionaries are mutated in place
+                                # by every sync, so a stored reference would drift to the
+                                # arrival state before the frame is taken.
+                                best_m = pick.duplicate(true)
+                            if (best_score >= 28 and best_score >= pick_score) or (not any_live_m and not best_m.is_empty()):
                                 break
-                            if framed:
-                                break
+                        if not best_m.is_empty():
+                            _map_capture_frame_march(best_m, 1.02)
+                            await get_tree().create_timer(0.2).timeout
                     else:
                         await get_tree().create_timer(map_wait).timeout
                         await _city_sync_async()
                         if map_view != null and sent_ok and map_focus == "city":
-                            # Capture aid (city): follow the departing column so
-                            # the mounted commander, troop rows, banner and dust
-                            # stay clear of the gates and name plates.
-                            for m in map_view.live_marches:
-                                if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
-                                    continue
-                                var fd: Dictionary = m.get("from", {})
-                                var td: Dictionary = m.get("to", {})
-                                var recv := float(m.get("recv_at", map_view.elapsed))
-                                var fprog := 1.0 if CaptureFreeze.enabled else clampf((map_view.elapsed - recv) / 0.75, 0.0, 1.0)
-                                var prog := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog) / 1000.0
-                                var pf := Vector2(float(fd.get("x", 0)) + 0.5, float(fd.get("y", 0)) + 0.5).lerp(
-                                    Vector2(float(td.get("x", 0)) + 0.5, float(td.get("y", 0)) + 0.5), clampf(prog, 0.0, 1.0))
-                                map_view.zoom = 1.34
-                                map_view.cam_iso = Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0) - Vector2(54.0, 34.0) / map_view.zoom
-                                map_view.queue_redraw()
-                                break
+                            # Capture aid (city): poll the march until the whole
+                            # departing column (commander at the head, ordered
+                            # ranks behind) stands on open ground clear of the
+                            # gate, mountain, trees and any name plate.
+                            var cbest_score := -1
+                            var cbest_m: Dictionary = {}
+                            for _i in 80:
+                                await get_tree().create_timer(0.08).timeout
+                                await _city_sync_async()
+                                var cpick: Dictionary = {}
+                                var cpick_score := -1
+                                var any_live_c := false
+                                for m in map_view.live_marches:
+                                    if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
+                                        continue
+                                    any_live_c = true
+                                    var recv_c := float(m.get("recv_at", map_view.elapsed))
+                                    var fprog_c := 1.0 if CaptureFreeze.enabled else clampf((map_view.elapsed - recv_c) / 0.75, 0.0, 1.0)
+                                    var prog_c := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog_c) / 1000.0
+                                    if prog_c < 0.24 or prog_c > 0.86:
+                                        continue
+                                    var cfd: Dictionary = m.get("from", {})
+                                    var ctd: Dictionary = m.get("to", {})
+                                    var pfc := Vector2(float(cfd.get("x", 0)) + 0.5, float(cfd.get("y", 0)) + 0.5).lerp(
+                                        Vector2(float(ctd.get("x", 0)) + 0.5, float(ctd.get("y", 0)) + 0.5), clampf(prog_c, 0.0, 1.0))
+                                    var csc := _map_march_ground_score(pfc.x, pfc.y)
+                                    if csc > cpick_score:
+                                        cpick_score = csc
+                                        cpick = m
+                                if not cpick.is_empty() and cpick_score > cbest_score:
+                                    cbest_score = cpick_score
+                                    cbest_m = cpick.duplicate(true)
+                                if (cbest_score >= 28 and cbest_score >= cpick_score) or (not any_live_c and not cbest_m.is_empty()):
+                                    break
+                            if cbest_m.is_empty():
+                                for m in map_view.live_marches:
+                                    if not m is Dictionary or str(m.get("state", "outbound")) != "outbound":
+                                        continue
+                                    cbest_m = m.duplicate(true)
+                                    break
+                            if not cbest_m.is_empty():
+                                _map_capture_frame_march(cbest_m, 1.12)
+                                await get_tree().create_timer(0.2).timeout
             if playtest_battle:
                 var bok: bool = await _run_battle_live_playtest()
                 print("BATTLE_LIVE_PLAYTEST_%s" % ("PASS" if bok else "FAIL"))
@@ -2153,7 +2197,7 @@ class StarRow extends Control:
             var earned := clampi(stars, 0, total)
             if earned < total:
                 var x0 := float(ART_SLOT_X[earned]) * sz.x
-                draw_rect(Rect2(x0 + sz.x * 0.012, sz.y * 0.05, sz.x - x0 - sz.x * 0.02, sz.y * 0.56), Color(0.03, 0.035, 0.055, 0.56), true)
+                draw_rect(Rect2(x0 + sz.x * 0.012, sz.y * 0.03, sz.x - x0 - sz.x * 0.02, sz.y * 0.74), Color(0.03, 0.035, 0.055, 0.76), true)
             return
         if tex == null:
             return
@@ -2233,15 +2277,17 @@ class CmdHeroArt extends Control:
     func _draw() -> void:
         if col == null or not is_instance_valid(col):
             return
-        var org := col.position
+        # Child coordinates of the hero column in this canvas's local space
+        # (CmdHeroArt and hero_col share the panel content rect).
+        var org := col.position - position
         var cw := col.size.x
-        # 1. Info backdrop: the delivered ornate panel pattern fills the hero
-        # block under the portrait so no flat dark void remains.
+        # 1. Info backdrop: Khiyar's commander_panel_bg dark damask field fills
+        # the whole block under the portrait so no dark void remains (pass 09).
         if frame_node != null and is_instance_valid(frame_node):
-            var info_y := org.y + frame_node.position.y + frame_node.size.y - 2.0
+            var info_y := org.y + frame_node.position.y + frame_node.size.y + 2.0
             var ph := org.y + col.size.y - info_y
             if ph > 10.0:
-                _spr("panel_bg_pattern", Rect2(org.x, info_y, cw, ph), Vector2(0.5, 0.5), Color(0.58, 0.60, 0.68, 0.98))
+                _sub_spr("commander_panel_bg", Rect2(0.055, 0.075, 0.545, 0.85), Rect2(org.x, info_y, cw, ph), Color(0.96, 0.93, 0.96, 1.0))
         # 2. Painted XP bar (groove + clipped golden fill + end ornaments).
         if xp_node != null and is_instance_valid(xp_node):
             var xpos := org + (xp_parent.position if xp_parent != null and is_instance_valid(xp_parent) else Vector2.ZERO) + xp_node.position
@@ -2261,35 +2307,33 @@ class CmdHeroArt extends Control:
                     _sub_spr("xp_bar", Rect2(68.0 / 448.0, 36.0 / 189.0, 136.0 / 448.0 * f, 116.0 / 189.0), Rect2(ix, iy, iw * f, ih), Color(1.0, pulse, pulse * 0.92, 1.0))
                 _sub_spr("xp_bar", Rect2(0.0, 0.0, 62.0 / 448.0, 1.0), Rect2(xr.position.x, xr.position.y, left_w, xr.size.y))
                 _sub_spr("xp_bar", Rect2(360.0 / 448.0, 0.0, 88.0 / 448.0, 1.0), Rect2(xr.position.x + xr.size.x - right_w, xr.position.y, right_w, xr.size.y))
-        # 3. Summary tiles: skill card / talent tree / equipment grid with the
-        # commander's Khiyar icons and captions, sized as large as the hero panel
-        # allows so the delivered tiles fill the panel to its foot (pass 08).
+        # 3. Summary tiles: skill card / talent tree / equipment grid, sized as
+        # large as the hero panel allows so they fill the panel to its foot.
         if tiles_node != null and is_instance_valid(tiles_node):
             var tr := Rect2(org + tiles_node.position, tiles_node.size)
             var gap := 4.0
             var ratio := 0.758 + 0.653 + 0.914
-            # Leave room under the tiles so their captions clear the panel's
-            # ornate bottom border band (panel_big art reaches ~16px inward).
-            var th := minf(tr.size.y - 9.0, maxf(48.0, (tr.size.x - gap * 2.0) / ratio))
+            var th := minf(tr.size.y - 4.0, (tr.size.x - gap * 2.0) / ratio)
+            th = maxf(56.0, th)
             var w_skill := th * 0.758
             var w_tal := th * 0.653
             var w_eq := th * 0.914
             var total_w := w_skill + w_tal + w_eq + gap * 2.0
             var x0 := tr.position.x + maxf(0.0, (tr.size.x - total_w) * 0.5)
-            var y0 := tr.position.y + maxf(0.0, (tr.size.y - 9.0 - th) * 0.5)
+            var y0 := tr.position.y + maxf(0.0, (tr.size.y - th) * 0.5)
             # --- skill card: icon in the round frame, two caption slots below
             _spr("skill_card_frame", Rect2(x0, y0, w_skill, th))
-            var icon_s := w_skill * 0.40
-            _spr(str(skill_icon), Rect2(x0 + w_skill * 0.355 - icon_s * 0.5, y0 + th * 0.325 - icon_s * 0.5, icon_s, icon_s))
+            var icon_s := w_skill * 0.46
+            _spr(str(skill_icon), Rect2(x0 + w_skill * 0.5 - icon_s * 0.5, y0 + th * 0.325 - icon_s * 0.5, icon_s, icon_s))
             var txts: Array = [
-                [str(skill_cap_a), x0 + w_skill * 0.03, y0 + th * 0.69, w_skill * 0.86, 10, Color(0.98, 0.92, 0.78, 1.0)],
-                [str(skill_cap_b), x0 + w_skill * 0.03, y0 + th * 0.795, w_skill * 0.86, 12, Color(1.0, 0.90, 0.58, 1.0)],
+                [str(skill_cap_a), x0 + w_skill * 0.03, y0 + th * 0.735, w_skill * 0.94, 11, Color(0.98, 0.92, 0.78, 1.0)],
+                [str(skill_cap_b), x0 + w_skill * 0.03, y0 + th * 0.90, w_skill * 0.94, 13, Color(1.0, 0.90, 0.58, 1.0)],
             ]
             x0 += w_skill + gap
             # --- talent tree: four talent icons seated on the delivered node rings
             _spr("talent_tree_frame", Rect2(x0, y0, w_tal, th))
-            var tnodes := [Vector2(0.30, 0.305), Vector2(0.71, 0.305), Vector2(0.305, 0.665), Vector2(0.705, 0.675)]
-            var tsz := w_tal * 0.215
+            var tnodes := [Vector2(0.33, 0.21), Vector2(0.67, 0.21), Vector2(0.24, 0.48), Vector2(0.76, 0.48)]
+            var tsz := w_tal * 0.26
             for i in mini(tnodes.size(), talent_icons.size()):
                 var nd: Vector2 = tnodes[i]
                 var ent = talent_icons[i]
@@ -2300,28 +2344,27 @@ class CmdHeroArt extends Control:
                     on_t = bool(ent[1])
                 var tc := Color(1, 1, 1, 1) if on_t else Color(0.55, 0.53, 0.50, 0.62)
                 _spr(nm, Rect2(x0 + nd.x * w_tal - tsz * 0.5, y0 + nd.y * th - tsz * 0.5, tsz, tsz), Vector2(0.5, 0.5), tc)
-            txts.append([str(talent_cap), x0 + w_tal * 0.02, y0 + th * 0.80, w_tal * 0.96, 10, Color(0.98, 0.92, 0.78, 1.0)])
-            txts.append([str(talent_cap_b), x0 + w_tal * 0.02, y0 + th * 0.92, w_tal * 0.96, 10, Color(1.0, 0.90, 0.58, 1.0)])
+            txts.append([str(talent_cap), x0 + w_tal * 0.02, y0 + th * 0.735, w_tal * 0.96, 11, Color(0.98, 0.92, 0.78, 1.0)])
+            txts.append([str(talent_cap_b), x0 + w_tal * 0.02, y0 + th * 0.90, w_tal * 0.96, 13, Color(1.0, 0.90, 0.58, 1.0)])
             x0 += w_tal + gap
             # --- equipment grid: three equipped icons in the top-row slots
             _spr("equipment_grid", Rect2(x0, y0, w_eq, th))
-            var eslots := [Vector2(0.21, 0.27), Vector2(0.51, 0.27), Vector2(0.80, 0.27)]
-            var esz := w_eq * 0.24
+            var eslots := [Vector2(0.20, 0.26), Vector2(0.50, 0.26), Vector2(0.80, 0.26)]
+            var esz := w_eq * 0.27
             for i in mini(eslots.size(), equip_icons.size()):
                 var sl: Vector2 = eslots[i]
                 var nm2 := str(equip_icons[i])
                 _spr(nm2, Rect2(x0 + sl.x * w_eq - esz * 0.5, y0 + sl.y * th - esz * 0.5, esz, esz))
-            txts.append([str(equip_cap), x0 + w_eq * 0.02, y0 + th * 0.80, w_eq * 0.96, 10, Color(0.98, 0.92, 0.78, 1.0)])
-            txts.append([str(equip_cap_b), x0 + w_eq * 0.02, y0 + th * 0.92, w_eq * 0.96, 10, Color(1.0, 0.90, 0.58, 1.0)])
-            # Soft dark strips behind the caption slots so the small two-line
-            # captions read cleanly over the tiles' painted frame art in both
-            # Latin and Persian (same-color rects batch into one draw).
+            txts.append([str(equip_cap), x0 + w_eq * 0.02, y0 + th * 0.735, w_eq * 0.96, 11, Color(0.98, 0.92, 0.78, 1.0)])
+            txts.append([str(equip_cap_b), x0 + w_eq * 0.02, y0 + th * 0.90, w_eq * 0.96, 13, Color(1.0, 0.90, 0.58, 1.0)])
+            # Soft dark strips behind the caption slots so the two-line captions
+            # read cleanly over the tiles' painted frame art in both Latin and
+            # Persian (same-color rects batch into one draw).
             var cap_w := [w_skill, w_tal, w_eq]
-            var cap_x := [tr.position.x + maxf(0.0, (tr.size.x - total_w) * 0.5), 0.0, 0.0]
-            cap_x[1] = float(cap_x[0]) + w_skill + gap
-            cap_x[2] = float(cap_x[1]) + w_tal + gap
+            var cap_x0 := tr.position.x + maxf(0.0, (tr.size.x - total_w) * 0.5)
             for i in 3:
-                draw_rect(Rect2(float(cap_x[i]) + 2.0, y0 + th * 0.60, float(cap_w[i]) - 4.0, th * 0.396), Color(0.016, 0.02, 0.032, 0.62))
+                var cx_i := cap_x0 + (w_skill + gap if i >= 1 else 0.0) + (w_tal + gap if i >= 2 else 0.0)
+                draw_rect(Rect2(cx_i + 2.0, y0 + th * 0.635, float(cap_w[i]) - 4.0, th * 0.355), Color(0.016, 0.02, 0.032, 0.72))
             # Draw every atlas sprite before every caption so the whole hero block
             # stays one atlas batch plus one caption batch on the weak tier.
             for tline in txts:
@@ -3343,15 +3386,15 @@ func _send_map_march_selected() -> bool:
         _set_map_status(t("map.no_camp"), true)
         return false
     var garrison: Dictionary = sim_data.get("garrison", {})
-    for kind in ["infantry", "archer", "cavalry"]:
-        if int(map_troop_sel[kind]) > int(garrison.get(kind, 0)):
+    for kind in ["infantry", "archer", "cavalry", "siege"]:
+        if int(map_troop_sel.get(kind, 0)) > int(garrison.get(kind, 0)):
             _set_map_status(t("map.troop_low"), true)
             return false
     var troops := {
         "infantry": int(map_troop_sel["infantry"]),
         "archer": int(map_troop_sel["archer"]),
         "cavalry": int(map_troop_sel["cavalry"]),
-        "siege": 0,
+        "siege": int(map_troop_sel.get("siege", 0)),
     }
     var intent := {
         "type": "start_march",
@@ -3393,6 +3436,64 @@ func _check_map_reports() -> void:
             _set_map_status(t("map.report_victory") % [_fmt_int(int(r.get("loot_food", 0))), _fmt_int(int(r.get("loot_gold", 0)))], false)
         else:
             _set_map_status(t("map.report_defeat"), true)
+
+
+func _map_march_ground_score(px: float, py: float) -> int:
+    if map_view == null:
+        return 0
+    var cx := int(floor(px))
+    var cy := int(floor(py))
+    var mw: int = map_view.map_width
+    var mh: int = map_view.map_height
+    var score := 0
+    for oy in range(-2, 3):
+        for ox in range(-2, 3):
+            var tx := cx + ox
+            var ty := cy + oy
+            if tx < 0 or ty < 0 or tx >= mw or ty >= mh:
+                continue
+            var idx := ty * mw + tx
+            var w := 4 if (abs(ox) <= 1 and abs(oy) <= 1) else 1
+            var terr: int = map_view.terrain[idx] if idx < map_view.terrain.size() else 6
+            var feat: int = map_view.feature_at[idx] if idx < map_view.feature_at.size() else -1
+            if terr == 4 and feat < 0:
+                score += w
+    return score
+
+
+func _map_capture_frame_march(m: Dictionary, want_zoom: float) -> void:
+    # Capture aid: frame the whole march column (head + ordered ranks) on the
+    # screen midpoint with the column length taken into account.
+    if map_view == null:
+        return
+    var fdm: Dictionary = m.get("from", {})
+    var tdm: Dictionary = m.get("to", {})
+    var recv := float(m.get("recv_at", map_view.elapsed))
+    var fprog := 1.0 if CaptureFreeze.enabled else clampf((map_view.elapsed - recv) / 0.75, 0.0, 1.0)
+    var prog := lerpf(float(m.get("prev", 0)), float(m.get("target", 0)), fprog) / 1000.0
+    var pf := Vector2(float(fdm.get("x", 0)) + 0.5, float(fdm.get("y", 0)) + 0.5).lerp(
+        Vector2(float(tdm.get("x", 0)) + 0.5, float(tdm.get("y", 0)) + 0.5), clampf(prog, 0.0, 1.0))
+    var troops: Dictionary = m.get("troops", {})
+    var n_rows := 0
+    if int(troops.get("cavalry", 0)) > 0:
+        n_rows += 1 + int(int(troops.get("cavalry", 0)) >= 60)
+    if int(troops.get("archer", 0)) > 0:
+        n_rows += 1 + int(int(troops.get("archer", 0)) >= 60)
+    if int(troops.get("infantry", 0)) > 0:
+        n_rows += 1 + int(int(troops.get("infantry", 0)) >= 60)
+    if int(troops.get("siege", 0)) > 0:
+        n_rows += 1 + int(int(troops.get("siege", 0)) >= 30)
+    var rear := 92.0 + float(maxi(0, n_rows - 1)) * 64.0
+    var iso_head := Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0)
+    var dx_t := float(tdm.get("x", 0)) - float(fdm.get("x", 0))
+    var dy_t := float(tdm.get("y", 0)) - float(fdm.get("y", 0))
+    var dir_iso := Vector2((dx_t - dy_t) * 64.0, (dx_t + dy_t) * 32.0)
+    if dir_iso.length() > 0.001:
+        dir_iso = dir_iso.normalized()
+    map_view.zoom = want_zoom
+    # column midpoint at screen centre: head sits half the column ahead along dir
+    map_view.cam_iso = iso_head - dir_iso * (rear * 0.42)
+    map_view.queue_redraw()
 
 
 func _run_battle_live_playtest() -> bool:
@@ -4255,7 +4356,7 @@ func _build_commanders_overlay() -> void:
 
     # Roster column
     var roster_panel := PanelContainer.new()
-    roster_panel.custom_minimum_size = Vector2(236, 0)
+    roster_panel.custom_minimum_size = Vector2(250, 0)
     roster_panel.add_theme_stylebox_override("panel", _cmd_panel_style())
     body.add_child(roster_panel)
     var roster_col := VBoxContainer.new()
@@ -4302,7 +4403,7 @@ func _build_commanders_overlay() -> void:
     # frame is a square royal plaque (double gold rule over a dark matte) and
     # the 280x280 holder shows the whole commander with no vertical cropping.
     var frame := PanelContainer.new()
-    frame.custom_minimum_size = Vector2(296, 296)
+    frame.custom_minimum_size = Vector2(272, 272)
     frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     var frame_style := StyleBoxFlat.new()
     frame_style.bg_color = Color(0.028, 0.032, 0.045, 1.0)
@@ -4328,7 +4429,7 @@ func _build_commanders_overlay() -> void:
     inner_frame.add_theme_stylebox_override("panel", inner_style)
     frame.add_child(inner_frame)
     var portrait_holder := Control.new()
-    portrait_holder.custom_minimum_size = Vector2(272, 272)
+    portrait_holder.custom_minimum_size = Vector2(260, 260)
     portrait_holder.clip_contents = true
     inner_frame.add_child(portrait_holder)
     cmd_portrait_glow = TextureRect.new()
@@ -4374,10 +4475,11 @@ func _build_commanders_overlay() -> void:
     # the full-size tiles fit above the panel foot without crowding.
     var name_row := HBoxContainer.new()
     name_row.add_theme_constant_override("separation", 8)
+    name_row.custom_minimum_size = Vector2(0, 34)
     hero_col.add_child(name_row)
     cmd_name_label = Label.new()
     cmd_name_label.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_name_label.add_theme_font_size_override("font_size", 22)
+    cmd_name_label.add_theme_font_size_override("font_size", 24)
     cmd_name_label.clip_text = true
     cmd_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     cmd_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4409,11 +4511,12 @@ func _build_commanders_overlay() -> void:
         var art_stars := KhiyarAssets.atlas_tex(KhiyarAssets.weak_for_tier(quality_tier))
         var art_stars_reg := KhiyarAssets.region_exact("star_row", KhiyarAssets.weak_for_tier(quality_tier))
         if art_stars != null and art_stars_reg.size.x > 0.0:
-            cmd_star_row.configure_painted(art_stars, art_stars_reg, 176.0, KhiyarAssets.weak_for_tier(quality_tier))
+            cmd_star_row.configure_painted(art_stars, art_stars_reg, 132.0, KhiyarAssets.weak_for_tier(quality_tier))
     cmd_stars_row.add_child(cmd_star_row)
     var xp_row := HBoxContainer.new()
     xp_row.add_theme_constant_override("separation", 8)
     xp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    xp_row.custom_minimum_size = Vector2(0, 34)
     hero_col.add_child(xp_row)
     cmd_xp_bar = _make_progress_bar(_color("gold_500"))
     cmd_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4423,37 +4526,39 @@ func _build_commanders_overlay() -> void:
     # Painted XP bar spacer: CmdHeroArt draws the delivered xp_bar art in this
     # slot; the ProgressBar node stays for the value/tests but is hidden.
     cmd_xp_spacer = Control.new()
-    cmd_xp_spacer.custom_minimum_size = Vector2(214, 38)
+    cmd_xp_spacer.custom_minimum_size = Vector2(196, 34)
     cmd_xp_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     xp_row.add_child(cmd_xp_spacer)
     cmd_xp_bar.visible = not _khiyar_mode
     cmd_xp_label = Label.new()
     cmd_xp_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    cmd_xp_label.add_theme_font_size_override("font_size", 12)
+    cmd_xp_label.add_theme_font_size_override("font_size", 13)
+    cmd_xp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     xp_row.add_child(cmd_xp_label)
     # Pass 07 pack (v5): level / power / talent points share one royal line, and
     # the delivered skill card, talent tree and equipment grid tiles carry the
     # summary under the portrait (painted by CmdHeroArt).
     var stat_cards := HBoxContainer.new()
     stat_cards.alignment = BoxContainer.ALIGNMENT_CENTER
-    stat_cards.add_theme_constant_override("separation", 14)
+    stat_cards.add_theme_constant_override("separation", 12)
+    stat_cards.custom_minimum_size = Vector2(0, 24)
     hero_col.add_child(stat_cards)
     cmd_points_label = Label.new()
     cmd_points_label.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_points_label.add_theme_font_size_override("font_size", 14)
+    cmd_points_label.add_theme_font_size_override("font_size", 15)
     stat_cards.add_child(cmd_points_label)
     cmd_level_value = Label.new()
     cmd_level_value.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_level_value.add_theme_font_size_override("font_size", 19)
+    cmd_level_value.add_theme_font_size_override("font_size", 17)
     stat_cards.add_child(cmd_level_value)
     cmd_power_value = Label.new()
     cmd_power_value.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_power_value.add_theme_font_size_override("font_size", 19)
+    cmd_power_value.add_theme_font_size_override("font_size", 17)
     stat_cards.add_child(cmd_power_value)
     cmd_art_row = Control.new()
     cmd_art_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_art_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    cmd_art_row.custom_minimum_size = Vector2(0, 72)
+    cmd_art_row.custom_minimum_size = Vector2(0, 96)
     cmd_art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
     hero_col.add_child(cmd_art_row)
     cmd_hero_art.frame_node = frame
@@ -4805,7 +4910,7 @@ func _refresh_commanders_ui() -> void:
             continue
         var selected: bool = str(template) == cmd_selected_template
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(220, 50)
+        btn.custom_minimum_size = Vector2(234, 54)
         btn.focus_mode = Control.FOCUS_NONE
         var bg := Color(0.12, 0.10, 0.055, 0.95) if selected else Color(0.045, 0.085, 0.13, 0.85)
         var border := _color("gold_400") if selected else _color("gold_700")
@@ -4829,7 +4934,7 @@ func _refresh_commanders_ui() -> void:
         margin.add_child(row)
         var ptex := TextureRect.new()
         ptex.texture = _portrait_tex(template)
-        ptex.custom_minimum_size = Vector2(42, 46)
+        ptex.custom_minimum_size = Vector2(44, 50)
         ptex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         ptex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
         ptex.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -4846,7 +4951,7 @@ func _refresh_commanders_ui() -> void:
         info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
         info.mouse_filter = Control.MOUSE_FILTER_IGNORE
         info.layout_direction = _layout_dir()
-        info.text = "[font_size=14][color=#%s]%s[/color][/font_size]\n[font_size=10][color=#%s]%s[/color][/font_size]" % [
+        info.text = "[font_size=15][color=#%s]%s[/color][/font_size]\n[font_size=11][color=#%s]%s[/color][/font_size]" % [
             (_color("gold_400") if selected else _color("parchment_200")).to_html(false),
             t("cmd.%s.name" % template),
             _color("gold_500").to_html(false),
@@ -4994,12 +5099,19 @@ func _cmd_hero_full_name(template: String) -> String:
     match template:
         "ardeshir", "kianoush":
             return "commander_full_hero_1"
-        "shapur", "arash":
+        "shapur":
             return "commander_full_hero_2"
-        "farrokh", "daryush", "kaveh":
+        "farrokh":
             return "commander_full_hero_3"
+        # pass 09 pack: each remaining commander got his/her own full-frame portrait
         "mahin":
-            return "commander_full_hero_4"
+            return "commander_full_5"
+        "arash":
+            return "commander_full_6"
+        "daryush":
+            return "commander_full_7"
+        "kaveh":
+            return "commander_full_8"
     return "commander_full_hero_1"
 
 

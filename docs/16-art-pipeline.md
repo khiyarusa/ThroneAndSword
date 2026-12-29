@@ -589,3 +589,66 @@ as-is before evidence.
   live 140, commanders 142, map march 138, battle 121, alliance 75 (all <= 150); RAM
   77.3-78.2 MB (<= 600); texture 215.9-216.7 MB (<= 256); assets 78.06 MB (<= 150 target,
   cap 250). No budget or test weakened.
+
+## Pass 09 — readable battle, dense city, subtle territory, filled commanders, visible march (AGENT-SIGNAL v9)
+
+Khiyar's pass-09 pack (commit `8814c99`, 28 PNGs: `commander_full_5..8`, `squad_barbarian_archers`,
+`squad_barbarian_spearmen`, `march_column_full`, `march_column_infantry`,
+`army_banner_crimson`, `army_banner_turquoise`, `selection_ring_gold`, `commander_marker`,
+`dense_houses_row`, `busy_market`, `city_square_crowd`, `plowed_field`, `rocky_ground`,
+`forest_strip`, `canal_tile`, `coast_edge`, `seamless_grass/desert/paving`,
+`frame_corner_gold`, `commander_panel_bg`, `button_state_normal/pressed/disabled`) is packed
+into the weak bundle (282 pack PNGs total; `atlas_weak` 2048x8192, 216 sprites;
+`prepare_khiyar.py` also fixes the portrait rule so `commander_full_*` resolves as a full
+frame and extends `CITY_DISTRICTS` anchors + fill pads).
+
+- **Battle readable, not a dark blob (`world_map_view.gd`)**: `_khiyar_battle_ranks()` emits
+  one depth row per arm (royal: spearmen/royal guard/infantry front, cavalry, archers,
+  catapult; warband: infantry, archers, cavalry) with `BTL_ROW_STEP = 112`, `BTL_GAP = 140`
+  and side shift 14 so every arm reads instantly on the warm sand plate; `_khiyar_battle_frame`
+  now returns per-side widths (`w_l`/`w_r`) so the plate, `_khiyar_battle_cover`, banners,
+  smoke, rim dust and HP bars hug each army instead of leaving an empty slab; royal commander
+  and barbarian chief sit clearly in front of their ranks (bottom extent `half_span + 58`
+  keeps the horse feet above the HUD); FX behind/above ranks never cover them; the round
+  caption + pips moved into the gap between the two HP bars (`bar_w` 150-230, numeric totals)
+  and the skill pill shrinks to `min(148, gap_w - 10)`; patrols are skipped near the plate
+  (`_under_cover_near`); the cover keeps river/territory paint/city plates out of the frame.
+- **City filled, one dense royal city (`city_view.gd`)**: building anchors re-spread
+  (keep 5.60,4.55,0.74; barracks/market/temple/warehouse/farm and 12 districts re-seated
+  inside the wall ring) plus 5 delivered fill pieces (`dense_houses_row` x3, `busy_market`,
+  `city_square_crowd`), ~24 extra city-life entries, 12 delivered outer scene islets +
+  outer trees/palms at `_city_pt(..., 0.95)` and ~28 ground decal pads so no dirt gap is
+  left; labels are measured with `semi_font` (`w = tw + 28`, district `+12`) and drawn
+  without a width clamp so `Farm`, `Gold Mine`, `Lumber Mill`, `Quarry`, `Royal Keep` render
+  complete in fa RTL and en with the label layout blocks keeping them off each other and
+  off the buildings.
+- **Territory subtle, map scale (`scripts/gen_territory_overlay.py`, `world_map_view.gd`,
+  `minimap.gd`)**: fill alpha `(0.10 + 0.03*grain) * (0.55 + 0.45*edge_t)` (faint wash with
+  living terrain visible through it), ribbon strip thickness 14 -> 9, rgb x0.70,
+  `alpha_scale` 0.36, shadow 0.16, `CHUNK = 10.5` so the frontier reads as a thin royal
+  band; live border props scaled to 40/40/38 (flags/torches/fence); map features shrunk
+  toward reference scale (royal city 94, camps 100, nodes 82, player city 74-92 * growth),
+  label fonts 11.5/10.5 (crest 10, paddings 8/12, auras reduced), banner 68*zoom; minimap
+  adds painted realm washes (`fx_march_dust` patches tinted per governor city).
+- **Commander panel filled (`main_menu.gd`)**: hero column redone — 272x272 portrait,
+  name 24 / title 14, painted `star_row` 132 wide with a 0.76 veil over unearned slots,
+  `xp_bar` + `cmd_xp_spacer` (label 13px), Level/Power/talent line 17/15px, stat cards min
+  height 24, `cmd_art_row` min height 96; `CmdHeroArt` uses `commander_panel_bg` as the
+  backdrop from frame bottom to column foot and draws large skill-card / talent-tree /
+  equipment-grid tiles (`th` 56-…, captions 11/13px on dark strips) so the panel fills to
+  its foot; roster cards 234x54 with 44x50 portraits, RichText name 15px/meta 11px;
+  `_cmd_hero_full_name` maps mahin→`commander_full_5`, arash→6, daryush→7, kaveh→8.
+- **March column visible (`world_map_view.gd`, `main_menu.gd` capture aid)**:
+  `mu = clampf(zoom, 1.0, 1.40)`, ordered rows by arm at `row_step 64`, squad blocks
+  `0.86 * width` with `0.68` lateral spacing, all column parts screen-sorted so nearer ranks
+  draw on top, mounted commander 134*mu with glow + royal ring at the head, crimson army
+  banner 62*mu, rolling dust behind the last rank, cover rect `rear + 96`; the march-capture
+  poll snapshots the march dictionary (`duplicate(true)`) because `live_marches` entries are
+  mutated in place by every sync (a stored reference drifted to the arrival state and the
+  column vanished from the frame), breaks at ground score >= 28 or when the march ends,
+  waits 0.2 s after framing so the shot is not one frame stale, and the city capture follows
+  the departing column at zoom 1.12 / mid at 1.02.
+- **Perf (fresh, weak)**: draws shell 80, chronicle 72, gate 80, map 130, city 140, city
+  live 140, commanders 145, map march 130, battle 111, alliance 75 (all <= 150); RAM
+  77.4-78.6 MB (<= 600); texture 215.0-215.8 MB (<= 256); client assets 83.42 MB (<= 150
+  target, cap 250). No budget or test weakened.

@@ -153,7 +153,7 @@ def stamp_curved(layer: Image.Image, shadow: Image.Image, band: Image.Image,
             Image.new("L", rot.size, 14),
             Image.new("L", rot.size, 11),
             Image.new("L", rot.size, 8),
-            ra.point(lambda v: int(v * 0.55)),
+            ra.point(lambda v: int(v * 0.16)),
         ))
         mx = 0.5 * (x0 + x1)
         my = 0.5 * (y0 + y1)
@@ -246,7 +246,8 @@ def load_straight_strip(name: str, out_thick: int = 26) -> Image.Image:
             fy = sy - y0i
             c = (src[y0i, x0] * (1 - fx) * (1 - fy) + src[y0i, x0 + 1] * fx * (1 - fy)
                  + src[y0i + 1, x0] * (1 - fx) * fy + src[y0i + 1, x0 + 1] * fx * fy)
-            out[j, i] = c
+            out[j, i, :3] = c[:3] * 0.70
+            out[j, i, 3] = c[3]
     return Image.fromarray(np.clip(out * 255.0, 0, 255).astype(np.uint8), "RGBA")
 
 
@@ -449,9 +450,9 @@ def main():
         tint = np.array(ALLIANCE_TINT.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
         fill_rgb[mask] = sample[mask] * tint
         # heraldic fill: the delivered damask tiled inside the territory, kept
-        # subtle (pass 07: ~0.26 alpha so living terrain reads through; the
-        # curved royal wall band carries the realm, not a flat wash).
-        fill_a[mask] = (0.30 + 0.06 * grain[mask])
+        # to a faint wash (pass 09: ~0.10 alpha) so the living terrain reads
+        # clearly through the realm tint.
+        fill_a[mask] = (0.10 + 0.03 * grain[mask])
     # inward fade over the 6 tiles nearest the frontier
     pad_own = np.pad(owner_tile, 1, mode="constant", constant_values=-1)
     edge_t = np.zeros((out_h, out_w), dtype=np.float32)
@@ -463,9 +464,9 @@ def main():
         nb[:, r:] |= owner_tile[:, :-r] != owner_tile[:, r:]
         bt = nb[ty_px, tx_px]
         edge_t = np.maximum(edge_t, np.where(bt, float(7 - r) / 7.0, 0.0))
-    fill_a *= (0.70 + 0.30 * edge_t)
+    fill_a *= (0.55 + 0.45 * edge_t)
     # keep the delivered heraldic hues true (crimson reads crimson, turquoise reads teal)
-    fill_rgb = np.clip(fill_rgb * 1.12, 0.0, 1.0)
+    fill_rgb = np.clip(fill_rgb * 1.04, 0.0, 1.0)
     rgba[..., :3] = fill_rgb
     rgba[..., 3] = fill_a
 
@@ -543,7 +544,7 @@ def main():
         aname = alliance_names[aid]
         sname = STRIP_FOR.get(aname, "border_strip_crimson")
         if sname not in strip_cache:
-            strip_cache[sname] = load_straight_strip(sname, 26)
+            strip_cache[sname] = load_straight_strip(sname, 9)
         band = strip_cache[sname]
         if axis == 0:
             p0 = tile_to_overlay(float(a0) - 0.05, float(line))
@@ -553,8 +554,9 @@ def main():
             p1 = tile_to_overlay(float(line), float(a1) + 0.05)
         n0 = math.sin(a0 * 12.9898 + line * 78.233 + aid * 3.7)
         n1 = math.sin(a1 * 39.346 + line * 11.135 + aid * 1.9)
-        pts = wobble_path(p0, p1, n0, n1, amp=9.0, step=7.0)
-        stamp_curved(ribbon_layer, ribbon_shadow, band, pts)
+        pts = wobble_path(p0, p1, n0, n1, amp=6.0, step=7.0)
+        # pass 09: subtle semi-transparent royal frontier band (no opaque paint)
+        stamp_curved(ribbon_layer, ribbon_shadow, band, pts, alpha_scale=0.36)
     out_img = Image.alpha_composite(Image.alpha_composite(base_img, ribbon_shadow), ribbon_layer)
 
     # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
@@ -577,9 +579,8 @@ def main():
     # Curved natural border pieces along every frontier run: each run is cut into
     # ~3-tile chunks, one curved piece per chunk, cycling the delivered set so
     # flags, torches, carpet arcs and fences alternate along the whole realm.
-    PIECE_CYCLE = ["border_flags_row", "border_curve_crimson", "border_torches_row",
-                   "border_curve_gold", "border_fence_curve"]
-    CHUNK = 4.5
+    PIECE_CYCLE = ["border_flags_row", "border_torches_row", "border_fence_curve"]
+    CHUNK = 10.5
     piece_i = 0
     for axis, aid, a0, a1, line in runs:
         length = float(a1 - a0)
@@ -614,7 +615,7 @@ def main():
         step = len(items) / float(cap)
         return [items[int(i * step)] for i in range(cap)]
 
-    for (tx, ty) in thin(turn_corners, 10):
+    for (tx, ty) in thin(turn_corners, 7):
         if any(abs(float(b["x"]) - tx) + abs(float(b["y"]) - ty) < 1.6 for b in borders if b["sprite"] == "border_stone_marker"):
             continue
         borders.append({"sprite": "border_stone_marker", "x": float(tx), "y": float(ty), "flip": False})
@@ -635,7 +636,7 @@ def main():
         mx = 0.5 * (a0 + a1)
         gx, gy = (mx, float(line)) if axis == 0 else (float(line), mx)
         # skip gates almost on top of an existing piece
-        if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 2.5 and b["sprite"] != "border_alliance_plaque" for b in borders):
+        if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 0.9 and b["sprite"] != "border_alliance_plaque" for b in borders):
             continue
         borders.append({"sprite": "border_gate", "x": gx, "y": gy, "flip": False})
         gate_done[aid] = gate_done.get(aid, 0) + 1

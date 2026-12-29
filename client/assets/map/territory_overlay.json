@@ -63,42 +63,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 7.0,
       "y": 4.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 8.5,
       "y": 11.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 22.5,
       "y": 12.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 21.0,
       "y": 15.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 16.0,
       "y": 15.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 24.0,
       "y": 16.0,
@@ -112,42 +112,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 17.0,
       "y": 33.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 24.5,
       "y": 33.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 19.0,
       "y": 38.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 5.0,
       "y": 6.5,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 6.0,
       "y": 9.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 10.0,
       "y": 10.0,
@@ -168,42 +168,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 16.0,
       "y": 19.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 16.0,
       "y": 39.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 18.0,
       "y": 39.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 19.0,
       "y": 18.5,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 20.0,
       "y": 36.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 20.0,
       "y": 13.5,
@@ -217,42 +217,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Lions",
       "x": 24.0,
       "y": 39.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Lions",
       "x": 26.0,
       "y": 14.5,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Lions",
       "x": 27.0,
       "y": 36.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Eagles",
       "x": 29.5,
       "y": 2.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Eagles",
       "x": 14.0,
       "y": 7.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Eagles",
       "x": 29.5,
       "y": 9.0,
@@ -273,42 +273,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Eagles",
       "x": 12.0,
       "y": 1.5,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Eagles",
       "x": 12.0,
       "y": 6.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Eagles",
       "x": 17.0,
       "y": 4.5,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Eagles",
       "x": 17.0,
       "y": 21.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Eagles",
       "x": 19.0,
       "y": 21.5,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Eagles",
       "x": 26.0,
       "y": 6.0,
@@ -322,42 +322,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Eagles",
       "x": 31.0,
       "y": 3.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Eagles",
       "x": 33.0,
       "y": 6.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 21.0,
       "y": 15.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Sun Shield",
       "x": 24.0,
       "y": 16.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Sun Shield",
       "x": 35.0,
       "y": 18.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 24.0,
       "y": 19.0,
@@ -378,42 +378,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 34.0,
       "y": 23.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Sun Shield",
       "x": 37.0,
       "y": 25.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Sun Shield",
       "x": 34.5,
       "y": 26.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 11.0,
       "y": 27.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Sun Shield",
       "x": 10.0,
       "y": 32.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Sun Shield",
       "x": 8.0,
       "y": 29.5,
@@ -427,42 +427,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Sun Shield",
       "x": 13.0,
       "y": 28.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Sun Shield",
       "x": 19.0,
       "y": 18.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 20.0,
       "y": 16.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Sun Shield",
       "x": 26.0,
       "y": 17.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Sun Shield",
       "x": 32.0,
       "y": 20.5,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Sun Shield",
       "x": 33.0,
       "y": 24.5,
@@ -483,42 +483,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 20.5,
       "y": 21.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Crown",
       "x": 23.0,
       "y": 22.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Crown",
       "x": 23.0,
       "y": 26.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 21.0,
       "y": 27.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Crown",
       "x": 30.5,
       "y": 31.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Crown",
       "x": 5.0,
       "y": 32.0,
@@ -532,42 +532,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Crown",
       "x": 30.5,
       "y": 37.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Crown",
       "x": 5.0,
       "y": 39.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 1.0,
       "y": 34.5,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Crown",
       "x": 6.0,
       "y": 38.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Crown",
       "x": 8.0,
       "y": 34.5,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 19.0,
       "y": 23.0,
@@ -588,42 +588,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 27.0,
       "y": 34.5,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Crown",
       "x": 28.0,
       "y": 32.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Crown",
       "x": 33.0,
       "y": 36.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Crown",
       "x": 34.0,
       "y": 33.5,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Star",
       "x": 33.5,
       "y": 8.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Star",
       "x": 6.0,
       "y": 10.0,
@@ -637,42 +637,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_fence_curve",
       "alliance": "Star",
       "x": 7.0,
       "y": 15.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_flags_row",
       "alliance": "Star",
       "x": 34.5,
       "y": 15.0,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_torches_row",
       "alliance": "Star",
       "x": 27.0,
       "y": 17.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_fence_curve",
       "alliance": "Star",
       "x": 24.0,
       "y": 19.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_flags_row",
       "alliance": "Star",
       "x": 24.0,
       "y": 21.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_torches_row",
       "alliance": "Star",
       "x": 26.5,
       "y": 25.0,
@@ -693,42 +693,42 @@
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_torches_row",
       "alliance": "Star",
       "x": 23.0,
       "y": 20.0,
       "flip": false
     },
     {
-      "sprite": "border_torches_row",
+      "sprite": "border_fence_curve",
       "alliance": "Star",
       "x": 24.0,
       "y": 23.0,
       "flip": false
     },
     {
-      "sprite": "border_curve_gold",
+      "sprite": "border_flags_row",
       "alliance": "Star",
       "x": 29.0,
       "y": 23.0,
       "flip": false
     },
     {
-      "sprite": "border_fence_curve",
+      "sprite": "border_torches_row",
       "alliance": "Star",
       "x": 30.0,
       "y": 20.5,
       "flip": false
     },
     {
-      "sprite": "border_flags_row",
+      "sprite": "border_fence_curve",
       "alliance": "Star",
       "x": 31.0,
       "y": 11.5,
       "flip": false
     },
     {
-      "sprite": "border_curve_crimson",
+      "sprite": "border_flags_row",
       "alliance": "Star",
       "x": 37.0,
       "y": 12.5,
@@ -742,56 +742,38 @@
     },
     {
       "sprite": "border_stone_marker",
-      "x": 6.0,
-      "y": 4.0,
+      "x": 7.0,
+      "y": 33.0,
       "flip": false
     },
     {
       "sprite": "border_stone_marker",
-      "x": 9.0,
-      "y": 15.0,
-      "flip": false
-    },
-    {
-      "sprite": "border_stone_marker",
-      "x": 14.0,
-      "y": 1.0,
+      "x": 13.0,
+      "y": 27.0,
       "flip": false
     },
     {
       "sprite": "border_stone_marker",
       "x": 19.0,
-      "y": 17.0,
+      "y": 33.0,
       "flip": false
     },
     {
       "sprite": "border_stone_marker",
-      "x": 22.0,
-      "y": 21.0,
-      "flip": false
-    },
-    {
-      "sprite": "border_stone_marker",
-      "x": 25.0,
-      "y": 21.0,
+      "x": 24.0,
+      "y": 38.0,
       "flip": false
     },
     {
       "sprite": "border_stone_marker",
       "x": 28.0,
-      "y": 3.0,
+      "y": 17.0,
       "flip": false
     },
     {
       "sprite": "border_stone_marker",
-      "x": 31.0,
-      "y": 8.0,
-      "flip": false
-    },
-    {
-      "sprite": "border_stone_marker",
-      "x": 33.0,
-      "y": 32.0,
+      "x": 32.0,
+      "y": 22.0,
       "flip": false
     }
   ]
