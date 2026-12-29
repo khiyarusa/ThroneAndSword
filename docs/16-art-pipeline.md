@@ -889,3 +889,109 @@ repaint, no agent-made art).
 - **Honest partials**: systems parity is unchanged this pass — see the Pass 13 parity
   checklist in `PROGRESS.md` for what stays partial (diplomacy server treaties, equipment
   sets/talent depth, rally window, one interactive home city, etc.).
+
+## Pass 14 — exact Rise of Kingdoms rebuild: city HUD, world map HUD, commander, alliance (AGENT-SIGNAL v17/v18)
+
+Scope (AGENT-SIGNAL v18 re-issuing v17, two-pass deadline): rebuild the four target
+screens to the exact composition of Khiyar's reference images
+(`assets/khiyar/screen_city_hud_exact.webp`, `screen_world_map_exact.webp`,
+`screen_commander_exact.webp`, `screen_alliance_exact.webp`) and
+`assets/khiyar/LAYOUT-SPEC.md` (1920x1080 positions/sizes), scaled to 1280x720.
+No server/model changes; no new art invented — only Khiyar pack sprites (406 PNGs) and
+`_hud_*` procedural chrome drawn in code (gold-ring discs, chips, bars) around them.
+Engine decision pass: composition, HUD density and continuous motion are pushed close to the
+reference so Godot/sprite method can be judged on these stills + GIFs.
+
+1. **Shared HUD kit (`main_menu.gd`)** — `HudRoundArt` (dark disc + gold ring + atlas icon +
+   pulse), `HudBigButton` (84 px round city/map toggle with caption + dot + pulse),
+   `HudPortraitArt` (right 76.6% crown ring of `avatar_frame` over a shader-cropped face),
+   `HudMiniArt` (gold-framed `minimap_painted` + ping), `HudBarArt` (`progress_bar_thin`
+   with an authoritative fraction; one dim draw at 0), `_hud_circle_shader_get`,
+   `_hud_round_button`, `_hud_round_text_button`, `_hud_res_chip`, `_hud_player_block`,
+   `_hud_minimap`, `_hud_nav_pressed`. All new animated art is registered in `hud_anim_art`
+   and advanced in `_animate_motion` (frozen by `CaptureFreeze` for stills, never for GIFs).
+2. **City HUD (`_build_city_hud`, `_build_city_bottom_panel`)** — top-left circular governor
+   portrait with name (15) / power (17, `skill_sword`) / VIP (13, `crown_glowing`) + red gem;
+   top-centre five equal resource cells (food/wood/stone/gold/gem, 112 px, `panel_small` chip
+   + atlas icon + live value + green circular `+`); top-right framed minimap (138x96,
+   `minimap_painted`) with coords chip and round expand button (`world_map_icon`); left
+   column five 48 px round buttons (settings, rankings, commanders, skill book, events) and
+   right column five 48 px round buttons (events, reports, alliance, mail, chest/trade) with
+   notification dots; bottom-left chat bar 428x36 with live preview; bottom-right big 84 px
+   City toggle (`HudBigButton`) + map 62 px + army 46 px round buttons; the scene stays
+   clear in the centre — the building panel (`city_bottom_panel`) only appears after the
+   player selects a building (`city_panel_user`), anchored bottom-centre with selection,
+   production, queue, upgrade/train/move controls all live from the snapshot.
+3. **World map HUD (`_build_map_hud`)** — same portrait block and five resource cells
+   (gold/food/wood/stone/gem); top-right framed live minimap (`map_minimap` script) + coords
+   chip (`X: … Y: …` from the hovered/selected tile) + compass-centre, zoom in/out round
+   buttons; left column five 48 px round buttons (quests, commanders, trade, reports,
+   alliance) and right column six (events, rankings, alliance, mail, lute, settings); bottom
+   left 336x128 chat panel with four live rows (`_refresh_map_chat` from `sim_data.chats`)
+   plus input row; bottom-right big 84 px City button + army 46 px + orders 46 px + round
+   close; the march/selection panel (`map_bottom_panel`) appears only when a node, camp or
+   city target is selected (troop ±, march label, send). Territory borders stay the thin
+   red/blue ground strips from pass 13, recipients/HP bars/ordered march from pass 13.
+4. **Commander screen (`_build_commanders_overlay`, `_refresh_commanders_ui`)** — left hero
+   card 296x556: single `portrait_frame_clean` 280x352 (no double card) with the held
+   portrait over a dark mat, the painted `star_row` (170 px, veiled unearned stars at 0.32
+   alpha on a 148 px band) over the portrait foot, title (11, ellipsis), talent points
+   (12) and XP line (12) centred below; top-centre round level badge (number 26), 430x42
+   name plate (22), `HudBarArt` XP bar 420x20 + `commander_star` gem; centre four equal
+   skill cards (236 px tall, 60 px icon, name 12, level 13, pips, tight upgrade/level
+   button) over two/three big 58 px action buttons (`_style_cmd_big_action`, red Train /
+   blue Star ascension / green Active) + cost lines; right 420 px talent panel (2x2 cards,
+   icon 22, name 15, desc 12, Unlocked/Unlock/need-stars button) over 420x196 equipment
+   panel: six 54 px square gear slots in a row (3 live forgeable slots `skill_sword`/
+   `equip_armor`/`equip_ring` lit, 3 remaining `equip_helmet`/`equip_boots`/`equip_necklace`
+   veiled) + three forge rows (icon, name/tier 12, forge button 172 px with tight margins);
+   bottom 912x138 roster strip (8 bright `commander_list_card_single` cards, at most 3
+   stars, `Lv N` line, name 9-10 px); help `?` and close `✕` round buttons top-right;
+   hidden legacy titles + stat cells stay in the tree so snapshots/tests keep working.
+5. **Alliance screen (`_build_alliance_overlay`, new pages)** — top row of six equal section
+   tabs (Members / Technology / Help / Territory / Diplomacy / Chat; each a 46 px crimson
+   banner button with the delivered icon, active tab gold) + round close `✕`; body three
+   columns — left 304 px panel: `AllyCrestArt` (268x194, `alliance_member_frame` +
+   `alliance_flag_emblem`), name 21, tag 13, leader 12, three stat boxes (members / power /
+   flags, live ints), hint, create row (name/tag/create) or join/leave buttons; centre
+   expand panel: page title + icon and the active page — member rows (52 px, rank badge 30,
+   name 15, role 14, power 14; live from snapshot) / alliance tech (4 rows, Upgrade
+   buttons + Donate) / help requests (live rows + Help) / territory & flags (map icon 78,
+   flag count, law text, Plant flag) / diplomacy (shield 46 + other realms neutral) / chat
+   log page (`CropSprite` bright backdrop + message rows); right 398 px panel: painted
+   `alliance_territory_map` map (cover-cropped, 276 px) over the treasury chest panel
+   (`alliance_chest` + live treasury/contribution line, 4 item slots + `reward_chest`,
+   `HudBarArt` treasury-toward-next-tech bar, Donate button); bottom: status line + chat
+   bar (44 px governor portrait, two live preview lines of the latest messages, channel
+   chips Kingdom/Alliance, input, Send) + four 118x64 big action buttons (Help / Donate /
+   Tech / Plant flag). Every existing binding (`ally_members_box`, `ally_tech_*`,
+   `ally_help_box`, `ally_flag_*`, `ally_diplo_*`, `ally_create_*`, `ally_tab_*`,
+   `ally_input`, `ally_send_button`, `ally_status_label`) is preserved.
+6. **Locale + tests** — 10 new locale keys (`ally.tab.members|tech|help|territory|diplomacy|chat`,
+   `ally.act.help|donate|tech|flag`) in both `en.json` and `fa.json`; parity 568 keys.
+   `_tight_button` gives dense card buttons slim content margins so 10-12 px labels are
+   never clipped; `align_center` meta keeps HUD/commander/alliance centred labels centred
+   under `_apply_direction` in fa RTL. `shell_test.gd` still passes; playtests unchanged.
+7. **Animation + music** — every new HUD overlay piece is animated (`hud_anim_art` pulses,
+   `HudBigButton` dot pulse, `CropSprite` breathing bright panels, `_wire_button_motion`
+   hover/press easing); 10 motion GIFs regenerated (shell, chronicle, gate, map, march,
+   city, economy, commanders, battle, alliance). Original music unchanged from pass 11
+   (15 WAVs via `scripts/gen_music.py`, `audio_director.gd`, `docs/audio-evidence-pass-11.md`).
+8. **Honest partials** — no server systems changed this pass: diplomacy remains
+   display-only (no treaty/pact intents), no rally window, equipment server model still has
+   3 forgeable slots (the 6-slot row shows 3 live + 3 veiled presentation slots), talent
+   depth shallow, one interactive home city, world 40x40. See the Pass 14 checklist in
+   `PROGRESS.md`.
+
+### Pass 14 addendum — HudPaint draw-budget consolidation
+
+The first cut of the city/map HUDs used one styled node per chip/button and measured 227
+draw calls on the city screen (gate is <=150). `HudPaint` (one canvas item per HUD) now
+paints the whole HUD in batched runs — rect fills -> disc mask -> ring mask -> face
+textures -> Khiyar atlas sprites -> overlay rects -> dots -> text grouped by font size —
+using two runtime white masks for the procedural disc/ring chrome. Every clickable control
+is a zero-draw hit `Button` (StyleBoxEmpty) and every text/icon is still driven by hidden
+`Label`s that the existing snapshot code updates, so nothing in the refresh logic changed.
+Measured weak perf after the consolidation: shell 93, chronicle 75, gate 93, map 103, city
+113-114, commanders 148, march 102, battle 126, alliance 91 draw calls; RAM 81.3-83.5 MB;
+texture memory 245.6-246.7 MB; 10 motion GIFs + 22 goldens (`mean_diff 0.000`) refreshed.

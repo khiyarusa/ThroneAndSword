@@ -59,6 +59,10 @@ ATLAS_WEAK_NAMES = [
     # city (core + districts + life + shadows) batches from one texture.
     "keep", "wall_tower", "gate", "market", "barracks", "farm",
     "lumber", "quarry", "gold_mine", "hospital", "warehouse", "temple",
+    # pass 14 (AGENT-SIGNAL v17): RoK-exact HUD chrome + resource icons ride the
+    # weak atlas so every HUD button/chip batches from one GPU texture.
+    "icon_food", "icon_wood", "icon_stone", "icon_gold",
+    "commander_star", "alliance_emblem", "banner", "crown", "trophy", "key_lock",
 ]
 
 # pass 04: delivered border/ribbon markers + outer-ring scenery vignettes are
@@ -173,6 +177,12 @@ ATLAS_WEAK_ONLY = [
     "commander_card_clean", "portrait_frame_clean", "progress_bar_thin",
     "alliance_chat_frame", "alliance_panel_bright",
     "menu_bg_no_fire", "menu_button_simple",
+    # pass 14 (AGENT-SIGNAL v17): HUD chrome — crown-ring portrait frame, round
+    # button states, name plates, panels, minimap markers, dividers.
+    "avatar_frame", "button_state_pressed", "button_crimson", "button_gold",
+    "button_state_normal", "name_plate", "title_bar", "panel_small", "panel_large",
+    "panel_frame", "emblem_frame", "panel_bg_pattern", "divider",
+    "minimap_army_marker", "minimap_city_marker", "frame_corner_gold",
 ]
 
 ATLAS_NAMES = [

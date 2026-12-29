@@ -556,5 +556,15 @@
   "ally.diplomacy_title": "Diplomacy",
   "ally.diplomacy_neutral": "Neutral · no treaty",
   "ally.diplomacy_empty": "No other realm power in reach yet.",
-  "ally.territory_law_short": "Law: alliance bonus inside, no outside attacks, no outsider flags."
+  "ally.territory_law_short": "Law: alliance bonus inside, no outside attacks, no outsider flags.",
+  "ally.tab.members": "Members",
+  "ally.tab.tech": "Technology",
+  "ally.tab.help": "Help",
+  "ally.tab.territory": "Territory",
+  "ally.tab.diplomacy": "Diplomacy",
+  "ally.tab.chat": "Chat",
+  "ally.act.help": "Help",
+  "ally.act.donate": "Donate",
+  "ally.act.tech": "Tech",
+  "ally.act.flag": "Plant flag"
 }

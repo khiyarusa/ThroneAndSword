@@ -1,13 +1,13 @@
 {
-  "draw_calls": 129.0,
-  "elapsed_ms": 510.291,
-  "fps_avg": 19.2422282243721,
-  "frame_time_ms_avg": 51.9690333333333,
-  "frame_time_ms_p50": 51.2745555555555,
+  "draw_calls": 126.0,
+  "elapsed_ms": 513.463,
+  "fps_avg": 19.7102246571406,
+  "frame_time_ms_avg": 50.7350888888889,
+  "frame_time_ms_p50": 50.024,
   "frame_time_ms_p95": 51.3888888888889,
   "locale": "fa",
-  "node_count": 749.0,
-  "object_count": 3601.0,
+  "node_count": 803.0,
+  "object_count": 3998.0,
   "profile": "weak",
   "renderer": "gl_compatibility",
   "resolution": [
@@ -16,8 +16,8 @@
   ],
   "samples": 10,
   "stage": "stage-07-battle",
-  "static_memory_max_mb": 175.784615516663,
-  "static_memory_mb": 81.3500947952271,
-  "texture_memory_mb": 241.709054946899,
-  "video_memory_mb": 247.855043411255
+  "static_memory_max_mb": 174.883416175842,
+  "static_memory_mb": 83.5319118499756,
+  "texture_memory_mb": 246.710252761841,
+  "video_memory_mb": 252.964731216431
 }

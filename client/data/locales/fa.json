@@ -556,5 +556,15 @@
   "ally.diplomacy_title": "دیپلماسی",
   "ally.diplomacy_neutral": "بی‌طرف · بدون پیمان",
   "ally.diplomacy_empty": "هنوز قدرت دیگری در دسترس نیست.",
-  "ally.territory_law_short": "قانون: درون قلمرو پاداش اتحاد، بی‌حملهٔ بیرونی، بی‌پرچم بیگانه."
+  "ally.territory_law_short": "قانون: درون قلمرو پاداش اتحاد، بی‌حملهٔ بیرونی، بی‌پرچم بیگانه.",
+  "ally.tab.members": "اعضا",
+  "ally.tab.tech": "فناوری",
+  "ally.tab.help": "کمک",
+  "ally.tab.territory": "قلمرو",
+  "ally.tab.diplomacy": "دیپلماسی",
+  "ally.tab.chat": "گفتگو",
+  "ally.act.help": "کمک",
+  "ally.act.donate": "اهدا",
+  "ally.act.tech": "فناوری",
+  "ally.act.flag": "نصب پرچم"
 }

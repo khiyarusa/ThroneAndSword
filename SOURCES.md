@@ -191,10 +191,11 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 
 ## Khiyar royal graphics pack (2026-12-28, delivered as-is)
 
-Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2026-12-28). Source pack: `assets/khiyar/`. Original Mamluk/Persian royal art; no Lilith/Rise of Kingdoms assets copied. Licence: project-owned original work. Client copies: `client/assets/khiyar/` (originals as-is) + `client/assets/khiyar/weak/` (256px weak-tier variants, portraits 512px) + `client/assets/khiyar/atlas/` (shelf-packed atlas full in optional high-tier pack, weak 2048x10432) + `client/assets/khiyar/ui9/` (UI 9-slice sheets cropped to the main widget) + `client/assets/khiyar/city_ground_khiyar.png` (city ground composed from the delivered tile2_* diamonds).
+Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2026-12-28). Source pack: `assets/khiyar/`. Original Mamluk/Persian royal art; no Lilith/Rise of Kingdoms assets copied. Licence: project-owned original work. Client copies: `client/assets/khiyar/` (originals as-is) + `client/assets/khiyar/weak/` (256px weak-tier variants, portraits 512px) + `client/assets/khiyar/atlas/` (shelf-packed atlas full in optional high-tier pack, weak 2048x11072) + `client/assets/khiyar/ui9/` (UI 9-slice sheets cropped to the main widget) + `client/assets/khiyar/city_ground_khiyar.png` (city ground composed from the delivered tile2_* diamonds).
 
 | Asset | Source / licence | Date | SHA-256 |
 |---|---|---|---|
+| `client/assets/khiyar/LAYOUT-SPEC.md` | Khiyar original, project-owned (`assets/khiyar/LAYOUT-SPEC.md`) | 2026-12-28 | `86ddbafe0c5e86883b97c9edac910e8103332ac41e77964bc4e52a0348232dc2` |
 | `client/assets/khiyar/MANIFEST.md` | Khiyar original, project-owned (`assets/khiyar/MANIFEST.md`) | 2026-12-28 | `90c38de8ddb15fb3cb2367d5372f3c6c5f16bbd05e05d013a279d6d968aa361d` |
 | `client/assets/khiyar/MUSIC-DIRECTION.md` | Khiyar original, project-owned (`assets/khiyar/MUSIC-DIRECTION.md`) | 2026-12-28 | `4151a562f1cafcc54c6daf59fe27b62b8d750ea84f17ab43490fb3f15c420dbe` |
 | `client/assets/khiyar/abandoned_mine.png` | Khiyar original, project-owned (`assets/khiyar/abandoned_mine.png`) | 2026-12-28 | `b70fca2edea3d1368004711ffff2d4d039c3bff6b0bcbb7acf44cd68b9baf91f` |
@@ -498,6 +499,10 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/road_segment.png` | Khiyar original, project-owned (`assets/khiyar/road_segment.png`) | 2026-12-28 | `d1573fb3dee6e702902ab6690475cba99fdb15e377d93793d657732f6418d301` |
 | `client/assets/khiyar/rocky_ground.png` | Khiyar original, project-owned (`assets/khiyar/rocky_ground.png`) | 2026-12-28 | `a7d1b450d6d9f1f65ce6c4d4e50a6be11b716d782450cd792a4c6c73010fb864` |
 | `client/assets/khiyar/rocky_ridge.png` | Khiyar original, project-owned (`assets/khiyar/rocky_ridge.png`) | 2026-12-28 | `7ba883595f344a45b369f8130d0691d9b1aee9e2263500c9e3d8a08a848ea9c9` |
+| `client/assets/khiyar/screen_alliance_exact.webp` | Khiyar original, project-owned (`assets/khiyar/screen_alliance_exact.webp`) | 2026-12-28 | `7262b634632213fdfc452679cece3fb8fab951e344549452838bb2e510f0b2a0` |
+| `client/assets/khiyar/screen_city_hud_exact.webp` | Khiyar original, project-owned (`assets/khiyar/screen_city_hud_exact.webp`) | 2026-12-28 | `59379cce444fa6fc63aa6cc92b94e53e2328b89660602331dd5aa4ea03071df3` |
+| `client/assets/khiyar/screen_commander_exact.webp` | Khiyar original, project-owned (`assets/khiyar/screen_commander_exact.webp`) | 2026-12-28 | `25539920c330ce8ea84bc0858f34963d51938f1d1cc6b0c7d755f8253d3159b1` |
+| `client/assets/khiyar/screen_world_map_exact.webp` | Khiyar original, project-owned (`assets/khiyar/screen_world_map_exact.webp`) | 2026-12-28 | `d4235e0b21502ac26a3ad7baa4b436d3589d83258eb1ff3b4df1ce8daaf6ed3c` |
 | `client/assets/khiyar/seamless_beach_sand.png` | Khiyar original, project-owned (`assets/khiyar/seamless_beach_sand.png`) | 2026-12-28 | `f9421555206b004e6b9051de59c423b7cf76560badfbef9733388505542532f8` |
 | `client/assets/khiyar/seamless_deep_water.png` | Khiyar original, project-owned (`assets/khiyar/seamless_deep_water.png`) | 2026-12-28 | `f9721e4cb958c7857138c2c96a5d89c144e2390b9b1600962c1fc2c6620a8c38` |
 | `client/assets/khiyar/seamless_desert.png` | Khiyar original, project-owned (`assets/khiyar/seamless_desert.png`) | 2026-12-28 | `8b6944f5710a1f50e6af232c478bb39e967751e4bdbd090ceef5672631bfde23` |
