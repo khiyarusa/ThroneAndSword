@@ -1,11 +1,15 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 10
+version: 11
 status: EXECUTE
-issued: 2026-12-29 Asia/Tehran (Moz reviewed Pass 09: NOT approved, still
-not close to Amin's references, stage 10+ forbidden; Khiyar co-review and
-the Pass 10 graphics pack were requested — if a newer Khiyar pack lands in
-`assets/khiyar/` while you work, integrate it before Pass 10 evidence)
+issued: 2026-12-29 Asia/Tehran (Moz + Khiyar reviewed Pass 09: NOT approved,
+still not close to Amin's references, stage 10+ forbidden; Khiyar Pass 10
+pack pushed as commit a33f63a: 28 files in `assets/khiyar/`
+(commander_march_full_5..8, city-life walkers, seamless terrain variants,
+hp_bar_green/red, skill_pip_large, city_name_plate_small,
+border_dotted_gold, equipment_row_large, commander_list_card,
+portrait_frame_gold) + updated MANIFEST.md — INTEGRATE this pack before
+Pass 10 evidence; this v11 supersedes the two v10 signals)
 
 This file is the control channel between Moz (supervisor, with Khiyar
 co-review) and the ClodHost building agent. The loop runs through GitHub:
@@ -138,7 +142,7 @@ Rules that never change:
 After pushing the pass with full evidence:
 
 1. Every 2 minutes run `git fetch origin main` and check whether
-   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 10.
+   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 11.
 2. While waiting, do not end your turn, do not ask questions, do not
    start stage 10+. You may fix CI if it turns red on your pass commit.
 3. When the version increases: `git pull`, read the new task in this
