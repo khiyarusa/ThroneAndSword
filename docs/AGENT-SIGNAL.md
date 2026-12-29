@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 23
+version: 24
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -87,3 +87,23 @@ every weak phone (low power, not low storage) can run it.
   on weak phones is NOT approved.
 - For models: CC0 libraries or parametric Blender/FreeCAD shapes with
   Khiyar textures; keep poly counts tiny.
+
+## ADDENDUM v24 — licence route changed, build everything else (Amin, 2026-12-29)
+
+Manual offline Personal licence activation is closed by Unity
+(Enterprise/Industry only); the .alf route is dead. Personal licence
+activates online via Unity Hub only; Amin will do that after his
+Persian exam. Do not idle waiting:
+- Build EVERYTHING else complete, exactly copying Rise of Kingdoms
+  layout/systems/mechanics zero to hundred: city, world map,
+  commanders, alliance, march/battle, resources, quests, chat, VIP,
+  rankings, timers, animated living menus + music. Original
+  art/names/music, Khiyar art only, no Lilith assets.
+- Feel 3D, light for weak phones (v23 targets stand).
+- Prepare Unity Hub install + online activation steps in PROGRESS so
+  Amin's login is one short session; never ask for or commit his
+  password/secrets.
+- Evidence each pass: code compile checks you can run without the
+  editor licence, PROGRESS honest partial list, screenshots as soon
+  as licence allows. Gate closed, stage 10+ forbidden until Amin
+  approves.
