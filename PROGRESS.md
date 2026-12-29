@@ -839,9 +839,10 @@ Scope (AGENT-SIGNAL v19, Pass 15 — the last Godot/sprite pass before the engin
 | weak perf (numeric) | `docs/perf/stage-09-slice-weak.md`, `docs/perf/stage-0*-weak.json` — draws 75-148 (<=150), RAM 81.3-83.7 MB (<=800), texture 245.6-246.7 MB (<=256), assets 118.60 MB (<=500) |
 | tests | `SHELL_TEST_PASS`, locale parity 568 keys, golden verify 22/22, playtests 02/05/06/07/08/09 + parity PASS (local); CI Rust + Godot jobs |
 | docs | `docs/16-art-pipeline.md` pass-15 section; this checkpoint; KHIYAR ASSET REQUESTS pass-15 status note |
-| commit / CI | pending — source + evidence commit pushed, CI run to fill |
+| commit / CI | `c692f52` pushed to `origin/main`; CI run 52540360194 — Rust job success, Godot job success (green) |
 
 #### Pass 15 evidence commit
-- Source + evidence commit: pending push
-- CI run: pending
+- Source + evidence commit: `c692f52` (pushed to `origin/main`)
+- CI run: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52540360194 — conclusion **success** (Rust shared + server: success; Godot client shell + screenshots: success)
 - Polling origin/main every 2 minutes for `docs/AGENT-SIGNAL.md` version > 19 (per POLL PROTOCOL; stage 10+ stays frozen, gate CLOSED).
+- Follow-up: AGENT-SIGNAL v20 arrived during polling (engine change to Unity, real 3D). Pass 15 closed green; Unity Pass 1 started in Checkpoint 19 below.
