@@ -1,60 +1,55 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 17
+version: 18
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
-## METHOD CHANGE — read carefully
+Pass 13 received (e4d8e81, screenshots/khiyar-pass-13/ fa/en + motion).
+Gate remains CLOSED, not approved, stage 10+ FORBIDDEN until Amin's
+explicit approval. This v18 re-issues signal v17 unchanged in substance
+because v17's poll text said wait for version > 17: execute Pass 14 NOW.
 
-The whole method has changed. Amin's order: copy Rise of Kingdoms
-zero to hundred, without the smallest difference in layout, structure,
-element positions/sizes, systems and mechanics. Build MUCH stronger
-and MUCH more precise than before. Art/names/portraits/text/music
-ORIGINAL (Khiyar art only), no Lilith assets.
+## Pass 14 — exact Rise of Kingdoms copy, method change (Amin)
+
+Copy Rise of Kingdoms zero to hundred, without the smallest difference
+in layout, structure, element positions/sizes, systems and mechanics.
+Build MUCH stronger and MUCH more precise than before. Art/names/
+portraits/text/music ORIGINAL (Khiyar art only, Moz makes no graphics),
+no Lilith assets. Missing/weak assets: request under
+"KHIYAR ASSET REQUESTS" in PROGRESS.md, never invent commander/city/
+map/menu art yourself.
 
 Khiyar's exact target screens + layout spec are in the repo:
-- `assets/khiyar/screen_city_hud_exact.webp`
-- `assets/khiyar/screen_world_map_exact.webp`
-- `assets/khiyar/screen_commander_exact.webp`
-- `assets/khiyar/screen_alliance_exact.webp`
-- `assets/khiyar/LAYOUT-SPEC.md` (positions/sizes, 1920x1080)
+- assets/khiyar/screen_city_hud_exact.webp
+- assets/khiyar/screen_world_map_exact.webp
+- assets/khiyar/screen_commander_exact.webp
+- assets/khiyar/screen_alliance_exact.webp
+- assets/khiyar/LAYOUT-SPEC.md (positions/sizes, 1920x1080)
+Implement those screens exactly, complete and all-sided, every part
+precise. Alliance territory borders must be real RoK-style borders.
+Menus lively, animated, dynamic everywhere with music; no dry screens.
+Complete RoK logic/systems. March: commander(s) large in front, troops
+behind by type. Royal serious graphics, fa RTL + en.
 
-Amin saw these and said: not bad, just make it complete, all-sided,
-with care to every section.
+Budgets (Amin, raised): total size up to 500MB is fine, do not guard
+size; RAM cap 800MB. Light and excellent-looking at once.
 
-## Two-pass deadline — Unity fallback
+Two-pass deadline (Amin): Pass 14 and Pass 15 are the last chance for
+the Godot/sprite method. If after two art passes we get nowhere, we
+switch method to Unity with a real 3D scene. Make Pass 14 count.
 
-This pass (Pass 14) and the next art pass (Pass 15) are the last two
-chances for the current Godot/sprite method. If after these two art
-passes the screens still do not look like Rise of Kingdoms, we switch
-the client to Unity with a real 3D isometric scene. So build this
-pass as if it decides the engine: exact composition, exact HUD,
-living animated everything, no dryness, no invented layout.
+## Evidence + CI
 
-## Current task — Pass 14 (exact Rise of Kingdoms rebuild)
+Pass done only with pushed commit + green CI + PROGRESS evidence from
+the real artifact + fa/en screenshots + motion evidence + numeric
+performance. CI red = fix-first in the same run, do not weaken tests/
+budgets. Note: CI on e4d8e81 was still running when this signal was
+issued; if it goes red (e.g. PIL UnidentifiedImageError on a Khiyar
+PNG that is still base64 text), decode/fix that first, then Pass 14.
 
-Implement the four target screens EXACTLY as composed in Khiyar's
-target images and LAYOUT-SPEC.md, scaled to 1280x720:
-1. City HUD exactly like screen_city_hud_exact.
-2. World map exactly like screen_world_map_exact: living isometric
-   terrain, cities + alliance tags, thin red/blue territory borders
-   flat on ground with rules, marches commander-front, troops behind
-   by type.
-3. Commander exactly like screen_commander_exact.
-4. Alliance exactly like screen_alliance_exact.
-5. Every screen animated + original music with evidence.
-6. Systems complete RoK mechanics, all-sided: city/buildings/queues,
-   resources/gathering, commanders, army/march/real-time battle/
-   reports, barbarians, alliance territory/help/tech, rally, city
-   attack, trade, diplomacy, chat, quests/events, VIP, rankings,
-   timers. Honest PROGRESS list of what is still partial.
+## Poll protocol
 
-Graphics ONLY from Khiyar. Missing art -> PROGRESS "KHIYAR ASSET
-REQUESTS", keep working, never invent art.
-Gate CLOSED, stage 10+ forbidden until Amin approves.
-Budgets: size up to 500MB, RAM cap 800MB, 60fps weak phone, numeric
-perf report. CI red = fix-first.
-
-Evidence: fa/en screenshots in `screenshots/khiyar-pass-14/`, motion
-GIFs, numeric performance, PROGRESS row, green CI. Then POLL GitHub
-every 2 minutes for version > 17; do not stop while waiting.
+After finishing and pushing Pass 14 with evidence, stay in the same
+turn and poll GitHub every 2 minutes (git fetch origin main) until
+docs/AGENT-SIGNAL.md version > 18, then pull and execute it. Do not
+stop, do not self-approve the gate, do not start stage 10+.
