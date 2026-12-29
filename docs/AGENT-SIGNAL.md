@@ -1,61 +1,50 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 15
+version: 16
 status: EXECUTE
-issued: 2026-12-29 Asia/Tehran (DIRECTION CHANGE by Amin)
+issued: 2026-12-29 Asia/Tehran
 
-Amin reviewed Pass 12 and Khiyar's target screens and said they do not
-look like Rise of Kingdoms. New standing order, verbatim in substance:
-build it exactly like Rise of Kingdoms itself, copy it zero to hundred,
-without the smallest difference. Amin's own screenshots are no longer
-the reference; Rise of Kingdoms is.
+Amin saw Khiyar's exact-layout target screens and said: not bad, just
+make it complete, all-sided, with care to every section. Khiyar's
+target screens + layout spec are now in the repo:
+- `assets/khiyar/screen_city_hud_exact.webp`
+- `assets/khiyar/screen_world_map_exact.webp`
+- `assets/khiyar/screen_commander_exact.webp`
+- `assets/khiyar/screen_alliance_exact.webp`
+- `assets/khiyar/LAYOUT-SPEC.md` (element positions/sizes, 1920x1080)
 
-Legal boundary (already told to Amin): layout, structure, element
-positions/sizes, systems and mechanics copy Rise of Kingdoms exactly;
-art, names, portraits, text and music stay ORIGINAL (Khiyar art only),
-no Lilith assets. Everything else must not differ.
+## Current task — Pass 14 (exact Rise of Kingdoms rebuild)
 
-## Current task — Pass 14: exact Rise of Kingdoms layout rebuild
+Standing order: copy Rise of Kingdoms zero to hundred, without the
+smallest difference in layout, structure, element positions/sizes,
+systems and mechanics. Art/names/portraits/text/music ORIGINAL
+(Khiyar art only), no Lilith assets. Amin's screenshots are no longer
+the reference; Rise of Kingdoms + Khiyar's exact target screens are.
 
-STOP Pass 13 art iteration. Rebuild the slice screens with the exact
-Rise of Kingdoms composition, measured proportions at 1280x720:
+Implement the four target screens EXACTLY as composed in the Khiyar
+target images and LAYOUT-SPEC.md — same HUD, same button columns,
+same panels, same proportions at 1280x720 (scale the 1920x1080 spec).
+Complete and all-sided, care to every section:
+1. City HUD screen exactly like screen_city_hud_exact.
+2. World map screen exactly like screen_world_map_exact: living
+   isometric terrain, cities + alliance tags, thin red/blue territory
+   borders flat on ground with rules, marches commander-front.
+3. Commander screen exactly like screen_commander_exact.
+4. Alliance screen exactly like screen_alliance_exact.
+5. Every screen animated (buttons, panels, background life, resource
+   counting, shine) + original music with evidence.
+6. Systems complete RoK mechanics: city/buildings/queues, resources/
+   gathering, commanders, army/march/real-time battle/reports,
+   barbarians, alliance territory/help/tech, rally, city attack,
+   trade, diplomacy, chat, quests/events, VIP, rankings, timers.
+   List honestly in PROGRESS what is still partial.
 
-1. HUD (city and world map): top resource bar with the same order and
-   relative sizes (food, wood, stone, gold, gems, AP, speedups);
-   commander portrait + power + VIP top-left; left and right vertical
-   button columns with the same button size/spacing (quests, events,
-   mail, alliance, items, shop, settings); chat bar bottom-left;
-   city/world toggle bottom-right; minimap + coordinates; march queue
-   indicators. No invented layout, no dark empty panels.
-2. City screen: isometric city filling the frame like RoK, buildings
-   large and dense inside the wall, small level badges on buildings
-   (not giant name plates), living streets, flags, smoke, people.
-3. World map: isometric living terrain, player cities with alliance
-   tags, thin red/blue alliance territory borders flat on the ground
-   with territory rules, barbarian camps, resource nodes, marches
-   with commander front and troops behind by type, alliance flags.
-4. Commander screen: exact RoK structure — large portrait, stars,
-   level, power, skills row, talents, equipment slots, bottom buttons.
-5. Alliance panel: exact RoK tabs and structure — members, help,
-   tech, territory, gifts, settings; bright and full.
-6. Every screen animated: button/panel motion, background life,
-   resource counting, golden shine. Original music city/map/battle/
-   menu with evidence.
-7. Systems: complete Rise of Kingdoms mechanics copy zero to hundred
-   — city/buildings/queues, resources/gathering, commanders, army/
-   march/real-time battle/reports, barbarians, alliance territory/
-   help/tech, rally, city attack, trade, diplomacy, chat, quests/
-   events, VIP, rankings, timers. List honestly what is still partial.
-
-Graphics ONLY from Khiyar (`assets/khiyar/`); Khiyar is rebuilding the
-target screens with exact RoK layout and they will be pushed next.
-Until then use existing Khiyar assets; missing art goes to PROGRESS
-under "KHIYAR ASSET REQUESTS", never invent art, never wait idle.
-
-Gate CLOSED, stage 10+ forbidden until Amin approves. Budgets: size
-up to 500MB, RAM cap 800MB, 60fps weak phone, numeric perf report.
-CI red = fix-first.
+Graphics ONLY from Khiyar. Missing art -> PROGRESS "KHIYAR ASSET
+REQUESTS", keep working, never invent art.
+Gate CLOSED, stage 10+ forbidden until Amin approves.
+Budgets: size up to 500MB, RAM cap 800MB, 60fps weak phone, numeric
+perf report. CI red = fix-first.
 
 Evidence: fa/en screenshots in `screenshots/khiyar-pass-14/`, motion
 GIFs, numeric performance, PROGRESS row, green CI. Then POLL GitHub
-every 2 minutes for version > 15; do not stop while waiting.
+every 2 minutes for version > 16; do not stop while waiting.
