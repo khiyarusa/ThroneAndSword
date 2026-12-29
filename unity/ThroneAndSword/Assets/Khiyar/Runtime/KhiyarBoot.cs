@@ -408,6 +408,7 @@ namespace Khiyar
                 _garrisonSiege = MiniJson.Int(garrison, "siege");
             }
 
+            ApplyCourtSnapshot(snap);
             SyncServerMarches(MiniJson.Arr(snap.ContainsKey("marches") ? snap["marches"] : null));
             SyncServerBattles(MiniJson.Arr(snap.ContainsKey("battles") ? snap["battles"] : null));
 
@@ -418,6 +419,14 @@ namespace Khiyar
                 string sender = MiniJson.Str(last, "sender_name");
                 string text = MiniJson.Str(last, "text");
                 if (!string.IsNullOrEmpty(text)) Hud.SetChat(sender + ": " + text);
+                var rows = new List<string[]>();
+                foreach (object co in chats)
+                {
+                    var cm = MiniJson.Obj(co);
+                    string ch = MiniJson.Str(cm, "channel", "kingdom");
+                    rows.Add(new[] { ch, MiniJson.Str(cm, "sender_name"), MiniJson.Str(cm, "text") });
+                }
+                KhiyarChatPanel.Refresh(rows);
             }
 
             // commander roster -> commander screen
@@ -503,6 +512,118 @@ namespace Khiyar
             Hud.RefreshResources();
         }
 
+        /// <summary>Feed the Royal Court panel (quests, events, rankings, notifications, VIP, queues).</summary>
+        void ApplyCourtSnapshot(Dictionary<string, object> snap)
+        {
+            // quests
+            var quests = new List<string[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("quests") ? snap["quests"] : null))
+            {
+                var q = MiniJson.Obj(o);
+                bool completed = MiniJson.Bool(q, "completed");
+                bool claimed = MiniJson.Bool(q, "claimed");
+                string titleKey = MiniJson.Str(q, "title_key");
+                string descKey = MiniJson.Str(q, "desc_key");
+                string title = KhiyarLocale.T(titleKey, titleKey);
+                string desc = KhiyarLocale.T(descKey, descKey) + "  " + MiniJson.Long(q, "progress") + "/" + MiniJson.Long(q, "target");
+                string state = claimed ? KhiyarLocale.T("court.claimed")
+                    : completed ? KhiyarLocale.T("court.claim") : KhiyarLocale.T("court.in_progress");
+                quests.Add(new[] { MiniJson.Int(q, "id").ToString(), title, desc, state, completed && !claimed ? "1" : "0" });
+            }
+            if (quests.Count > 0) KhiyarCourtPanel.RefreshQuests(quests);
+
+            // events
+            var events = new List<string[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("events") ? snap["events"] : null))
+            {
+                var e = MiniJson.Obj(o);
+                string kind = MiniJson.Str(e, "kind");
+                string nameKey = "event." + kind + ".name";
+                string descKey = "event." + kind + ".desc";
+                string name = KhiyarLocale.T(nameKey, nameKey);
+                string desc = KhiyarLocale.T(descKey, descKey);
+                bool completed = MiniJson.Bool(e, "completed");
+                bool claimed = MiniJson.Bool(e, "claimed");
+                bool active = MiniJson.Bool(e, "active");
+                float remainingSeconds = (float)(MiniJson.Num(e, "remaining_ticks") * 0.25);
+                string state = claimed ? KhiyarLocale.T("court.claimed")
+                    : completed ? KhiyarLocale.T("court.claim")
+                    : (active ? KhiyarLocale.T("court.events.active") : KhiyarLocale.T("court.events.upcoming"));
+                events.Add(new[] { MiniJson.Int(e, "id").ToString(), name, desc, state, completed && !claimed && active ? "1" : "0",
+                    remainingSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture) });
+            }
+            if (events.Count > 0) KhiyarCourtPanel.RefreshEvents(events);
+
+            // rankings
+            var gov = new List<string[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("governor_rankings") ? snap["governor_rankings"] : null))
+            {
+                var r = MiniJson.Obj(o);
+                gov.Add(new[]
+                {
+                    MiniJson.Int(r, "rank").ToString(),
+                    MiniJson.Str(r, "name") + " [" + MiniJson.Str(r, "alliance_tag") + "]",
+                    KhiyarUi.FormatResourceOrNumber(MiniJson.Long(r, "power")),
+                });
+            }
+            var alli = new List<string[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("alliance_rankings") ? snap["alliance_rankings"] : null))
+            {
+                var r = MiniJson.Obj(o);
+                alli.Add(new[]
+                {
+                    MiniJson.Int(r, "rank").ToString(),
+                    MiniJson.Str(r, "name") + " [" + MiniJson.Str(r, "tag") + "]",
+                    KhiyarUi.FormatResourceOrNumber(MiniJson.Long(r, "power")),
+                });
+            }
+            if (gov.Count > 0 || alli.Count > 0) KhiyarCourtPanel.RefreshRankings(gov, alli);
+
+            // notifications
+            var notes = new List<string>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("notifications") ? snap["notifications"] : null))
+            {
+                var n = MiniJson.Obj(o);
+                string key = MiniJson.Str(n, "text_key");
+                string text = KhiyarLocale.T(key, key);
+                long arg = MiniJson.Long(n, "arg");
+                notes.Add(arg > 0 ? text + " " + arg : text);
+            }
+            if (notes.Count > 0) KhiyarCourtPanel.RefreshNotifications(notes);
+
+            // VIP progress
+            var vip = MiniJson.Obj(snap.ContainsKey("vip") ? snap["vip"] : null);
+            if (vip.Count > 0)
+            {
+                long points = MiniJson.Long(vip, "points");
+                long next = MiniJson.Long(vip, "next_threshold");
+                float progress = next > 0 ? Mathf.Clamp01(points / (float)next) : 1f;
+                KhiyarCourtPanel.RefreshVip(MiniJson.Int(vip, "level", Hud.VipLevel), points, next, progress);
+            }
+
+            // city queues
+            string buildLine = KhiyarLocale.T("city.queue_empty");
+            var buildQueue = MiniJson.Arr(snap.ContainsKey("build_queue") ? snap["build_queue"] : null);
+            if (buildQueue.Count > 0)
+            {
+                var bq = MiniJson.Obj(buildQueue[0]);
+                string building = MiniJson.Str(bq, "building");
+                buildLine = KhiyarLocale.T("sim.building." + building, building) + "  ->  " + KhiyarLocale.T("sim.level") + " " + MiniJson.Int(bq, "target_level");
+                if (bq.ContainsKey("remaining_ticks"))
+                    buildLine += "   " + (MiniJson.Long(bq, "remaining_ticks") * 0.25f).ToString("0") + "s";
+            }
+            var trainQueue = MiniJson.Arr(snap.ContainsKey("training_queue") ? snap["training_queue"] : null);
+            string trainLine = KhiyarLocale.T("city.training_empty");
+            if (trainQueue.Count > 0)
+            {
+                var tq = MiniJson.Obj(trainQueue[0]);
+                string arm = MiniJson.Str(tq, "arm");
+                trainLine = KhiyarLocale.T("arm." + arm, arm) + "  x" + MiniJson.Int(tq, "count") + "   "
+                    + (MiniJson.Long(tq, "remaining_ticks") * 0.25f).ToString("0") + "s";
+            }
+            KhiyarCourtPanel.RefreshCity(buildLine, trainLine);
+        }
+
         static string CommanderName(string template)
         {
             if (string.IsNullOrEmpty(template)) return "";
@@ -539,12 +660,15 @@ namespace Khiyar
                 _fpsTimer = 0f;
             }
             if (Api != null) PollServer();
+            KhiyarCourtPanel.TickTimers(Time.deltaTime);
 
             // screen shortcuts (interactive play)
             if (Input.GetKeyDown(KeyCode.Alpha1)) ShowScreen(KhiyarHud.ScreenKind.City);
             if (Input.GetKeyDown(KeyCode.Alpha2)) ShowScreen(KhiyarHud.ScreenKind.Map);
             if (Input.GetKeyDown(KeyCode.Alpha3)) ShowScreen(KhiyarHud.ScreenKind.Commander);
             if (Input.GetKeyDown(KeyCode.Alpha4)) ShowScreen(KhiyarHud.ScreenKind.Alliance);
+            if (Input.GetKeyDown(KeyCode.Alpha5)) ShowScreen(KhiyarHud.ScreenKind.Court);
+            if (Input.GetKeyDown(KeyCode.Alpha6)) ShowScreen(KhiyarHud.ScreenKind.Chat);
             if (Input.GetKeyDown(KeyCode.Escape)) Hud.ClosePanels();
             if (Input.GetKeyDown(KeyCode.Tab))
                 ShowScreen(Hud.LastSceneScreen == KhiyarHud.ScreenKind.Map ? KhiyarHud.ScreenKind.City : KhiyarHud.ScreenKind.Map);

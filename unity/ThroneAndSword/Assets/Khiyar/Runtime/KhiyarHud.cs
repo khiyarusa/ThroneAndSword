@@ -17,7 +17,7 @@ namespace Khiyar
 {
     public class KhiyarHud : MonoBehaviour
     {
-        public enum ScreenKind { City, Map, Commander, Alliance }
+        public enum ScreenKind { City, Map, Commander, Alliance, Court, Chat }
 
         public static KhiyarHud I;
 
@@ -51,6 +51,8 @@ namespace Khiyar
             BuildCanvas();
             BuildHud();
             KhiyarPanels.Build(this, _root, Rtl, intent => OnIntent?.Invoke(intent));
+            KhiyarCourtPanel.Build(this, _root, Rtl);
+            KhiyarChatPanel.Build(this, _root, Rtl);
             ShowScreen(start);
         }
 
@@ -185,6 +187,14 @@ namespace Khiyar
                 new Vector2(24f, 20f), new Vector2(640f, 56f),
                 KhiyarUi.Rounded(40, 16, new Color(0.05f, 0.065f, 0.09f, 0.90f), new Color(KhiyarUi.GoldDim.r, KhiyarUi.GoldDim.g, KhiyarUi.GoldDim.b, 0.7f), 2),
                 Color.white, Rtl, true);
+            chat.raycastTarget = true;
+            var chatBtn = chat.gameObject.AddComponent<Button>();
+            chatBtn.targetGraphic = chat;
+            chatBtn.onClick.AddListener(() =>
+            {
+                KhiyarAudio.Play("sfx_panel_open");
+                OnScreenRequested?.Invoke(ScreenKind.Chat);
+            });
             KhiyarUi.Img(chat.transform, "ChatIcon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f),
                 new Vector2(38f, 38f), KhiyarUi.TexSprite("ui/mail_icon"), Color.white, false);
             KhiyarUi.Portrait(chat.transform, "ChatAvatar", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(70f, 0f), 40f,
@@ -222,11 +232,21 @@ namespace Khiyar
                 new Vector2(600f, 24f), "", 15f, KhiyarUi.TextDim, TextAlignmentOptions.Center, Rtl);
         }
 
+        public void OpenCourt(int tab)
+        {
+            OnScreenRequested?.Invoke(ScreenKind.Court);
+            KhiyarCourtPanel.OpenTab(tab);
+        }
+
         void OnRightButton(int idx)
         {
             switch (idx)
             {
+                case 0: OpenCourt(1); break;   // events (royal missions)
+                case 1: OpenCourt(0); break;   // quests
                 case 2: OnScreenRequested?.Invoke(ScreenKind.Alliance); break;
+                case 3: OpenCourt(3); break;   // mail -> notifications
+                case 4: OpenCourt(5); break;   // bag -> city queues
                 default: KhiyarAudio.Play("sfx_panel_open"); break;
             }
         }

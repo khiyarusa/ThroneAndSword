@@ -155,6 +155,29 @@ def main() -> int:
     check(tabs is not None and tabs.group(1).count('"') == 12, "alliance screen needs 6 equal top tabs")
     check("AllianceTerritory" in panels and "AllianceChest" in panels, "alliance screen needs territory map + chest")
 
+    court = read(RUNTIME / "KhiyarCourtPanel.cs")
+    check(".text = " not in court and "KhiyarUi.SetText(" in court,
+          "dynamic court text must go through KhiyarUi.SetText (Persian shaping)")
+    check("class KhiyarCourtPanel" in court and "RefreshQuests(" in court and "RefreshEvents(" in court,
+          "royal court panel must exist with quests and events")
+    check("RefreshRankings(" in court and "RefreshNotifications(" in court and "RefreshVip(" in court and "RefreshCity(" in court,
+          "royal court must cover rankings, notifications, VIP and city queues")
+    check("for (int i = 0; i < 6; i++)" in court and "court.tab.quests" in court, "royal court needs 6 tabs")
+    for intent in ("claim_quest", "claim_event", "train_troops", "start_upgrade"):
+        check(f'"{intent}"' in court, f"royal court must emit the server intent {intent}")
+    check("TickTimers(" in court and "TickTimers(" in read(RUNTIME / "KhiyarBoot.cs"), "event timers must tick every frame")
+
+    chat = read(RUNTIME / "KhiyarChatPanel.cs")
+    check(".text = " not in chat and "KhiyarUi.SetText(" in chat,
+          "dynamic chat text must go through KhiyarUi.SetText (Persian shaping)")
+    check("class KhiyarChatPanel" in chat and "send_chat" in chat and "KhiyarChatPanel.Refresh(" in read(RUNTIME / "KhiyarBoot.cs"),
+          "chat panel must send send_chat intents and receive snapshot chats")
+    check("ally.channel.kingdom" in chat and "ally.channel.alliance" in chat, "chat panel needs kingdom and alliance channels")
+    check("KhiyarChatPanel.Build(this, _root, Rtl)" in hud and "ScreenKind.Chat" in hud,
+          "HUD must build the chat panel and open it from the chat bar")
+    check("KhiyarChatPanel.Show(" in panels, "screen switching must toggle the chat panel")
+    check("KeyCode.Alpha6" in read(RUNTIME / "KhiyarBoot.cs"), "key 6 must open the chat panel")
+
     # real 3D city
     city = read(RUNTIME / "KhiyarCityStage.cs")
     for token, label in [("BuildTerrain", "terrain mesh"), ("BuildWalls", "city walls"), ("BuildPalace", "palace"),

@@ -73,6 +73,8 @@ namespace Khiyar
         {
             if (_commanderRoot != null) _commanderRoot.SetActive(kind == KhiyarHud.ScreenKind.Commander);
             if (_allianceRoot != null) _allianceRoot.SetActive(kind == KhiyarHud.ScreenKind.Alliance);
+            KhiyarCourtPanel.Show(kind == KhiyarHud.ScreenKind.Court);
+            KhiyarChatPanel.Show(kind == KhiyarHud.ScreenKind.Chat);
         }
 
         static void Send(string type, params object[] kv)

@@ -36,4 +36,4 @@ Until then the last rendered evidence in the repo is the Godot pass-15 pack
 (`screenshots/khiyar-pass-15/`, `screenshots/stage-00..09/`); the Unity project
 itself is verified by `scripts/unity_compile_check.sh` (`UNITY_COMPILE_OK`,
 22 runtime + 1 editor scripts, 0 warnings) and
-`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 198 checks).
+`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 215 checks).
