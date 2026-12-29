@@ -72,13 +72,15 @@ namespace Khiyar
                     float d = SdRoundBox(dx, dy, half, half, r);
                     float alpha = Mathf.Clamp01(0.5f - d);
                     Color c = fill;
+                    float borderMix = 0f;
                     if (borderWidth > 0)
                     {
-                        float edge = Mathf.Clamp01(1f - Mathf.Abs(d + borderWidth * 0.5f) / (borderWidth * 0.5f + 0.6f));
-                        c = Color.Lerp(fill, border, edge * (border.a > 0f ? 1f : 0f));
-                        alpha = Mathf.Max(alpha, Mathf.Clamp01(1f - Mathf.Abs(d + borderWidth * 0.5f) / (borderWidth * 0.5f + 0.6f)));
+                        borderMix = Mathf.Clamp01(1f - Mathf.Abs(d + borderWidth * 0.5f) / (borderWidth * 0.5f + 0.6f));
+                        c = Color.Lerp(fill, border, borderMix * (border.a > 0f ? 1f : 0f));
+                        alpha = Mathf.Max(alpha, borderMix);
                     }
-                    c.a = Mathf.Min(1f, alpha * Mathf.Max(0.001f, fill.a > 0f ? 1f : 1f));
+                    // keep the fill's own translucency (panels are semi-transparent over the 3D scene)
+                    c.a = Mathf.Clamp01(alpha) * Mathf.Lerp(fill.a, border.a, borderMix);
                     px[y * size + x] = c;
                 }
             }
