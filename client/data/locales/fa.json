@@ -552,5 +552,9 @@
   "audio.track.map": "پادشاهی — طبل ملایم، زهی حماسی، باد و پرنده",
   "audio.track.battle": "نبرد — طبل جنگ، شیپور، زهی تند",
   "audio.track.victory": "پیروزی — شیپور، آتش‌بازی، باران سکه",
-  "audio.track.defeat": "شکست — طبل بم"
+  "audio.track.defeat": "شکست — طبل بم",
+  "ally.diplomacy_title": "دیپلماسی",
+  "ally.diplomacy_neutral": "بی‌طرف · بدون پیمان",
+  "ally.diplomacy_empty": "هنوز قدرت دیگری در دسترس نیست.",
+  "ally.territory_law_short": "قانون: درون قلمرو پاداش اتحاد، بی‌حملهٔ بیرونی، بی‌پرچم بیگانه."
 }

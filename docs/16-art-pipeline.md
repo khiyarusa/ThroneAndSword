@@ -782,3 +782,49 @@ same weak shelf atlas (2048x8768, 354 sprites) — no separate texture for the l
   `map_city_id`, shows the rival city line (`map.rival_city`, troops, loot) with the
   `map.raid_button` label, disables while the city is raided or under an active city battle,
   and sends the march at that tile.
+
+## Pass 12 — fix dryness, Khiyar pass-12 pack (AGENT-SIGNAL v13, 32 assets)
+
+All 32 delivered pass-12 PNGs are integrated as-is (`prepare_khiyar.py` batches them into the
+weak atlas; no repaint, no agent-made art).
+
+- **Battle (`world_map_view.gd`)**: the dark burnt-earth slab under battles is gone; the
+  fighting now stands on the living terrain. `fx_smoke_light`, `fx_march_dust_light` and
+  `fx_sword_clash` are the only effects (light, transparent); both armies are dense facing
+  ranks with the large commander at the front, `hp_bar_green`/`hp_bar_red` attached to the
+  lines, and the `war_drum`/`command_trumpet` flanks.
+- **March (`world_map_view.gd`)**: solid opaque mounted commander (`commander_solid_crimson`
+  for Lions, `commander_solid_turquoise` for Eagles) large at the head; behind it ordered
+  squads by type (`column_cavalry_ordered`, `column_archers_ordered`,
+  `column_infantry_ordered`), the army banner, and light dust (`fx_march_dust_light`).
+- **Alliance territory (`gen_territory_overlay.py`, `world_map_view.gd`)**: the pass-10 dotted
+  bead frontier is retired; every real frontier run is lined with Khiyar's continuous walls
+  (`border_red_continuous` Lions / `border_blue_continuous` Eagles; smaller realms keep a
+  sparse, dimmer picket), turn caps `border_red_corner`/`border_blue_corner`, road crossings
+  `border_gate_flag`, frontier `border_watchtower` / `border_torches` / `border_stone_emblem`,
+  the thinned `border_flags_row`, the capital `border_alliance_plaque` and the
+  `alliance_border_red`/`_blue` ground seals. Ground fill stays the subtle heraldic tint
+  (alpha ~0.10), nameplates stay small, minimap stays bright.
+- **City (`city_view.gd`)**: `city_name_plate_tiny` dwarf nameplates (no overlaps), and the
+  life list gains the delivered street/garden/outside-wall pieces: `city_street_crowd`,
+  `city_garden_trees`, `farm_outside_wall`, `road_caravan_outside`.
+- **Commander screen (`main_menu.gd`)**: `CmdHeroArt` paints the delivered `commander_card_full`
+  (card body cropped to its 74.1% panel, aspect-fit, breathing tint) behind the hero column;
+  name 28 px, points/level/power 17-19 px, roster cards brightened (`CmdRosterCard` tint),
+  complete equipment row kept.
+- **Alliance panel (`main_menu.gd`)**: `AllyCrestArt` composes `alliance_member_frame` +
+  `alliance_flag_emblem`; `alliance_hall_large` paints the chat stage; member rows carry
+  role-tinted `alliance_rank_badge`; treasury `alliance_chest`, territory
+  `alliance_territory_map` with the short law line (`ally.territory_law_short`), a new
+  diplomacy block with `diplomacy_shield` (lists the other realms from the snapshot;
+  `ally.diplomacy_*` keys), `alliance_festival_banner` on the tab row; the members list sits
+  in a bounded scroll stage so the whole panel fits 1280x720 (no dark empty bottom).
+- **Menu/settings (`main_menu.gd`)**: `MenuCalmArt` draws the delivered calm royal plate
+  (`menu_bg_calm`, rows cropped 0.217..0.758, centered, breathing alpha) under the menu column
+  and `menu_corner_gold` frame corners; settings gets the same gold corner ornaments on the
+  screen corners plus the `royal_living.gdshader` background, so every screen has continuous
+  motion.
+- **Honest partials**: the diplomacy panel is display-only (the server has no treaty/pact
+  system yet); `alliance_territory_map` / `alliance_chest` / `alliance_festival_banner` are UI
+  art over real snapshot data; territory law enforcement itself is pass-11's existing rule
+  (bonus inside, no outside attacks, no outsider flags).

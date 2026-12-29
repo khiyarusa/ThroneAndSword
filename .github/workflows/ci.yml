@@ -113,6 +113,7 @@ jobs:
           bash scripts/capture_motion.sh screenshots/stage-02/motion/living_chronicle.gif sim 14
           bash scripts/capture_motion.sh screenshots/stage-02/motion/live_gate.gif gate 14
           bash scripts/capture_motion.sh screenshots/stage-03/motion/living_map.gif map 14
+          bash scripts/capture_motion.sh screenshots/stage-03/motion/living_march.gif march 18
           bash scripts/capture_motion.sh screenshots/stage-04/motion/living_city.gif city 14
           bash scripts/capture_motion.sh screenshots/stage-05/motion/living_economy.gif citylive 14
           bash scripts/capture_motion.sh screenshots/stage-06/motion/living_commanders.gif commanderslive 22

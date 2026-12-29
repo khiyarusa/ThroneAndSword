@@ -1959,22 +1959,27 @@ func _draw_khiyar_marches(vp: Vector2) -> void:
         _bsp("scorch", center - dir * (rear * 0.46 * mu) + Vector2(0, 12.0 * mu), (rear * 1.35 + 140.0) * mu, Color(0.52, 0.46, 0.36, 0.26))
         var front := center + dir * (44.0 * mu)
         var cmd_bob := absf(sin(elapsed * 6.4)) * 2.8 * mu
+        # Pass 12: opaque mounted commander from the delivered pack —
+        # `commander_solid_crimson` for the Lions and `commander_solid_turquoise`
+        # for the Eagles; the older commander_march_* riders stay a fallback.
         var cmd_full := false
         if cid != null:
-            var cspr := KhiyarAssets.commander_march_name(_khiyar_cmd_template(cid))
-            cmd_full = cspr.begins_with("commander_march_full_")
+            var ptag := str(player_city_info.get("alliance_tag", ""))
+            var solid_spr := "commander_solid_turquoise" if ptag == "Eagles" else "commander_solid_crimson"
+            var cspr := solid_spr if KhiyarAssets.has_atlas_sprite(solid_spr, _khiyar_weak) else KhiyarAssets.commander_march_name(_khiyar_cmd_template(cid))
+            cmd_full = cspr == solid_spr
             col_items.append({"y": front.y + 12.0 * mu, "base": front, "spr": cspr,
-                "w": (112.0 if cmd_full else 140.0) * mu, "flip": (dir.x > 0.0) if cmd_full else flip,
+                "w": (140.0 if cmd_full else 112.0) * mu, "flip": (dir.x > 0.0) if cmd_full else flip,
                 "tint": Color(1.06, 1.04, 1.0, 1.0), "bob": cmd_bob, "cmd": true})
         else:
             col_items.append({"y": front.y + 10.0 * mu, "base": front, "spr": _khiyar_unit_frame("infantry", "march", 0.0),
                 "w": 88.0 * mu, "flip": flip, "tint": Color(1, 1, 1, 1), "bob": cmd_bob * 0.6, "cmd": false})
         col_items.sort_custom(func(a, b2): return float(a["y"]) < float(b2["y"]))
-        # rolling dust behind the last rank + army banner just ahead of the head
+        # rolling light dust behind the last rank + army banner just ahead of the head
         for i in 5:
             var ph := fposmod(elapsed * 1.15 + float(i) * 0.21, 1.0)
             var dpos := center - dir * ((rear + 10.0 + ph * 56.0) * mu) + side * sin(float(i) * 2.1 + elapsed * 1.6) * 16.0 * mu
-            KhiyarAssets.draw_sprite(self, "fx_march_dust", dpos + Vector2(0, 4.0 * mu), (38.0 + ph * 28.0) * mu, _khiyar_weak, false, Color(1, 1, 1, (1.0 - ph) * 0.50), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, "fx_march_dust_light", dpos + Vector2(0, 4.0 * mu), (38.0 + ph * 28.0) * mu, _khiyar_weak, false, Color(1.0, 0.96, 0.86, (1.0 - ph) * 0.30), Vector2(0.5, 0.5))
         # the full pass-10 commander sprites carry their own banner; for the
         # solid riders keep the separate crimson banner beside the head.
         if not cmd_full:
@@ -2007,6 +2012,19 @@ func _khiyar_barb_frame(kind: String, phase: float) -> String:
 
 
 func _khiyar_squad_sprite(kind: String, royal: bool, second: bool) -> String:
+    # Pass 12: the delivered ordered columns (`column_*_ordered`) give the
+    # dense, facing, type-readable rank blocks (cavalry / archers / infantry).
+    # Pass 08 `squad_*` blocks stay as the fallback when the pack is absent.
+    var ordered := ""
+    match kind:
+        "cavalry":
+            ordered = "column_cavalry_ordered"
+        "archer":
+            ordered = "column_archers_ordered"
+        "infantry", "spearmen":
+            ordered = "column_infantry_ordered"
+    if ordered != "" and KhiyarAssets.has_atlas_sprite(ordered, _khiyar_weak):
+        return ordered
     # Pass 08 pack (AGENT-SIGNAL v7): dense multi-soldier squad blocks. Every
     # rank is one solid block of soldiers (no scattered singles). Falls back to
     # "" when the pack is not built so the caller keeps the unit_* path.
@@ -2340,33 +2358,30 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         var def_troops: Dictionary = b.get("defender", {})
         var cid = b.get("commander", null)
         var pulse := 0.5 + 0.5 * sin(elapsed * 6.5)
-        # --- Pass 10: dark burnt-earth battlefield floor (no pale washed page).
-        # Deep umber scorched ground with warm embers replaces the light sand
-        # plate; it still covers river / territory paint / city under the clash.
-        var cov := _khiyar_battle_cover(b, vp)
+        # --- Pass 12: light transparent smoke / dust ONLY. The pass-10 dark
+        # burnt-earth slab, soot mottling and ember flecks are gone: soft
+        # `fx_smoke_light` veils and a ring of `fx_march_dust_light` puffs carry
+        # the clash at low alpha so the living map ground shows through (no
+        # dark tangled mass, no pale empty plane).
         var span := w_l + w_r
         var mid_x := center.x + (w_r - w_l) * 0.5
-        _round_rect_poly(cov.grow(36.0), 170.0, Color(0.04, 0.03, 0.02, 0.30))
-        _round_rect_poly(cov.grow(10.0), 148.0, Color(0.145, 0.100, 0.062, 0.91))
-        _round_rect_poly(cov.grow(-24.0), 118.0, Color(0.188, 0.135, 0.087, 0.88))
+        for si in 3:
+            var sph := fposmod(elapsed * 0.23 + float(si) * 0.31, 1.0)
+            var sx0 := center.x + span * (-0.24 + 0.24 * float(si)) + sin(elapsed * 0.7 + float(si) * 1.7) * 16.0 * bu
+            var sy0 := center.y - (top_ext - bot_ext) * 0.10 + cos(float(si) * 2.3 + elapsed * 0.5) * 18.0 * bu - sph * 12.0 * bu
+            KhiyarAssets.draw_sprite(self, "fx_smoke_light", Vector2(sx0, sy0), maxf(w_l, w_r) * (1.55 + 0.14 * sph) * bu, _khiyar_weak, si == 1, Color(1.0, 0.98, 0.92, 0.20 + 0.08 * (1.0 - sph)), Vector2(0.5, 0.5))
         # soft warm light pooling on the field centre (radial glows, no hard edges)
         for gi in 3:
             var gx := center.x + span * (-0.24 + 0.24 * float(gi))
-            _bsp("glow", Vector2(gx, center.y - (top_ext - bot_ext) * 0.12), maxf(w_l, w_r) * 1.25, Color(0.34, 0.23, 0.13, 0.30))
-        # scorched-earth mottling: dark soot and warm dust patches give the field
-        # a painted texture (atlas-batched with the banners and armies).
-        for pi in 11:
+            _bsp("glow", Vector2(gx, center.y - (top_ext - bot_ext) * 0.12), maxf(w_l, w_r) * 1.25, Color(0.46, 0.36, 0.22, 0.14))
+        # light dust patches along the field rim (atlas-batched with the banners
+        # and armies) — never a dark mass, never a pale page.
+        for pi in 9:
             var pph := fposmod(elapsed * 0.18 + float(pi) * 0.137, 1.0)
             var ppx := center.x - w_l + span * (0.5 + 0.40 * sin(float(pi) * 2.37 + float(pi) * 1.13))
             var ppy := center.y + (cos(float(pi) * 1.71 + float(pi) * 0.61) * 0.36 - 0.04) * (top_ext + bot_ext)
-            var pcol := Color(0.46, 0.34, 0.21, 0.17) if pi % 2 == 0 else Color(0.06, 0.045, 0.03, 0.26)
-            KhiyarAssets.draw_sprite(self, "fx_march_dust", Vector2(ppx, ppy), (124.0 + 36.0 * sin(float(pi) + pph * 0.4)) * bu, _khiyar_weak, false, pcol, Vector2(0.5, 0.5))
-        # ember flecks drifting over the burn (tiny warm sparks, no draw cost)
-        for ei in 8:
-            var eph := fposmod(elapsed * 0.42 + float(ei) * 0.137, 1.0)
-            var ex := center.x - w_l + span * fposmod(float(ei) * 0.371 + 0.13, 1.0)
-            var ey := center.y + (fposmod(float(ei) * 0.53 + 0.21, 1.0) * 0.9 - 0.42) * (top_ext + bot_ext) - eph * 14.0 * bu
-            _bsp("glow", Vector2(ex, ey), (5.0 + 3.0 * sin(elapsed * 9.0 + float(ei))) * bu, Color(1.0, 0.62, 0.22, (1.0 - eph) * 0.34))
+            var pcol := Color(1.0, 0.96, 0.88, 0.15) if pi % 2 == 0 else Color(1.0, 0.95, 0.84, 0.11)
+            KhiyarAssets.draw_sprite(self, "fx_march_dust_light", Vector2(ppx, ppy), (120.0 + 36.0 * sin(float(pi) + pph * 0.4)) * bu, _khiyar_weak, false, pcol, Vector2(0.5, 0.5))
         # --- back FX (behind the ranks, never covering soldiers) --------------
         KhiyarAssets.draw_sprite(self, "army_banner_crimson", center + Vector2(-w_l * 0.96, 6.0 * bu), 92.0 * bu, _khiyar_weak, false, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
         KhiyarAssets.draw_sprite(self, "army_banner_turquoise", center + Vector2(w_r * 0.96, 6.0 * bu), 88.0 * bu, _khiyar_weak, true, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
@@ -2381,17 +2396,17 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         if round_n % 2 == 1 and KhiyarAssets.has_atlas_sprite("fx_banner_break", _khiyar_weak):
             var bb := 0.55 + 0.45 * sin(elapsed * 3.4 + 0.6)
             KhiyarAssets.draw_sprite(self, "fx_banner_break", center + Vector2(-w_l * 0.62, -top_ext * 0.66), 66.0 * bu, _khiyar_weak, false, Color(1.0, 0.92, 0.82, 0.24 + 0.14 * bb), Vector2(0.5, 1.0))
-        # drifting dust only along the outer rim — never over the ranks
+        # drifting light dust only along the outer rim — never over the ranks
         for i in 6:
             var ph := fposmod(elapsed * 0.5 + float(i) * 0.16, 1.0)
             var ang := float(i) * 1.05 + 0.4
             var dp := Vector2(mid_x + cos(ang) * (span * 0.49 + 26.0 * bu), center.y + sin(ang) * (body_h * 0.42 + 18.0 * bu) - ph * 10.0 * bu)
-            KhiyarAssets.draw_sprite(self, "fx_march_dust", dp, (36.0 + ph * 24.0) * bu, _khiyar_weak, false, Color(1.0, 0.94, 0.80, (1.0 - ph) * 0.22), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, "fx_march_dust_light", dp, (44.0 + ph * 28.0) * bu, _khiyar_weak, false, Color(1.0, 0.96, 0.86, (1.0 - ph) * 0.24), Vector2(0.5, 0.5))
         # --- the two armies (sorted back to front) ----------------------------
         var g_half: float = fr["g_half"]
         var arm_drop := 18.0 * bu
-        _bsp("scorch", Vector2(center.x - (w_l + g_half) * 0.5, center.y + arm_drop), (w_l - g_half) * 1.28, Color(0.045, 0.03, 0.02, 0.55))
-        _bsp("scorch", Vector2(center.x + (w_r + g_half) * 0.5, center.y + arm_drop), (w_r - g_half) * 1.28, Color(0.045, 0.03, 0.02, 0.55))
+        KhiyarAssets.draw_sprite(self, "fx_march_dust_light", Vector2(center.x - (w_l + g_half) * 0.5, center.y + arm_drop), maxf(64.0, (w_l - g_half) * 1.20), _khiyar_weak, false, Color(1.0, 0.92, 0.80, 0.14), Vector2(0.5, 0.5))
+        KhiyarAssets.draw_sprite(self, "fx_march_dust_light", Vector2(center.x + (w_r + g_half) * 0.5, center.y + arm_drop), maxf(64.0, (w_r - g_half) * 1.20), _khiyar_weak, false, Color(1.0, 0.92, 0.80, 0.14), Vector2(0.5, 0.5))
         var items: Array = []
         _khiyar_battle_items(items, center, bu, true, atk_troops, cid, "atk")
         _khiyar_battle_items(items, center, bu, false, def_troops, null, "def")
@@ -2410,14 +2425,14 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
                 var fph := fposmod(elapsed * 1.1 + float(it["bob"]) * 0.37, 1.0)
                 _bsp("dust", base + Vector2(-14.0 * bu, 4.0 * bu), (44.0 + fph * 26.0) * bu, Color(0.78, 0.68, 0.52, (1.0 - fph) * 0.12))
             KhiyarAssets.draw_sprite(self, str(it["spr"]), base + Vector2(0, 4.0 * bu - bob), float(it["w"]), _khiyar_weak, bool(it["flip"]), it["tint"], Vector2(0.5, 1.0))
-        # --- front FX: clash sparks in the empty gap between the lines --------
+        # --- front FX: pass-12 delivered fx_sword_clash burst in the empty gap
+        # between the lines (reads as a real sword strike, never a dark blob).
         for c in 2:
-            if int(elapsed * 4.0 + float(c) * 1.3) % 2 != 0:
-                continue
             var fl := 0.5 + 0.5 * sin(elapsed * 13.0 + float(c) * 1.7)
             var meet := center + Vector2((float(c) - 0.5) * 14.0, 10.0 + (float(c) - 0.5) * 28.0) * bu
-            _bsp("slash", meet, (20.0 + fl * 9.0) * bu, Color(1.0, 0.94, 0.72, 0.30 + 0.18 * fl))
-            _bsp("spark", meet + Vector2((float(c) - 0.5) * 10.0, -6.0) * bu, (11.0 + fl * 5.0) * bu, Color(1.0, 0.88, 0.50, 0.62 + 0.30 * fl))
+            _bsp("slash", meet, (20.0 + fl * 9.0) * bu, Color(1.0, 0.94, 0.72, 0.28 + 0.16 * fl))
+            _bsp("spark", meet + Vector2((float(c) - 0.5) * 10.0, -6.0) * bu, (11.0 + fl * 5.0) * bu, Color(1.0, 0.88, 0.50, 0.58 + 0.28 * fl))
+            KhiyarAssets.draw_sprite(self, "fx_sword_clash", meet + Vector2(0.0, -6.0) * bu, (66.0 + fl * 30.0) * bu, _khiyar_weak, false, Color(1.0, 0.97, 0.88, 0.86 + 0.12 * fl), Vector2(0.5, 0.5))
         # volley + skill burst above the ranks (never covering soldiers)
         if int(atk_troops.get("archer", 0)) > 0:
             var vol := fposmod(elapsed * 0.5, 1.0)
@@ -2891,13 +2906,44 @@ func _draw_khiyar_territory_borders(vp: Vector2) -> void:
         # unflipped so all atlas sprites batch into one draw (no per-sprite
         # draw_set_transform) and the border costs almost nothing on weak phones.
         var flip_b := false
-        if spr == "border_flags_row":
+        if spr == "border_red_continuous" or spr == "border_blue_continuous":
+            # Pass 12: Khiyar's delivered continuous alliance wall pieces sit on
+            # each frontier run; gentle sway keeps the border alive (no dots).
+            # The two great realms wear the red/blue walls at full strength; the
+            # smaller realms' sparse picket is toned down so the royal red/blue
+            # frontier stays the map's read.
+            var wall_a := str(b.get("alliance", ""))
+            var wall_tint := Color(1.0, 0.98, 0.94, 0.98)
+            if wall_a != "Lions" and wall_a != "Eagles":
+                wall_tint = Color(1.0, 0.98, 0.94, 0.72)
+            var sw_c := sin(elapsed * 2.0 + pos.x * 0.017 + pos.y * 0.011) * 1.2
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(sw_c, 8.0 * zoom), 84.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), wall_tint, Vector2(0.5, 1.0))
+        elif spr == "border_flags_row":
             # Pass 07 v5 curved natural border: a row of realm flags along the
             # frontier, swaying in the wind (flip mirrors the iso-y direction).
             # Everything stays in the Khiyar atlas (no _bsp switch, no transform
             # reset) so the whole border batches into a couple of draw calls.
             var sw := sin(elapsed * 2.1 + pos.x * 0.017 + pos.y * 0.011) * 1.6
             KhiyarAssets.draw_sprite(self, spr, pos + Vector2(sw, 5.0 * zoom), 34.0 * zoom, _khiyar_weak, flip_b, Color(1.0, 0.98, 0.94, 0.94), Vector2(0.5, 1.0))
+        elif spr == "border_red_corner" or spr == "border_blue_corner":
+            # Pass 12: frontier turn caps — the delivered corner pieces cap the
+            # continuous wall where the realm edge bends.
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 7.0 * zoom), 62.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.0, 0.98, 0.94, 0.97), Vector2(0.5, 1.0))
+        elif spr == "border_gate_flag":
+            # Pass 12: delivered gate with the alliance flag raised on the wall.
+            var bob_g := sin(elapsed * 1.6 + pos.x * 0.02) * 2.0 * zoom
+            KhiyarAssets.draw_sprite(self, "fx_march_dust", pos + Vector2(0.0, -16.0 * zoom), 40.0 * zoom, _khiyar_weak, false, Color(1.0, 0.86, 0.50, 0.22 + 0.10 * pulse), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 6.0 * zoom + bob_g), 48.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.04, 1.01, 0.96, 1.0), Vector2(0.5, 1.0))
+        elif spr == "border_watchtower":
+            var bob_w := sin(elapsed * 1.4 + pos.x * 0.015) * 1.6 * zoom
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 8.0 * zoom + bob_w), 46.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.0, 0.98, 0.92, 0.98), Vector2(0.5, 1.0))
+        elif spr == "border_stone_emblem":
+            # Pass 12: carved stone rune emblem on the frontier.
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 4.0 * zoom), 38.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.0, 0.96, 0.88, 0.96), Vector2(0.5, 1.0))
+        elif spr == "border_torches":
+            var fl2 := 0.70 + 0.30 * sin(elapsed * 7.0 + pos.x * 0.05)
+            KhiyarAssets.draw_sprite(self, "fx_march_dust", pos + Vector2(0.0, -6.0 * zoom), 30.0 * zoom, _khiyar_weak, false, Color(1.0, 0.72, 0.36, 0.20 + 0.12 * fl2), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 5.0 * zoom), 38.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.0, 0.96 + 0.04 * fl2, 0.86, 0.96), Vector2(0.5, 1.0))
         elif spr == "border_torches_row":
             # a row of burning braziers: warm flicker dust halo + flame bob.
             var fl := 0.72 + 0.28 * sin(elapsed * 6.4 + pos.x * 0.05)

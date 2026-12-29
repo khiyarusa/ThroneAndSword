@@ -552,5 +552,9 @@
   "audio.track.map": "Kingdom — soft drums, epic strings, wind & birds",
   "audio.track.battle": "Battle — war drums, trumpet, fast strings",
   "audio.track.victory": "Victory — trumpet, fireworks, coin rain",
-  "audio.track.defeat": "Defeat — low drum"
+  "audio.track.defeat": "Defeat — low drum",
+  "ally.diplomacy_title": "Diplomacy",
+  "ally.diplomacy_neutral": "Neutral · no treaty",
+  "ally.diplomacy_empty": "No other realm power in reach yet.",
+  "ally.territory_law_short": "Law: alliance bonus inside, no outside attacks, no outsider flags."
 }

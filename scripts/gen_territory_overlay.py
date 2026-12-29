@@ -598,17 +598,9 @@ def main():
                 t += spacing
             acc = t - seg
 
-    for axis, aid, a0, a1, line in runs:
-        if axis == 0:
-            p0 = tile_to_overlay(float(a0) - 0.05, float(line))
-            p1 = tile_to_overlay(float(a1) + 0.05, float(line))
-        else:
-            p0 = tile_to_overlay(float(line), float(a0) - 0.05)
-            p1 = tile_to_overlay(float(line), float(a1) + 0.05)
-        n0 = math.sin(a0 * 12.9898 + line * 78.233 + aid * 3.7)
-        n1 = math.sin(a1 * 39.346 + line * 11.135 + aid * 1.9)
-        pts = wobble_path(p0, p1, n0, n1, amp=4.5, step=7.0)
-        dotted_run(pts, ALLIANCE_BORDER.get(alliance_names[aid], ALLIANCE_BORDER["Sun Shield"]))
+    # Pass 12: the pass-10 dotted bead frontier is retired — the continuous
+    # `border_*_continuous` walls (anchored below) replace it, so the overlay
+    # carries only the heraldic ground tint (no baked beads).
     out_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
 
     # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
@@ -668,6 +660,28 @@ def main():
         thinned_flags.append(b)
     borders = [b for b in borders if b["sprite"] != "border_flags_row"] + thinned_flags
 
+    # --- Pass 12: continuous alliance borders from the delivered pass-12 pack.
+    # Every frontier run is lined with Khiyar's `border_red_continuous` /
+    # `border_blue_continuous` isometric wall pieces (one anchor per ~1.45
+    # tiles) so the realm edge reads as ONE continuous royal wall instead of
+    # pass 10's dotted beads.
+    continuous_sprite = {"Lions": "border_red_continuous", "Eagles": "border_blue_continuous"}
+    for axis, aid, a0, a1, line in runs:
+        length = float(a1 - a0)
+        if length < 0.6:
+            continue
+        aname = alliance_names[aid]
+        spr = continuous_sprite.get(aname, "border_red_continuous")
+        # The two great realms build a dense continuous wall; the smaller realms
+        # keep a lighter picket so the royal red/blue lines stay the map's read.
+        step_tiles = 1.45 if aname in continuous_sprite else 2.6
+        n = max(1, int(round(length / step_tiles)))
+        for ci in range(n):
+            mid = a0 + (ci + 0.5) * (length / float(n))
+            gx, gy = (mid, float(line)) if axis == 0 else (float(line), mid)
+            borders.append({"sprite": spr, "alliance": aname,
+                            "x": gx, "y": gy, "flip": axis == 1})
+
     # Carved realm stones at frontier corners (both an iso-x and iso-y run turn
     # there), thinned so they stay spread along the whole frontier.
     corner_flags: dict = {}
@@ -684,10 +698,29 @@ def main():
         step = len(items) / float(cap)
         return [items[int(i * step)] for i in range(cap)]
 
-    for (tx, ty) in thin(turn_corners, 5):
-        if any(abs(float(b["x"]) - tx) + abs(float(b["y"]) - ty) < 1.6 for b in borders if b["sprite"] == "border_stone_marker"):
+    # Pass 12: `border_*_corner` caps the continuous wall at every real turn.
+    for (tx, ty) in thin(turn_corners, 8):
+        oid = int(owner_tile[int(ty), int(tx)]) if (0 <= tx < W and 0 <= ty < H) else -1
+        aname = alliance_names[oid] if oid >= 0 else "Lions"
+        borders.append({"sprite": continuous_sprite.get(aname, "border_red_continuous").replace("continuous", "corner"),
+                        "alliance": aname, "x": float(tx), "y": float(ty), "flip": False})
+
+    # Pass 12 frontier set pieces: watchtowers / torches / stone emblems spaced
+    # along the frontier line so the border reads alive at a glance.
+    deco_cycle = ["border_watchtower", "border_torches", "border_stone_emblem"]
+    deco_i = 0
+    for axis, aid, a0, a1, line in runs:
+        length = float(a1 - a0)
+        if length < 2.4:
             continue
-        borders.append({"sprite": "border_stone_marker", "x": float(tx), "y": float(ty), "flip": False})
+        aname = alliance_names[aid]
+        n = max(1, int(round(length / 6.5)))
+        for ci in range(n):
+            mid = a0 + (ci + 0.5) * (length / float(n))
+            gx, gy = (mid, float(line)) if axis == 0 else (float(line), mid)
+            borders.append({"sprite": deco_cycle[deco_i % len(deco_cycle)], "alliance": aname,
+                            "x": gx, "y": gy, "flip": axis == 1})
+            deco_i += 1
 
     # Gates where a road crosses a frontier (at most two per alliance).
     gate_done: dict = {}
@@ -707,7 +740,7 @@ def main():
         # skip gates almost on top of an existing piece
         if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 0.9 and b["sprite"] != "border_alliance_plaque" for b in borders):
             continue
-        borders.append({"sprite": "border_gate", "x": gx, "y": gy, "flip": False})
+        borders.append({"sprite": "border_gate_flag", "x": gx, "y": gy, "flip": False})
         gate_done[aid] = gate_done.get(aid, 0) + 1
 
     out_img.save(OUT, optimize=True)

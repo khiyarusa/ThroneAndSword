@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Capture real motion evidence (animated GIF) from the running Godot client.
-# Usage: scripts/capture_motion.sh <out.gif> [shell|sim|gate] [frames=14]
+# Usage: scripts/capture_motion.sh <out.gif> [shell|sim|gate|map|city|march] [frames=14]
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_GIF="${1:?out gif path required}"
@@ -79,6 +79,20 @@ case "$MODE" in
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
     EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=royal_battle --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-wait-battle --motion-warmup=1)
+    ;;
+  march)
+    SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
+    if [ ! -x "$SERVER_BIN" ]; then (cd "$ROOT" && cargo build -q -p tns-server); fi
+    PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
+    DB_PATH="$(mktemp /tmp/tns_motion_XXXXXX.sqlite)"
+    "$SERVER_BIN" serve --bind="127.0.0.1:$PORT" --db="$DB_PATH" --tick-ms=350 > /tmp/tns_motion_server.log 2>&1 &
+    SERVER_PID=$!
+    for _ in $(seq 1 50); do
+      grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log 2>/dev/null && break
+      sleep 0.1
+    done
+    grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=royal_march --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-active=mahin --map-focus=mid --map-wait=0.8 --motion-warmup=1)
     ;;
   commanderslive)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"

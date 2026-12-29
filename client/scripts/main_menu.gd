@@ -241,6 +241,9 @@ var _battle_skill_seen: Dictionary = {}
 const CMD_TEMPLATES := ["ardeshir", "farrokh", "kianoush", "shapur", "mahin", "arash", "daryush", "kaveh"]
 var _khiyar_mode: bool = false
 var shell_plate = null
+var menu_calm_art = null
+var settings_corner_art = null
+var settings_bg_shader: ShaderMaterial
 var cmd_stage3d = null
 var cmd_stage_variant: int = -1
 var turntable_active: bool = false
@@ -301,7 +304,13 @@ var ally_bg_shader: ShaderMaterial
 var ally_title: Label
 var ally_subtitle: Label
 var ally_close_button: Button
-var ally_crest: TextureRect
+var ally_crest: Control
+var ally_crest_art = null
+var ally_hall_art: TextureRect
+var ally_diplo_title: Label
+var ally_diplo_label: Label
+var ally_members_scroll: ScrollContainer
+var ally_members_stage: Control
 var ally_name_label: Label
 var ally_tag_label: Label
 var ally_leader_label: Label
@@ -416,7 +425,7 @@ func _process(delta: float) -> void:
         if hp != null and hp.visible != hud_visible:
             hp.visible = hud_visible
     if CaptureFreeze.enabled:
-        for m in [living_shader, map_clouds_shader, city_clouds_shader, cmd_bg_shader, ally_bg_shader, court_bg_shader]:
+        for m in [living_shader, map_clouds_shader, city_clouds_shader, cmd_bg_shader, ally_bg_shader, court_bg_shader, settings_bg_shader]:
             if m != null:
                 (m as ShaderMaterial).set_shader_parameter("anim_time", CaptureFreeze.fixed_time)
     for sn in main_shell_nodes:
@@ -1485,6 +1494,17 @@ func _build_ui() -> void:
     living_layer.material = living_shader
     add_child(living_layer)
 
+    # Pass 12: calm royal menu plate behind the centre composition — Khiyar's
+    # delivered menu_bg_calm frame with the menu_corner_gold ornaments on its
+    # four corners, breathing slowly so the shell background never sits still.
+    if _khiyar_mode:
+        menu_calm_art = MenuCalmArt.new()
+        menu_calm_art.name = "MenuCalmPlate"
+        menu_calm_art.weak = KhiyarAssets.weak_for_tier(quality_tier)
+        menu_calm_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        menu_calm_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_child(menu_calm_art)
+
     # Golden aura behind the crest (gentle pulse)
     emblem_glow = TextureRect.new()
     emblem_glow.name = "EmblemGlow"
@@ -1863,6 +1883,8 @@ func _build_ui() -> void:
     _build_alliance_overlay()
     _build_court_overlay()
     main_shell_nodes = [backdrop, shell_bg, shell_shade, pattern, living_layer, emblem_glow, dust, banner_left, banner_right, torch_left, torch_right, caravan_a, caravan_b, top_margin, center, bottom_margin]
+    if menu_calm_art != null:
+        main_shell_nodes.push_front(menu_calm_art)
     _wire_button_motion(self)
 
     # Gentle emblem life (bob + glow pulse), weak-phone friendly tween
@@ -2255,6 +2277,12 @@ func _update_hud_copy() -> void:
 
 func _animate_motion(_delta: float) -> void:
     var t := _motion_time
+    if menu_calm_art != null:
+        menu_calm_art.t_ms = t
+        menu_calm_art.queue_redraw()
+    if settings_corner_art != null and settings_overlay != null and settings_overlay.visible:
+        settings_corner_art.t_ms = t
+        settings_corner_art.queue_redraw()
     if banner_left != null:
         banner_left.rotation = sin(t * 1.35) * 0.055 + sin(t * 2.9) * 0.018
         banner_left.scale = Vector2(1.0 + sin(t * 2.2) * 0.02, 1.0 - absf(sin(t * 2.2)) * 0.012)
@@ -2284,6 +2312,11 @@ func _animate_motion(_delta: float) -> void:
     if alliance_overlay != null and alliance_overlay.visible:
         if ally_crest != null:
             ally_crest.modulate.a = 0.88 + 0.12 * sin(t * 2.1)
+        if ally_crest_art != null:
+            ally_crest_art.t_ms = t
+            ally_crest_art.queue_redraw()
+        if ally_hall_art != null:
+            ally_hall_art.modulate.a = 0.26 + 0.08 * sin(t * 1.3)
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_portrait_glow != null:
             cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
@@ -2480,7 +2513,9 @@ class CmdRosterCard extends Control:
         var reg := KhiyarAssets.region_exact("commander_list_card_single", weak)
         if reg.size.x <= 0.0:
             return
-        var tint := Color(1.08, 1.05, 1.0, 1.0) if selected else Color(0.95, 0.94, 0.93, 1.0)
+        # Pass 12: bright list — the whole roster reads lit, the selected card
+        # still lifts clearly above the rest.
+        var tint := Color(1.16, 1.12, 1.04, 1.0) if selected else Color(1.08, 1.06, 1.01, 1.0)
         draw_texture_rect_region(tex, card, reg, tint)
         if portrait != null:
             var slot := Rect2(card.position.x + 0.050 * cw, card.position.y + 0.098 * ch, 0.462 * cw, 0.615 * ch)
@@ -2528,6 +2563,111 @@ class CmdEquipRowArt extends Control:
             return
         var h := size.x * (reg.size.y / reg.size.x)
         draw_texture_rect_region(tex, Rect2(0.0, (size.y - h) * 0.5, size.x, h), reg, Color(1.04, 1.02, 0.98, 1.0))
+
+
+class MenuCalmArt extends Control:
+    ## Pass 12: calm royal menu plate — Khiyar's delivered `menu_bg_calm` frame
+    ## behind the centre composition with the `menu_corner_gold` ornaments on
+    ## its four corners. Slow breathing keeps the background alive.
+
+    var weak: bool = true
+    var t_ms: float = 0.0
+    # When corner_target is set the plate is skipped and only the four gilded
+    # corners are drawn on that control's rect (settings panel frame).
+    var draw_plate: bool = true
+    var corner_target: Control = null
+
+    func _draw_corner(tex: Texture2D, src: Rect2, dest_pos: Vector2, dest_size: Vector2, flip_h: bool, flip_v: bool, tint: Color) -> void:
+        var cx := dest_pos.x + dest_size.x * 0.5
+        var cy := dest_pos.y + dest_size.y * 0.5
+        draw_set_transform(Vector2(cx, cy), 0.0, Vector2(-1.0 if flip_h else 1.0, -1.0 if flip_v else 1.0))
+        draw_texture_rect_region(tex, Rect2(-dest_size.x * 0.5, -dest_size.y * 0.5, dest_size.x, dest_size.y), src, tint)
+        draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 1.0))
+
+    func _draw() -> void:
+        var tex := KhiyarAssets.atlas_tex(weak)
+        if tex == null:
+            return
+        var bg_full := KhiyarAssets.region_exact("menu_bg_calm", weak)
+        if bg_full.size.x <= 0.0 or bg_full.size.y <= 0.0:
+            return
+        # The delivered sheet carries the painted plate in its middle band
+        # (rows 21.7%..97.5%); the margins above and below are empty.
+        var bg := Rect2(bg_full.position.x, bg_full.position.y + bg_full.size.y * 0.217, bg_full.size.x, bg_full.size.y * 0.758)
+        var w := size.x
+        var h := size.y
+        if w <= 8.0 or h <= 8.0:
+            return
+        var panel_w := minf(w * 0.46, 620.0)
+        var panel_h := panel_w * (bg.size.y / bg.size.x)
+        if panel_h > h - 120.0:
+            panel_h = h - 120.0
+            panel_w = panel_h * (bg.size.x / bg.size.y)
+        var px := (w - panel_w) * 0.5
+        var py := maxf((h - panel_h) * 0.5 + 16.0, 118.0)
+        if corner_target != null and is_instance_valid(corner_target):
+            var gr := corner_target.get_global_rect()
+            var o := get_global_rect().position
+            px = gr.position.x - o.x
+            py = gr.position.y - o.y
+            panel_w = gr.size.x
+            panel_h = gr.size.y
+        elif draw_plate:
+            var breathe := 0.86 + 0.05 * sin(t_ms * 0.9)
+            draw_texture_rect_region(tex, Rect2(px, py, panel_w, panel_h), bg, Color(1.0, 0.98, 0.94, breathe))
+        else:
+            # corners only, on the four corners of this control (settings frame)
+            px = 0.0
+            py = 0.0
+            panel_w = w
+            panel_h = h
+        var cg := KhiyarAssets.region_exact("menu_corner_gold", weak)
+        if cg.size.x > 0.0 and cg.size.y > 0.0:
+            # the delivered sheet carries a spare left strip; the corner ornament
+            # sits in its right ~78% and is already oriented as a top-right corner.
+            var src := Rect2(cg.position.x + cg.size.x * 0.22, cg.position.y, cg.size.x * 0.78, cg.size.y)
+            var cw := minf(panel_w * 0.24, 176.0)
+            var chh := cw * (src.size.y / src.size.x)
+            var pulse := 0.90 + 0.10 * sin(t_ms * 1.6)
+            var tint := Color(1.0, 0.98, 0.92, pulse)
+            _draw_corner(tex, src, Vector2(px + panel_w - cw, py), Vector2(cw, chh), false, false, tint)
+            _draw_corner(tex, src, Vector2(px, py), Vector2(cw, chh), true, false, tint)
+            _draw_corner(tex, src, Vector2(px + panel_w - cw, py + panel_h - chh), Vector2(cw, chh), false, true, tint)
+            _draw_corner(tex, src, Vector2(px, py + panel_h - chh), Vector2(cw, chh), true, true, tint)
+
+
+class AllyCrestArt extends Control:
+    ## Pass 12: Khiyar's delivered alliance card frame (`alliance_member_frame`)
+    ## with the royal flag emblem (`alliance_flag_emblem`) seated in its opening
+    ## — the alliance panel header crest. One canvas item, atlas-batched draws.
+
+    var weak: bool = true
+    var t_ms: float = 0.0
+
+    func _draw() -> void:
+        var tex := KhiyarAssets.atlas_tex(weak)
+        if tex == null:
+            return
+        var fr := KhiyarAssets.region_exact("alliance_member_frame", weak)
+        var fl := KhiyarAssets.region_exact("alliance_flag_emblem", weak)
+        var w := size.x
+        var h := size.y
+        if w <= 8.0 or h <= 8.0 or fr.size.x <= 0.0 or fl.size.x <= 0.0:
+            return
+        # Emblem fitted inside the frame's opening (delivered fractions).
+        var ox := 0.105 * w
+        var oy := 0.150 * h
+        var ow := 0.790 * w
+        var oh := 0.720 * h
+        var fl_aspect := fl.size.x / fl.size.y
+        var ew := ow
+        var eh := ew / fl_aspect
+        if eh > oh:
+            eh = oh
+            ew = eh * fl_aspect
+        var sway := 1.4 * sin(t_ms * 1.7)
+        draw_texture_rect_region(tex, Rect2(ox + (ow - ew) * 0.5 + sway, oy + (oh - eh) * 0.5, ew, eh), fl, Color(1.0, 0.98, 0.94, 0.98))
+        draw_texture_rect_region(tex, Rect2(0, 0, w, h), fr, Color(1.04, 1.02, 0.98, 1.0))
 
 
 class CmdHeroArt extends Control:
@@ -2597,9 +2737,31 @@ class CmdHeroArt extends Control:
         # (CmdHeroArt and hero_col share the panel content rect).
         var org := col.position - position
         var cw := col.size.x
+        # Pass 12: Khiyar's delivered `commander_card_full` backs the whole hero
+        # column as one unclipped royal card (crest arch, portrait opening and
+        # framed foot). The delivered file also carries a spare side strip on
+        # its right, so only the card body (left 74.1% of the sprite) is drawn.
+        var card_drawn := false
+        if KhiyarAssets.has_atlas_sprite("commander_card_full", weak):
+            var ctx_a := _atlas()
+            var creg := KhiyarAssets.region_exact("commander_card_full", weak)
+            if ctx_a != null and creg.size.x > 4.0 and creg.size.y > 4.0 and cw > 8.0:
+                var src := Rect2(creg.position.x, creg.position.y, creg.size.x * 0.741, creg.size.y)
+                var card_aspect := src.size.x / src.size.y
+                var card_h := col.size.y - 2.0
+                var card_w := card_h * card_aspect
+                if card_w > cw - 2.0:
+                    card_w = cw - 2.0
+                    card_h = card_w / card_aspect
+                var cr := Rect2(org.x + (cw - card_w) * 0.5, org.y + (col.size.y - card_h) * 0.5, card_w, card_h)
+                var br := 0.94 + 0.06 * sin(t_ms * 1.3)
+                draw_texture_rect_region(ctx_a, cr, src, Color(br, br, 1.0, 0.98))
+                card_drawn = true
         # 1. Info backdrop: Khiyar's commander_panel_bg dark damask field fills
         # the whole block under the portrait so no dark void remains (pass 09).
-        if frame_node != null and is_instance_valid(frame_node):
+        # Pass 12: when the full card is drawn it already carries that dark
+        # interior, so the damask slab is skipped (no double backing).
+        if not card_drawn and frame_node != null and is_instance_valid(frame_node):
             var info_y := org.y + frame_node.position.y + frame_node.size.y + 2.0
             var ph := org.y + col.size.y - info_y
             if ph > 10.0:
@@ -2748,6 +2910,32 @@ func _build_settings_overlay() -> void:
     dim.color = Color(0.01, 0.02, 0.04, 0.72)
     dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     settings_overlay.add_child(dim)
+
+    # Pass 12: continuous background motion on the settings screen too — the
+    # royal living shader keeps drifting clouds and gold dust behind the panel.
+    var s_live := ColorRect.new()
+    s_live.name = "SettingsLiving"
+    s_live.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    s_live.color = Color.WHITE
+    s_live.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    settings_bg_shader = ShaderMaterial.new()
+    settings_bg_shader.shader = load("res://assets/theme/royal_living.gdshader")
+    settings_bg_shader.set_shader_parameter("quality", 0)
+    settings_bg_shader.set_shader_parameter("intensity", 0.85)
+    s_live.material = settings_bg_shader
+    settings_overlay.add_child(s_live)
+
+    # Pass 12: Khiyar's delivered golden corner ornaments frame the settings
+    # screen (calm royal corners on the dimmed backdrop, above the living
+    # shader, behind the panel).
+    if _khiyar_mode:
+        settings_corner_art = MenuCalmArt.new()
+        settings_corner_art.name = "SettingsCornerArt"
+        settings_corner_art.weak = KhiyarAssets.weak_for_tier(quality_tier)
+        settings_corner_art.draw_plate = false
+        settings_corner_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        settings_corner_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        settings_overlay.add_child(settings_corner_art)
 
     var center := CenterContainer.new()
     center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4899,7 +5087,8 @@ func _build_commanders_overlay() -> void:
     hero_col.add_child(name_row)
     cmd_name_label = Label.new()
     cmd_name_label.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_name_label.add_theme_font_size_override("font_size", 24)
+    # Pass 12: larger readable name on the full commander card.
+    cmd_name_label.add_theme_font_size_override("font_size", 28)
     cmd_name_label.clip_text = true
     cmd_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     cmd_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4965,15 +5154,15 @@ func _build_commanders_overlay() -> void:
     hero_col.add_child(stat_cards)
     cmd_points_label = Label.new()
     cmd_points_label.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_points_label.add_theme_font_size_override("font_size", 15)
+    cmd_points_label.add_theme_font_size_override("font_size", 17)
     stat_cards.add_child(cmd_points_label)
     cmd_level_value = Label.new()
     cmd_level_value.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_level_value.add_theme_font_size_override("font_size", 17)
+    cmd_level_value.add_theme_font_size_override("font_size", 19)
     stat_cards.add_child(cmd_level_value)
     cmd_power_value = Label.new()
     cmd_power_value.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_power_value.add_theme_font_size_override("font_size", 17)
+    cmd_power_value.add_theme_font_size_override("font_size", 19)
     stat_cards.add_child(cmd_power_value)
     cmd_art_row = Control.new()
     cmd_art_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6082,12 +6271,24 @@ func _build_alliance_overlay() -> void:
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 12)
     lcol.add_child(head)
-    ally_crest = TextureRect.new()
-    ally_crest.texture = load("res://assets/theme/alliance_crest.svg")
-    ally_crest.custom_minimum_size = Vector2(86, 104)
-    ally_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-    ally_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-    head.add_child(ally_crest)
+    var crest_weak := KhiyarAssets.weak_for_tier(quality_tier)
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("alliance_member_frame", crest_weak) and KhiyarAssets.has_atlas_sprite("alliance_flag_emblem", crest_weak):
+        # Pass 12: the delivered alliance card frame with the royal flag emblem
+        # seated in its opening replaces the flat crest icon.
+        ally_crest_art = AllyCrestArt.new()
+        ally_crest_art.weak = crest_weak
+        ally_crest_art.custom_minimum_size = Vector2(104, 150)
+        ally_crest_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        ally_crest_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        head.add_child(ally_crest_art)
+        ally_crest = ally_crest_art
+    else:
+        ally_crest = TextureRect.new()
+        ally_crest.texture = load("res://assets/theme/alliance_crest.svg")
+        ally_crest.custom_minimum_size = Vector2(86, 104)
+        ally_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ally_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        head.add_child(ally_crest)
     var hcol := VBoxContainer.new()
     hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     hcol.add_theme_constant_override("separation", 1)
@@ -6113,28 +6314,29 @@ func _build_alliance_overlay() -> void:
     ally_members_title.add_theme_color_override("font_color", _color("gold_500"))
     ally_members_title.add_theme_font_size_override("font_size", 15)
     lcol.add_child(ally_members_title)
+    # Pass 12: the member list scrolls inside a bounded stage (same pattern as
+    # the commander roster) so the hint and the create / join / leave controls
+    # always stay on screen and the column fills its panel instead of pushing
+    # those controls below the fold (no dark empty bottom).
+    ally_members_stage = Control.new()
+    ally_members_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    ally_members_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ally_members_stage.custom_minimum_size = Vector2(0, 132)
+    lcol.add_child(ally_members_stage)
+    ally_members_scroll = ScrollContainer.new()
+    ally_members_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    ally_members_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    ally_members_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    ally_members_stage.add_child(ally_members_scroll)
     ally_members_box = VBoxContainer.new()
+    ally_members_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     ally_members_box.add_theme_constant_override("separation", 4)
-    lcol.add_child(ally_members_box)
+    ally_members_scroll.add_child(ally_members_box)
     ally_hint = Label.new()
     ally_hint.add_theme_color_override("font_color", _color("text_muted"))
     ally_hint.add_theme_font_size_override("font_size", 11)
     ally_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     lcol.add_child(ally_hint)
-    var grow := CenterContainer.new()
-    grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    lcol.add_child(grow)
-    if _khiyar_mode:
-        var crown_tex := KhiyarAssets.texture("crown", KhiyarAssets.weak_for_tier(quality_tier))
-        if crown_tex != null:
-            var cr := TextureRect.new()
-            cr.texture = crown_tex
-            cr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            cr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            cr.custom_minimum_size = Vector2(118, 92)
-            cr.modulate = Color(1.0, 0.92, 0.78, 0.22)
-            cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            grow.add_child(cr)
     ally_create_row = HBoxContainer.new()
     ally_create_row.add_theme_constant_override("separation", 6)
     lcol.add_child(ally_create_row)
@@ -6169,29 +6371,40 @@ func _build_alliance_overlay() -> void:
     mid_panel.add_theme_stylebox_override("panel", _map_hud_style())
     body.add_child(mid_panel)
     var mcol := VBoxContainer.new()
-    mcol.add_theme_constant_override("separation", 5)
+    mcol.add_theme_constant_override("separation", 4)
     mid_panel.add_child(mcol)
+    var treas_row := HBoxContainer.new()
+    treas_row.add_theme_constant_override("separation", 6)
+    mcol.add_child(treas_row)
+    if _khiyar_mode:
+        # Pass 12: delivered alliance chest beside the merit treasury line.
+        var chest_icon := _khiyar_icon("alliance_chest", 28.0)
+        if chest_icon != null:
+            treas_row.add_child(chest_icon)
     ally_treasury_label = Label.new()
     ally_treasury_label.add_theme_color_override("font_color", _color("gold_400"))
     ally_treasury_label.add_theme_font_size_override("font_size", 13)
     ally_treasury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    mcol.add_child(ally_treasury_label)
+    ally_treasury_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    treas_row.add_child(ally_treasury_label)
     ally_donate_button = Button.new()
-    ally_donate_button.custom_minimum_size = Vector2(0, 32)
+    ally_donate_button.custom_minimum_size = Vector2(0, 30)
     ally_donate_button.focus_mode = Control.FOCUS_NONE
     ally_donate_button.add_theme_font_size_override("font_size", 12)
     ally_donate_button.pressed.connect(_on_ally_donate_pressed)
     mcol.add_child(ally_donate_button)
     ally_tech_title = Label.new()
     ally_tech_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_tech_title.add_theme_font_size_override("font_size", 14)
+    ally_tech_title.add_theme_font_size_override("font_size", 13)
     mcol.add_child(ally_tech_title)
     ally_tech_box = VBoxContainer.new()
     ally_tech_box.add_theme_constant_override("separation", 4)
     mcol.add_child(ally_tech_box)
     for idx in 4:
         var trow := PanelContainer.new()
-        trow.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+        # Pass 12: compact card padding keeps the whole management column inside
+        # the 720p panel (treasury, tech, help, territory, diplomacy, flag).
+        trow.add_theme_stylebox_override("panel", _compact_panel_style(_color("gold_700")))
         ally_tech_box.add_child(trow)
         var th := HBoxContainer.new()
         th.add_theme_constant_override("separation", 6)
@@ -6202,7 +6415,7 @@ func _build_alliance_overlay() -> void:
         tl.add_theme_font_size_override("font_size", 12)
         th.add_child(tl)
         var tbtn := Button.new()
-        tbtn.custom_minimum_size = Vector2(96, 28)
+        tbtn.custom_minimum_size = Vector2(96, 26)
         tbtn.focus_mode = Control.FOCUS_NONE
         tbtn.add_theme_font_size_override("font_size", 10)
         tbtn.pressed.connect(_on_ally_tech_pressed.bind(idx))
@@ -6211,28 +6424,61 @@ func _build_alliance_overlay() -> void:
         ally_tech_buttons.append(tbtn)
     ally_help_title = Label.new()
     ally_help_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_help_title.add_theme_font_size_override("font_size", 14)
+    ally_help_title.add_theme_font_size_override("font_size", 13)
     mcol.add_child(ally_help_title)
     ally_help_box = VBoxContainer.new()
     ally_help_box.add_theme_constant_override("separation", 4)
     mcol.add_child(ally_help_box)
+    # Pass 12: the delivered territory scroll sits beside the flags / realm-law
+    # block so the territory section reads as a real parchment map panel.
+    var terr_row := HBoxContainer.new()
+    terr_row.add_theme_constant_override("separation", 6)
+    mcol.add_child(terr_row)
+    if _khiyar_mode:
+        var tmap_icon := _khiyar_icon("alliance_territory_map", 46.0)
+        if tmap_icon != null:
+            tmap_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+            terr_row.add_child(tmap_icon)
+    var terr_col := VBoxContainer.new()
+    terr_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    terr_col.add_theme_constant_override("separation", 1)
+    terr_row.add_child(terr_col)
     ally_flag_title = Label.new()
     ally_flag_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_flag_title.add_theme_font_size_override("font_size", 14)
-    mcol.add_child(ally_flag_title)
+    ally_flag_title.add_theme_font_size_override("font_size", 13)
+    terr_col.add_child(ally_flag_title)
     ally_flag_label = Label.new()
     ally_flag_label.add_theme_color_override("font_color", _color("sandstone_400"))
     ally_flag_label.add_theme_font_size_override("font_size", 12)
     ally_flag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    mcol.add_child(ally_flag_label)
+    terr_col.add_child(ally_flag_label)
     ally_law_label = Label.new()
     ally_law_label.name = "AllyLawLabel"
     ally_law_label.add_theme_color_override("font_color", _color("gold_500"))
-    ally_law_label.add_theme_font_size_override("font_size", 11)
+    ally_law_label.add_theme_font_size_override("font_size", 10)
     ally_law_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    mcol.add_child(ally_law_label)
+    terr_col.add_child(ally_law_label)
+    # Pass 12: diplomacy block with the delivered handshake shield.
+    ally_diplo_title = Label.new()
+    ally_diplo_title.add_theme_color_override("font_color", _color("gold_500"))
+    ally_diplo_title.add_theme_font_size_override("font_size", 13)
+    mcol.add_child(ally_diplo_title)
+    var diplo_row := HBoxContainer.new()
+    diplo_row.add_theme_constant_override("separation", 6)
+    mcol.add_child(diplo_row)
+    if _khiyar_mode:
+        var shield_icon := _khiyar_icon("diplomacy_shield", 32.0)
+        if shield_icon != null:
+            shield_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+            diplo_row.add_child(shield_icon)
+    ally_diplo_label = Label.new()
+    ally_diplo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ally_diplo_label.add_theme_color_override("font_color", _color("sandstone_400"))
+    ally_diplo_label.add_theme_font_size_override("font_size", 11)
+    ally_diplo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    diplo_row.add_child(ally_diplo_label)
     ally_flag_button = Button.new()
-    ally_flag_button.custom_minimum_size = Vector2(0, 34)
+    ally_flag_button.custom_minimum_size = Vector2(0, 32)
     ally_flag_button.focus_mode = Control.FOCUS_NONE
     ally_flag_button.add_theme_font_size_override("font_size", 12)
     ally_flag_button.pressed.connect(_on_ally_flag_pressed)
@@ -6258,11 +6504,35 @@ func _build_alliance_overlay() -> void:
     ally_tab_alliance.focus_mode = Control.FOCUS_NONE
     ally_tab_alliance.pressed.connect(_on_ally_tab.bind("alliance"))
     tabs.add_child(ally_tab_alliance)
+    if _khiyar_mode:
+        # Pass 12: delivered festival banner crowns the chat tabs.
+        var fest_icon := _khiyar_icon("alliance_festival_banner", 40.0)
+        if fest_icon != null:
+            var tab_spacer := Control.new()
+            tab_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            tab_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            tabs.add_child(tab_spacer)
+            tabs.add_child(fest_icon)
     var chat_stage := Control.new()
     chat_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
     chat_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rcol.add_child(chat_stage)
     if _khiyar_mode:
+        # Pass 12: the delivered alliance hall fills the quiet chat area as a
+        # large living painting, then the banner watermark sits over it, so the
+        # column never reads as a dark empty box between messages.
+        var hall_tex := KhiyarAssets.texture("alliance_hall_large", KhiyarAssets.weak_for_tier(quality_tier))
+        if hall_tex != null:
+            ally_hall_art = TextureRect.new()
+            ally_hall_art.texture = hall_tex
+            ally_hall_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+            ally_hall_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+            ally_hall_art.modulate = Color(1.0, 0.98, 0.94, 0.30)
+            ally_hall_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+            ally_hall_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+            ally_hall_art.offset_top = 6.0
+            ally_hall_art.offset_bottom = -6.0
+            chat_stage.add_child(ally_hall_art)
         # Faded Khiyar royal banner watermark fills the quiet scroll area so the
         # chat column never reads as an empty dark box between messages.
         var wm := KhiyarAssets.texture("banner", KhiyarAssets.weak_for_tier(quality_tier))
@@ -6391,6 +6661,14 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
             var hl := HBoxContainer.new()
             hl.add_theme_constant_override("separation", 8)
             row.add_child(hl)
+            if _khiyar_mode:
+                # Pass 12: delivered rank badge per member (leader gold, officer
+                # steel, member bronze) so ranks read at a glance.
+                var rb := _khiyar_icon("alliance_rank_badge", 22.0)
+                if rb != null:
+                    var role_key := str(m.get("role", "member"))
+                    rb.modulate = Color(1.0, 0.96, 0.84, 1.0) if role_key == "leader" else (Color(0.88, 0.92, 1.0, 0.96) if role_key == "officer" else Color(0.74, 0.70, 0.64, 0.88))
+                    hl.add_child(rb)
             var nl := Label.new()
             nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             nl.text = _loc_text(str(m.get("name", "")))
@@ -6538,7 +6816,7 @@ func _refresh_ally_management() -> void:
             if not req is Dictionary:
                 continue
             var row := PanelContainer.new()
-            row.add_theme_stylebox_override("panel", _small_panel_style(_color("gold_700")))
+            row.add_theme_stylebox_override("panel", _compact_panel_style(_color("gold_700")))
             ally_help_box.add_child(row)
             var hl := HBoxContainer.new()
             hl.add_theme_constant_override("separation", 6)
@@ -6547,7 +6825,11 @@ func _refresh_ally_management() -> void:
             rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             rl.add_theme_color_override("font_color", _color("parchment_200"))
             rl.add_theme_font_size_override("font_size", 11)
-            rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            # Pass 12: a single clipped line — an auto-wrapping label reports a
+            # huge minimum height at unknown width and pushes the column past
+            # the bottom of the screen.
+            rl.clip_text = true
+            rl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
             var kk := str(req.get("kind", "build"))
             rl.text = "%s • %s • %s/%s" % [
                 _loc_text(str(req.get("player_name", ""))),
@@ -6569,9 +6851,26 @@ func _refresh_ally_management() -> void:
     ally_flag_title.text = t("ally.flag_title")
     ally_flag_label.text = "%s: %s / %s" % [t("ally.flags_count"), _fmt_int(int(mine.get("flag_count", 0)) if joined else 0), _fmt_int(6)]
     if ally_law_label != null:
-        ally_law_label.text = t("ally.territory_law")
+        ally_law_label.text = t("ally.territory_law_short")
     ally_flag_button.text = t("ally.flag_plant")
     ally_flag_button.disabled = not joined or _gate_token == ""
+    # Pass 12: diplomacy block — every other kingdom power with its current
+    # stance. No treaty exists on the server yet, so each reads Neutral and
+    # PROGRESS lists the treaty intents as still partial.
+    if ally_diplo_title != null:
+        ally_diplo_title.text = t("ally.diplomacy_title")
+    if ally_diplo_label != null:
+        var lines: Array = []
+        var own_id := _my_alliance_id()
+        for a in sim_data.get("alliances", []):
+            if a is Dictionary:
+                if int(a.get("id", 0)) == own_id:
+                    continue
+                var atag := str(a.get("tag", ""))
+                lines.append("%s [%s] · %s" % [_loc_text(str(a.get("name", ""))), atag, t("ally.diplomacy_neutral")])
+                if lines.size() >= 2:
+                    break
+        ally_diplo_label.text = "\n".join(lines) if not lines.is_empty() else t("ally.diplomacy_empty")
     for tb in ally_tech_buttons:
         var btn2: Button = tb
         btn2.text = btn2.text
@@ -6644,6 +6943,8 @@ func _apply_alliance_copy() -> void:
     ally_close_button.text = t("shell.close")
     ally_members_title.text = t("ally.members_title")
     ally_hint.text = t("ally.hint")
+    if ally_diplo_title != null:
+        ally_diplo_title.text = t("ally.diplomacy_title")
     ally_create_name.placeholder_text = t("ally.name_placeholder")
     ally_create_tag.placeholder_text = t("ally.tag_placeholder")
     ally_create_button.text = t("ally.create")

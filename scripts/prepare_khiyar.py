@@ -141,6 +141,22 @@ ATLAS_WEAK_ONLY = [
     "river_boat_waves", "mountain_mist", "forest_dense", "volcano_distant",
     "war_drum", "command_trumpet", "court_lute", "fireworks_gold", "coin_rain",
     "victory_light_ring", "crown_glowing", "music_note_gold",
+    # pass 12 pack (AGENT-SIGNAL v13, commit bd11cce): continuous alliance
+    # borders, solid march, ordered columns, light battle FX, living city /
+    # outside-wall pieces, full commander card + alliance panel pieces.
+    "border_red_continuous", "border_blue_continuous",
+    "border_red_corner", "border_blue_corner", "border_gate_flag",
+    "border_watchtower", "border_stone_emblem", "border_torches",
+    "commander_solid_crimson", "commander_solid_turquoise",
+    "column_cavalry_ordered", "column_archers_ordered", "column_infantry_ordered",
+    "fx_smoke_light", "fx_march_dust_light", "fx_sword_clash",
+    "city_name_plate_tiny", "city_street_crowd", "city_garden_trees",
+    "farm_outside_wall", "road_caravan_outside",
+    "commander_card_full",
+    "alliance_hall_large", "alliance_flag_emblem", "alliance_member_frame",
+    "alliance_rank_badge", "alliance_chest", "alliance_territory_map",
+    "diplomacy_shield", "alliance_festival_banner",
+    "menu_bg_calm", "menu_corner_gold",
 ]
 
 ATLAS_NAMES = [

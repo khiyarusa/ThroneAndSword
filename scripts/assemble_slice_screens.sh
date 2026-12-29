@@ -17,6 +17,7 @@ cp "$ROOT/screenshots/stage-02/motion/living_shell.gif" "$OUT/motion/living_shel
 cp "$ROOT/screenshots/stage-02/motion/living_chronicle.gif" "$OUT/motion/living_chronicle.gif"
 cp "$ROOT/screenshots/stage-02/motion/live_gate.gif" "$OUT/motion/live_gate.gif"
 cp "$ROOT/screenshots/stage-03/motion/living_map.gif" "$OUT/motion/living_map.gif"
+cp "$ROOT/screenshots/stage-03/motion/living_march.gif" "$OUT/motion/living_march.gif"
 cp "$ROOT/screenshots/stage-04/motion/living_city.gif" "$OUT/motion/living_city.gif"
 cp "$ROOT/screenshots/stage-05/motion/living_economy.gif" "$OUT/motion/living_economy.gif"
 cp "$ROOT/screenshots/stage-06/motion/living_commanders.gif" "$OUT/motion/living_commanders.gif"

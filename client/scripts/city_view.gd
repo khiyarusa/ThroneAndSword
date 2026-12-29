@@ -720,16 +720,17 @@ func _build_khiyar_layout() -> void:
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
     # Anchors below are the pass-07 spread, pulled into the walled city (k=0.68).
     var life_list: Array = [
-        # pass 11 liveliness pack (city_alive): clock tower, fountain spray,
-        # windmill, forge smoke, flags in wind, market lights, lit street lamps.
-        ["life_alive_clock", "clock_tower", 6.80, 5.30, 0.40],
-        ["life_alive_fountain", "fountain_spray", 5.62, 5.85, 0.30],
-        ["life_alive_windmill", "windmill_turning", 2.70, 12.05, 0.40],
-        ["life_alive_forge", "forge_smoke", 8.25, 3.10, 0.34],
-        ["life_alive_flags", "city_flags_wind", 6.15, 9.30, 0.32],
-        ["life_alive_market", "market_crowd_lights", 2.10, 8.95, 0.36],
-        ["life_alive_lamps_a", "street_lamps_lit", 4.25, 10.55, 0.34],
-        ["life_alive_lamps_b", "street_lamps_lit", 10.65, 4.95, 0.32],
+        # pass 12: delivered living street crowd + garden trees inside the walls,
+        # plus the countryside farm and road caravan outside the wall.
+        ["life_crowd_a", "city_street_crowd", 2.60, 7.45, 0.42],
+        ["life_crowd_b", "city_street_crowd", 7.95, 6.35, 0.42],
+        ["life_crowd_c", "city_street_crowd", 6.45, 9.35, 0.40],
+        ["life_garden_a", "city_garden_trees", 4.35, 3.10, 0.34],
+        ["life_garden_b", "city_garden_trees", 7.65, 2.75, 0.34],
+        ["life_farm_a", "farm_outside_wall", 1.70, 10.90, 0.44],
+        ["life_farm_b", "farm_outside_wall", 8.35, 11.25, 0.42],
+        ["life_caravan_a", "road_caravan_outside", 3.35, 12.25, 0.42],
+        ["life_caravan_b", "road_caravan_outside", 6.05, 12.55, 0.40],
         # pass 09: central plaza crowd sprite carries the fountain + citizens
         ["life_statue_a", "lion_statue", 4.35, 6.35, 0.26],
         ["life_statue_b", "lion_statue", 7.35, 4.75, 0.24],
@@ -1503,10 +1504,16 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     var has_badge := bool(lay.get("badge", false))
     var col := Color(1.0, 0.92, 0.58, 1.0) if highlight else Color(0.99, 0.95, 0.85, 1.0)
     var f2 := semi_font if semi_font != null else ui_font
-    # tight soft backing sized exactly to the name — reads as a ground caption,
-    # never a plate over the roof
-    var bw := rect.size.x - (17.0 if has_badge else 0.0)
-    draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, bw, rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
+    # Pass 12: the delivered small name plate (`city_name_plate_tiny`, a cool
+    # blue plaque with a gold frame) replaces the plain dark caption backing so
+    # the name reads on a real plate; the pass-10 dark strip stays a fallback.
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("city_name_plate_tiny", _khiyar_weak):
+        var pns := KhiyarAssets.natural_size("city_name_plate_tiny", _khiyar_weak)
+        var pw := rect.size.x + 14.0
+        var psz := pns * (pw / maxf(1.0, pns.x))
+        KhiyarAssets.draw_sprite(self, "city_name_plate_tiny", Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + rect.size.y * 0.5), pw, _khiyar_weak, false, Color(1.0, 0.98, 0.94, 0.96), Vector2(0.5, 0.5))
+    else:
+        draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (17.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
     draw_string(f2, Vector2(rect.position.x + 3.0, rect.position.y + rect.size.y - 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, col)
     if has_badge:
         # compact circular level badge beside the name
