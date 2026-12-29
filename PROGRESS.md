@@ -796,6 +796,6 @@ Scope (AGENT-SIGNAL v18, Pass 14 — the two-pass engine-decision pass; stage 10
 | commit / CI | pending — source + evidence commit pushed, CI run to fill |
 
 #### Pass 14 evidence commit
-- Source + evidence commit: pending
-- CI run: pending
+- Source + evidence commit: `cfa93e2` (Pass 14: RoK-exact city HUD / map HUD / commander / alliance rebuilt, `HudPaint` draw-budget consolidation, 10 locale keys, evidence pack `screenshots/khiyar-pass-14/` 26 PNGs + 10 GIFs, 22 refreshed goldens, weak perf docs)
+- CI run: [52504035913 — success](https://github.com/khiyarusa/ThroneAndSword/actions/runs/52504035913) (Rust + Godot jobs green: shell test, locale parity 568, playtests 02/05/06/07/08/09 + parity, captures, GIFs, perf gate, goldens, stage-09 assemble)
 - Polling origin/main every 2 minutes for `docs/AGENT-SIGNAL.md` version > 18 (per POLL PROTOCOL; stage 10+ stays frozen, gate CLOSED).
