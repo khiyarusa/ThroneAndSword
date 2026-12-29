@@ -93,6 +93,8 @@ grep "KHIYAR_CAPTURE_DONE" "$WORK/player_weak.log" || echo "weak profile capture
 mkdir -p "$OUT/motion" "$(dirname "$PERF_OUT")"
 cp "$WORK"/en/*.png "$OUT/" 2>/dev/null || true
 cp "$WORK"/fa/*.png "$OUT/" 2>/dev/null || true
+python3 "$ROOT/scripts/unity_frames_to_gif.py" "$WORK/en/frames_menu" "$OUT/motion/en_menu_orbit.gif"
+python3 "$ROOT/scripts/unity_frames_to_gif.py" "$WORK/fa/frames_menu" "$OUT/motion/fa_menu_orbit.gif"
 python3 "$ROOT/scripts/unity_frames_to_gif.py" "$WORK/en/frames_city" "$OUT/motion/en_city_life.gif"
 python3 "$ROOT/scripts/unity_frames_to_gif.py" "$WORK/fa/frames_city" "$OUT/motion/fa_city_life.gif"
 python3 "$ROOT/scripts/unity_frames_to_gif.py" "$WORK/en/frames_map" "$OUT/motion/en_map_march.gif"

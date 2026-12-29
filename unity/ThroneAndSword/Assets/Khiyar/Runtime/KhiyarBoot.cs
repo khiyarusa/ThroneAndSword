@@ -38,6 +38,10 @@ namespace Khiyar
         readonly List<float> _frameMs = new List<float>(600);
 
         public static bool WeakProfile { get; private set; }
+        public static string LanguageOverride = "";
+        public static bool StartInMenu;
+        public bool InMenu { get; private set; }
+        KhiyarMenuPanel _menu;
 
         /// <summary>Weak-phone / strong-desktop render profile (budget: 60 fps weak phone).</summary>
         public static void ApplyQuality(string quality)
@@ -76,7 +80,7 @@ namespace Khiyar
             Application.targetFrameRate = 60;
             QualitySettings.vSyncCount = 0;
             var args = Environment.GetCommandLineArgs();
-            Language = Arg(args, "-khiyarLang", "en");
+            Language = string.IsNullOrEmpty(LanguageOverride) ? Arg(args, "-khiyarLang", "en") : LanguageOverride;
             ApplyQuality(Arg(args, "-khiyarQuality", "high"));
             string screen = Arg(args, "-khiyarScreen", "city");
             ServerAddress = Arg(args, "-khiyarServer", "");
@@ -111,11 +115,54 @@ namespace Khiyar
 
             if (!string.IsNullOrEmpty(ServerAddress))
                 StartCoroutine(ConnectServer());
+            var menuGo = new GameObject("MenuOverlay");
+            menuGo.transform.SetParent(transform, false);
+            _menu = menuGo.AddComponent<KhiyarMenuPanel>();
+            _menu.Build(this);
+            bool hasScreenArg = Array.IndexOf(args, "-khiyarScreen") >= 0;
+            if (string.IsNullOrEmpty(CaptureDir) && (StartInMenu || !hasScreenArg || screen == "menu"))
+                OpenMenu();
+            else
+                _menu.SetVisible(false);
+
             if (!string.IsNullOrEmpty(CaptureDir))
             {
                 var capture = gameObject.AddComponent<KhiyarCapture>();
                 capture.Begin(CaptureDir, this);
             }
+        }
+
+        /// <summary>Living animated title menu over the orbiting 3D city.</summary>
+        public void OpenMenu()
+        {
+            InMenu = true;
+            StartInMenu = false;
+            if (City != null && !City.gameObject.activeSelf) City.gameObject.SetActive(true);
+            if (Map != null && Map.gameObject.activeSelf) Map.gameObject.SetActive(false);
+            if (Hud != null) Hud.SetMenuMode(true);
+            if (_menu != null) _menu.SetVisible(true);
+            KhiyarAudio.PlayMusic("music_menu");
+        }
+
+        public void LeaveMenu(KhiyarHud.ScreenKind kind)
+        {
+            InMenu = false;
+            if (_menu != null) _menu.SetVisible(false);
+            if (Hud != null) Hud.SetMenuMode(false);
+            ShowScreen(kind);
+        }
+
+        public void ToggleQualityProfile()
+        {
+            ApplyQuality(WeakProfile ? "high" : "weak");
+            if (Hud != null) Hud.SetStatus(KhiyarLocale.T(WeakProfile ? "shell.quality_weak" : "shell.quality_balanced"));
+        }
+
+        public void ReloadWithLanguage(string lang)
+        {
+            LanguageOverride = lang;
+            StartInMenu = true;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
         public void ShowScreen(KhiyarHud.ScreenKind kind)
@@ -662,7 +709,8 @@ namespace Khiyar
             if (Api != null) PollServer();
             KhiyarCourtPanel.TickTimers(Time.deltaTime);
 
-            // screen shortcuts (interactive play)
+            // screen shortcuts (interactive play, not while the title menu owns the screen)
+            if (InMenu) return;
             if (Input.GetKeyDown(KeyCode.Alpha1)) ShowScreen(KhiyarHud.ScreenKind.City);
             if (Input.GetKeyDown(KeyCode.Alpha2)) ShowScreen(KhiyarHud.ScreenKind.Map);
             if (Input.GetKeyDown(KeyCode.Alpha3)) ShowScreen(KhiyarHud.ScreenKind.Commander);

@@ -301,6 +301,13 @@ namespace Khiyar
             if (_statusText != null) KhiyarUi.SetText(_statusText, message);
         }
 
+        public void SetMenuMode(bool menu)
+        {
+            if (_hudRoot != null)
+                _hudRoot.SetActive(!menu && (Current == ScreenKind.City || Current == ScreenKind.Map));
+            if (menu) KhiyarPanels.HideAll();
+        }
+
         public void ClosePanels()
         {
             KhiyarAudio.Play("sfx_panel_close");

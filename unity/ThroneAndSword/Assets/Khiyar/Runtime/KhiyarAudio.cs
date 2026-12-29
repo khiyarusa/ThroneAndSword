@@ -10,6 +10,7 @@ namespace Khiyar
         static AudioSource _music;
         static AudioSource _sfx;
         static string _currentTrack = "";
+        public static bool MusicEnabled = true;
 
         public static void Ensure(GameObject host)
         {
@@ -30,7 +31,7 @@ namespace Khiyar
 
         public static void PlayMusic(string clipName)
         {
-            if (_music == null) return;
+            if (_music == null || !MusicEnabled) return;
             if (_currentTrack == clipName && _music.isPlaying) return;
             var clip = Resources.Load<AudioClip>("audio/" + clipName);
             if (clip == null) return;
@@ -51,6 +52,13 @@ namespace Khiyar
         {
             if (_music != null) _music.Stop();
             _currentTrack = "";
+        }
+
+        public static void ToggleMusic()
+        {
+            MusicEnabled = !MusicEnabled;
+            if (!MusicEnabled) StopMusic();
+            else _currentTrack = "";
         }
     }
 }

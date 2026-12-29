@@ -33,12 +33,16 @@ namespace Khiyar
             // let the first frames settle (shaders, particles, TMP atlases)
             yield return new WaitForSecondsRealtime(1.6f);
 
+            yield return MenuShot(lang + "_menu");
             yield return Shot(KhiyarHud.ScreenKind.City, lang + "_city");
             yield return Shot(KhiyarHud.ScreenKind.Map, lang + "_map");
             yield return Shot(KhiyarHud.ScreenKind.Commander, lang + "_commander");
             yield return Shot(KhiyarHud.ScreenKind.Alliance, lang + "_alliance");
+            yield return Shot(KhiyarHud.ScreenKind.Court, lang + "_court");
+            yield return Shot(KhiyarHud.ScreenKind.Chat, lang + "_chat");
 
-            // motion frames: city life then the map march (for the GIF assembly)
+            // motion frames: living menu orbit, city life, then the map march (GIF assembly)
+            yield return MotionMenu("frames_menu", 12, 0.12f);
             yield return Motion(KhiyarHud.ScreenKind.City, "frames_city", 16, 0.09f);
             yield return Motion(KhiyarHud.ScreenKind.Map, "frames_map", 16, 0.09f);
 
@@ -58,6 +62,37 @@ namespace Khiyar
             File.WriteAllBytes(path, tex.EncodeToPNG());
             Destroy(tex);
             _shots.Add(name + ".png");
+            yield return null;
+        }
+
+        IEnumerator MenuShot(string name)
+        {
+            _boot.OpenMenu();
+            yield return new WaitForSecondsRealtime(1.0f);
+            yield return new WaitForEndOfFrame();
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(_dir, name + ".png"), tex.EncodeToPNG());
+            Destroy(tex);
+            _shots.Add(name + ".png");
+            _boot.LeaveMenu(KhiyarHud.ScreenKind.City);
+            yield return null;
+        }
+
+        IEnumerator MotionMenu(string folder, int frames, float interval)
+        {
+            _boot.OpenMenu();
+            yield return new WaitForSecondsRealtime(0.8f);
+            string fdir = Path.Combine(_dir, folder);
+            Directory.CreateDirectory(fdir);
+            for (int i = 0; i < frames; i++)
+            {
+                yield return new WaitForEndOfFrame();
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(fdir, "frame_" + i.ToString("000") + ".png"), tex.EncodeToPNG());
+                Destroy(tex);
+                yield return new WaitForSecondsRealtime(interval);
+            }
+            _boot.LeaveMenu(KhiyarHud.ScreenKind.City);
             yield return null;
         }
 

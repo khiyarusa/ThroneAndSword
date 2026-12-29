@@ -814,6 +814,17 @@ namespace Khiyar
             }
         }
 
+        /// <summary>Slow cinematic orbit behind the living title menu (animated menus).</summary>
+        public void MenuOrbit(float time)
+        {
+            if (StageCamera == null) return;
+            _camTarget = new Vector3(-2f + Mathf.Sin(time * 0.07f) * 4f, 9.5f + Mathf.Sin(time * 0.25f) * 0.8f, 4f);
+            _camAzimuth = 24f + Mathf.Sin(time * 0.11f) * 48f;
+            _camElevation = 27f + Mathf.Sin(time * 0.17f) * 4f;
+            _camDistance = 96f - Mathf.Sin(time * 0.09f) * 10f;
+            ApplyCamera();
+        }
+
         public void FrameForCapture()
         {
             _camTarget = new Vector3(-2f, 10f, 4f);

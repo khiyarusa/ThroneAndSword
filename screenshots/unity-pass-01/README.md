@@ -11,10 +11,14 @@ What will appear here after activation (`bash scripts/unity_capture.sh`):
 
 | File | Content |
 |---|---|
+| `en_menu.png`, `fa_menu.png` | living title menu (palace orbit behind pulsing title, screen entry row, settings panel) |
 | `en_city.png`, `fa_city.png` | real 3D isometric city (palace, walls, houses, plaza, life) with the HUD |
 | `en_map.png`, `fa_map.png` | real 3D world map (terrain, river, cities, tags, territory, marches) with the HUD |
 | `en_commander.png`, `fa_commander.png` | commander screen (portrait, stars, XP, 4 skills, talent tree, 6 equipment slots, roster strip) |
 | `en_alliance.png`, `fa_alliance.png` | alliance screen (6 tabs, emblem, member rows, territory map, chest, chat, big buttons) |
+| `en_court.png`, `fa_court.png` | royal court (quests, events + timers, rankings, notifications, VIP, city queues) |
+| `en_chat.png`, `fa_chat.png` | kingdom/alliance chat panel with phrase buttons and send |
+| `motion/en_menu_orbit.gif`, `motion/fa_menu_orbit.gif` | 12-frame living menu orbit (slow camera sweep + title pulse) |
 | `motion/en_city_life.gif`, `motion/fa_city_life.gif` | 16-frame city life motion (strollers, riders, guards, birds, fountain, banners) |
 | `motion/en_map_march.gif`, `motion/fa_map_march.gif` | 16-frame map motion (ordered march columns, territory border pulse, water) |
 | `perf_en.json`, `perf_fa.json`, `perf_weak.json` | numeric perf: quality profile, draw calls (ProfilerRecorder), renderer/texture-memory estimates, RAM, fps avg, frame ms avg/worst |
@@ -35,5 +39,5 @@ weak-profile perf run at 1280x720) and fill this folder.
 Until then the last rendered evidence in the repo is the Godot pass-15 pack
 (`screenshots/khiyar-pass-15/`, `screenshots/stage-00..09/`); the Unity project
 itself is verified by `scripts/unity_compile_check.sh` (`UNITY_COMPILE_OK`,
-22 runtime + 1 editor scripts, 0 warnings) and
-`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 215 checks).
+25 runtime + 1 editor scripts, 0 warnings) and
+`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 223 checks).

@@ -178,6 +178,21 @@ def main() -> int:
     check("KhiyarChatPanel.Show(" in panels, "screen switching must toggle the chat panel")
     check("KeyCode.Alpha6" in read(RUNTIME / "KhiyarBoot.cs"), "key 6 must open the chat panel")
 
+    menu = read(RUNTIME / "KhiyarMenuPanel.cs")
+    check(".text = " not in menu and "KhiyarUi.SetText(" in menu,
+          "dynamic menu text must go through KhiyarUi.SetText (Persian shaping)")
+    check("class KhiyarMenuPanel" in menu and "MenuOrbit(" in menu and "MenuOrbit(" in read(RUNTIME / "KhiyarCityStage.cs"),
+          "living title menu must orbit the 3D city camera")
+    check("shell.settings_title" in menu and "ToggleQualityProfile" in menu and "ReloadWithLanguage" in menu and "ToggleMusic" in menu,
+          "menu settings must cover quality, language and music")
+    check("MenuNav" in menu and "nav.court" in menu and "hud.chat_title" in menu,
+          "menu must give one-click entry to every screen")
+    check("OpenMenu(" in read(RUNTIME / "KhiyarBoot.cs") and "LeaveMenu(" in read(RUNTIME / "KhiyarBoot.cs"),
+          "boot must open/leave the title menu")
+    check("MenuShot(" in read(RUNTIME / "KhiyarCapture.cs") and "_menu" in read(RUNTIME / "KhiyarCapture.cs") and "frames_menu" in read(RUNTIME / "KhiyarCapture.cs"),
+          "capture must include the living menu screenshot and orbit motion frames")
+    check("frames_menu" in read(ROOT / "scripts" / "unity_capture.sh"), "capture pipeline must assemble the menu orbit GIF")
+
     # real 3D city
     city = read(RUNTIME / "KhiyarCityStage.cs")
     for token, label in [("BuildTerrain", "terrain mesh"), ("BuildWalls", "city walls"), ("BuildPalace", "palace"),

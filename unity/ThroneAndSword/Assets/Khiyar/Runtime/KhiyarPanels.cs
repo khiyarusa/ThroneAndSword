@@ -77,6 +77,14 @@ namespace Khiyar
             KhiyarChatPanel.Show(kind == KhiyarHud.ScreenKind.Chat);
         }
 
+        public static void HideAll()
+        {
+            if (_commanderRoot != null) _commanderRoot.SetActive(false);
+            if (_allianceRoot != null) _allianceRoot.SetActive(false);
+            KhiyarCourtPanel.Show(false);
+            KhiyarChatPanel.Show(false);
+        }
+
         static void Send(string type, params object[] kv)
         {
             var intent = new Dictionary<string, object> { { "type", type } };
