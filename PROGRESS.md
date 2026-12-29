@@ -642,3 +642,14 @@ Scope (AGENT-SIGNAL v12, Pass 11 — Khiyar's pass-11 liveliness pack `d686165` 
 5. **Music and sound** — `scripts/gen_music.py` (22050 Hz mono 16-bit WAV, original synthesis: `strings`/`brass`/`pluck`/`ney`/`drum`/`daf`/`bell`/`wind`/`bird`/`coin`/`firework`), `music_city.wav` 90 s loop at 72 bpm, `music_map.wav` 48 s, `music_battle.wav` 32 s at 120 bpm, `music_menu.wav` 24 s, `victory.wav` 7 s, `defeat.wav` 5 s, 9 SFX; `client/scripts/audio_director.gd` (loop flags + full-track loop points, scene switching, sfx, stingers, toggles, state text).
 - **Tests/perf honesty:** `SHELL_TEST_PASS` (incl. audio director load/loop/scene checks), locale parity 554 keys, Rust 45 shared + 20 server tests green.
 - **Evidence (local, this pass):** screenshots stage-00..09 recaptured (fa/en 22 + 4 march), 9 motion GIFs regenerated, weak perf re-measured (`docs/perf/stage-09-slice-weak.md`, `docs/perf/stage-0*-weak.json`); review pack `screenshots/khiyar-pass-11/` (README + 26 PNGs + 9 GIFs + audio evidence); web gallery `/review/khiyar-pass-11/`.
+
+#### Khiyar Pass 11 evidence (per AGENT-SIGNAL v12: commit + green CI + PROGRESS + fa/en screenshots + motion + audio + perf)
+| Item | Evidence |
+|---|---|
+| fa/en screenshots (26 incl. march) | `screenshots/stage-00..09/`, `screenshots/golden/` (22 refreshed, verify 22/22 `mean_diff 0.000`), `screenshots/khiyar-pass-11/` |
+| motion evidence (9 GIFs) | `screenshots/stage-02..08/motion/*.gif`, `screenshots/khiyar-pass-11/motion/` |
+| audio evidence | `docs/audio-evidence-pass-11.md` + `docs/audio-evidence-pass-11.md` (15 WAVs, 8.95 MB, measured) |
+| weak perf (numeric) | `docs/perf/stage-09-slice-weak.md`, `docs/perf/stage-0*-weak.json` (draw calls <= 150, RAM <= 800 MB, assets 105.91 MB <= 500 MB) |
+| tests | `SHELL_TEST_PASS` (incl. audio director load/loop/scene checks), locale parity 554 keys, Rust 45 shared + 20 server tests green, playtests 02/05/06/07/08/09 + parity PASS (local); CI Rust + Godot jobs |
+| docs | `docs/16-art-pipeline.md` pass-11 section; `SOURCES.md` pass-11 hashes; this checkpoint; KHIYAR ASSET REQUESTS |
+| commit / CI | commit `e2d3849`; CI run 52459791786 **green** (Rust shared + server, Godot client shell + screenshots: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52459791786) |
