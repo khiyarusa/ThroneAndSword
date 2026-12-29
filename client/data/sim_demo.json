@@ -1274,7 +1274,7 @@
     }
   ],
   "my_alliance_id": null,
-  "state_hash": "2e905e18b7c82c08",
+  "state_hash": "6ba3477444d5c2fd",
   "resource_nodes": [
     {
       "id": 1,
@@ -1592,5 +1592,18 @@
       "x": 17,
       "y": 21
     }
-  ]
+  ],
+  "trade": {
+    "trades_used": 0,
+    "trades_cap": 12,
+    "fee_pct": 15,
+    "window_remaining_ticks": 300,
+    "worth": [
+      1,
+      1,
+      2,
+      4
+    ]
+  },
+  "rallies": []
 }
