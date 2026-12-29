@@ -454,6 +454,6 @@ Scope (AGENT-SIGNAL v3, Pass 06; art/animation iteration only, stage 10+ still f
 | weak perf (numeric) | `docs/perf/khiyar-pass-06-weak.md`, `docs/perf/khiyar-06-*.json` |
 | tests | `SHELL_TEST_PASS`, locale parity 504 keys, playtests 02/05/06/07/08/09 + parity PASS (local); CI Rust + Godot jobs |
 | docs | `docs/16-art-pipeline.md` pass-06 section; `SOURCES.md` pass-06 hashes; this checkpoint; KHIYAR ASSET REQUESTS updated (1, 5, 6, 8, 9 closed; 2, 7 remainder, 12 remainder, 15 remainder open) |
-| commit / CI | commit PENDING (recorded in follow-up PROGRESS commit); CI run PENDING |
+| commit / CI | commit `d9010b1`; CI run 52411932135 **green** (Rust shared + server, Godot client shell + screenshots: https://github.com/khiyarusa/ThroneAndSword/actions/runs/52411932135) |
 
 Weak perf summary (1280x720, quality=weak, fa, llvmpipe software floor — not a GPU number): draw calls shell 80, chronicle 72, gate 80, map 130, city 139, city live 139, commanders 146, map march 130, battle 111, alliance 75 (all <= 150); static RAM ~76.7-77.6 MB (<= 600); texture memory ~178-210 MB (<= 256); raw client assets 161.38 MB (above the 150 MB target, under the 250 MB cap; per-tier split queued). 2 GB Android 60 fps / cold-start gates still pending device hardware (honest).
