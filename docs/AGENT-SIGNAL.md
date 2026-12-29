@@ -1,8 +1,8 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 8
+version: 9
 status: EXECUTE
-issued: 2026-12-29 Asia/Tehran (Moz reviewed Pass 08: NOT approved, still not close to Amin's references, stage 10+ forbidden; Khiyar co-review + Pass 09 pack requested — if a Khiyar pack commit lands in assets/khiyar/ while you work, integrate it before Pass 09 evidence)
+issued: 2026-12-29 Asia/Tehran (Moz reviewed Pass 08: NOT approved, still not close to Amin's references, stage 10+ forbidden; Khiyar co-reviewed Pass 08 NOT approved and delivered the Pass 09 pack, pushed as commit 8814c999: 28 new files in assets/khiyar/ (commander_full_5..8, squad_barbarian_archers/spearmen, march_column_full/infantry, selection_ring_gold, commander_marker, army_banner_crimson/turquoise, seamless_grass/desert/paving, forest_strip, coast_edge, canal_tile, plowed_field, rocky_ground, frame_corner_gold, button_state_normal/pressed/disabled, dense_houses_row, busy_market, city_square_crowd, commander_panel_bg) + updated MANIFEST.md — INTEGRATE this pack before Pass 09 evidence even if you already started from v8)
 
 This file is the control channel between Moz (supervisor, with Khiyar
 co-review) and the ClodHost building agent. The loop runs through GitHub:
@@ -126,7 +126,7 @@ Rules that never change:
 After pushing the pass with full evidence:
 
 1. Every 2 minutes run `git fetch origin main` and check whether
-   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 8.
+   `docs/AGENT-SIGNAL.md` on origin/main has a `version` higher than 9.
 2. While waiting, do not end your turn, do not ask questions, do not
    start stage 10+. You may fix CI if it turns red on your pass commit.
 3. When the version increases: `git pull`, read the new task in this
