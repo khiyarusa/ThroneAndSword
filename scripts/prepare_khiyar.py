@@ -2,10 +2,14 @@
 """Integrate Khiyar's royal graphics pack into the Godot client.
 
 Source pack: assets/khiyar/ (authored by Khiyar, project-owned original art).
+Tier split (pass 07): `--tier weak` (default / initial download bundle) ships the
+256px weak derivatives + weak atlas only (keeps client assets <= 150 MB);
+`--tier all` additionally copies the originals + builds the full atlas for the
+optional high-tier art pack.
 Outputs:
-  client/assets/khiyar/<name>            - originals copied as-is
+  client/assets/khiyar/<name>            - originals (only with --tier full/all)
   client/assets/khiyar/weak/<name>       - 256px weak-tier variants (portraits 512px)
-  client/assets/khiyar/atlas/*.png+json  - sprite atlas (full + weak) for batched 2D draws
+  client/assets/khiyar/atlas/*.png+json  - sprite atlas (weak always; full with --tier full/all)
   client/assets/khiyar/ui9/<name>.png    - UI 9-slice pieces cropped to the main widget (pack as-is)
   client/assets/khiyar/city_ground_khiyar.png+json - city ground composed from tile2_* tiles
   client/assets/khiyar/khiyar_assets.json- dimensions, weak paths, SHA-256
@@ -51,6 +55,10 @@ ATLAS_WEAK_NAMES = [
     # pass 02: barbarian frames
     "barbarian_idle", "barbarian_run", "barbarian_attack", "barbarian_chief",
     "barbarian_archers", "barbarian_spearmen", "barbarian_campfire", "barbarian_ram",
+    # pass 07: core royal-city buildings ride the weak atlas too so the whole
+    # city (core + districts + life + shadows) batches from one texture.
+    "keep", "wall_tower", "gate", "market", "barracks", "farm",
+    "lumber", "quarry", "gold_mine", "hospital", "warehouse", "temple",
 ]
 
 # pass 04: delivered border/ribbon markers + outer-ring scenery vignettes are
@@ -75,6 +83,18 @@ ATLAS_WEAK_ONLY = [
     "barbarian_cavalry", "archers_release", "spearmen_charge", "infantry_column",
     "walled_pass", "great_bridge", "ford", "road_segment",
     "alliance_banner_structure", "lighthouse", "abandoned_mine", "caravan_camp",
+    # pass 07 pack (AGENT-SIGNAL v5): 8 readable battle units, 8 curved natural
+    # border pieces, 8 continuous city ground tiles, 8 commander-panel pieces —
+    # all static weak-tier set dressing batched from the one weak atlas.
+    "unit_commander", "unit_cavalry", "unit_archers", "unit_infantry",
+    "unit_spearmen", "unit_catapult", "unit_ram", "unit_barbarian_chief",
+    "border_curve_crimson", "border_curve_corner", "border_curve_gold",
+    "border_flags_row", "border_fence_curve", "border_torches_row",
+    "border_stone_marker", "border_alliance_plaque",
+    "ground_street", "ground_plaza_sun", "ground_avenue", "ground_alley",
+    "ground_market_yard", "ground_lawn", "ground_dirt_yard", "ground_mosaic_plaza",
+    "talent_tree_frame", "skill_card_frame", "star_row", "xp_bar",
+    "honor_medal", "rank_insignia", "equipment_grid", "panel_bg_pattern",
 ]
 
 ATLAS_NAMES = [
@@ -104,6 +124,10 @@ ATLAS_NAMES = [
     # pass 02: barbarian frames
     "barbarian_idle", "barbarian_run", "barbarian_attack", "barbarian_chief",
     "barbarian_archers", "barbarian_spearmen", "barbarian_campfire", "barbarian_ram",
+    # pass 07: core royal-city buildings ride the weak atlas too so the whole
+    # city (core + districts + life + shadows) batches from one texture.
+    "keep", "wall_tower", "gate", "market", "barracks", "farm",
+    "lumber", "quarry", "gold_mine", "hospital", "warehouse", "temple",
 ]
 
 UI9_NAMES = [
@@ -125,19 +149,39 @@ GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
 # Outer-ring scenery vignettes placed around the royal city (iso tile coords,
 # scale). Mirrored in client/scripts/city_view.gd `outer_scenery` so the ground
 # painter can lay a soil apron + contact shadow + worn path under every piece.
+# Pass 07: the 12 delivered district buildings sit on one continuous urban
+# ground inside the outer wall line (mirrored in client/scripts/city_view.gd
+# `districts`), so every district is connected by streets/plazas.
+CITY_DISTRICTS = [
+    ("academy", 4.70, -0.10, 0.36),
+    ("library", 6.60, -0.10, 0.36),
+    ("forge", 8.30, -0.10, 0.36),
+    ("archer_tower", 11.00, 1.60, 0.34),
+    ("alliance_hall", 11.00, 3.40, 0.38),
+    ("horse_farm", 11.00, 5.40, 0.38),
+    ("moat_wall", 11.00, 7.60, 0.40),
+    ("stable", 0.30, 5.10, 0.36),
+    ("treasury", 0.10, 6.90, 0.36),
+    ("bathhouse", 0.20, 8.90, 0.36),
+    ("harbor", 2.40, 10.70, 0.38),
+    ("mint", 4.20, 11.00, 0.36),
+]
+CITY_CENTER = (5.5, 5.5)
+CITY_WALL_Q = 6.95  # rounded-square radius of the outer wall line (cells)
+
 CITY_RING_SCENERY = [
-    ("terraced_farms", -1.20, 2.40, 0.54),
-    ("palm_grove", 2.40, -1.30, 0.52),
-    ("watch_hill", 8.60, -1.40, 0.54),
-    ("forest_edge", 11.20, -1.50, 0.30),
-    ("village", 12.50, 2.60, 0.54),
-    ("caravanserai", 12.60, 6.60, 0.54),
-    ("city_road", 12.60, 10.00, 0.56),
-    ("rocky_ridge", 15.60, 6.40, 0.30),
-    ("stone_bridge", 3.80, 13.60, 0.52),
-    ("oasis_large", 8.60, 14.20, 0.30),
-    ("watermill", -0.20, 12.20, 0.54),
-    ("forest_edge", -1.90, 6.60, 0.30),
+    ("terraced_farms", -0.20, 9.30, 0.54),
+    ("palm_grove", 0.90, 3.20, 0.52),
+    ("watch_hill", 2.40, 0.80, 0.54),
+    ("forest_edge", 7.20, -2.40, 0.30),
+    ("village", 10.60, -0.10, 0.54),
+    ("caravanserai", 12.90, 2.80, 0.54),
+    ("city_road", 14.00, 5.40, 0.56),
+    ("rocky_ridge", 0.40, 11.10, 0.30),
+    ("stone_bridge", 4.40, 14.20, 0.52),
+    ("oasis_large", 14.30, 8.40, 0.30),
+    ("watermill", 2.60, 13.60, 0.54),
+    ("forest_edge", -1.00, 6.60, 0.30),
 ]
 # Tiles are drawn 8% larger than the 96x48 cell so each diamond overlaps its
 # neighbours and the transparent antialias rim never shows as a grid seam.
@@ -341,29 +385,65 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     Y = GROUND_ISO_MIN[1] + sy / GROUND_SCALE
     tx = 0.5 * (X / 64.0 + Y / 32.0)
     ty = 0.5 * (Y / 32.0 - X / 64.0)
-    dx = tx - 5.5
-    dy = ty - 5.5
+    dx = tx - CITY_CENTER[0]
+    dy = ty - CITY_CENTER[1]
     adx = np.abs(dx)
     ady = np.abs(dy)
-    c = np.maximum(adx, ady)
+    # rounded-square urban metric (superellipse) so the city boundary is a
+    # soft organic ring, never a hard tile-aligned square.
+    c = (adx ** 4 + ady ** 4) ** 0.25
     n_blob = _vnoise_np(tx, ty, 3.2, 7)
     n_patch = _vnoise_np(tx, ty, 5.0, 19)
     n_tone = _vnoise_np(tx, ty, 4.2, 31)
+    n_wall = (_vnoise_np(tx, ty, 1.4, 41) - 0.5) * 0.30
 
     # Region masks (smooth feathers, iso space — nothing tile-aligned).
-    inside = 1.0 - _sstep(4.45, 4.80, c)
+    # Pass 07: the paved city reaches out to the outer wall line (CITY_WALL_Q)
+    # so the core, the road ring and all 12 districts sit on ONE continuous
+    # urban ground with streets and plazas — no grass gaps / vignette islands.
+    wall_q = CITY_WALL_Q + n_wall
+    inside = 1.0 - _sstep(wall_q - 0.16, wall_q + 0.10, c)
     plaza = inside * (1.0 - _sstep(2.15, 2.60, adx + ady))
-    road_x = (1.0 - _sstep(0.42, 0.62, adx)) * (1.0 - _sstep(4.2, 4.6, ady))
-    road_y = (1.0 - _sstep(0.42, 0.62, ady)) * (1.0 - _sstep(4.2, 4.6, adx))
-    diag = ((1.0 - _sstep(0.52, 0.80, np.abs(dx - dy)))
-            * _sstep(0.75, 1.05, dx) * (1.0 - _sstep(4.3, 4.7, dx)))
-    road_in = inside * np.maximum(np.maximum(road_x, road_y), diag) * (1.0 - plaza)
+    road_x = (1.0 - _sstep(0.40, 0.58, adx)) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c))
+    road_y = (1.0 - _sstep(0.40, 0.58, ady)) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c))
+    diag = ((1.0 - _sstep(0.46, 0.70, np.abs(dx - dy)))
+            * _sstep(0.75, 1.05, dx) * (1.0 - _sstep(wall_q - 0.2, wall_q + 0.2, c)))
+    # ring street circling the royal core between the keep quarter and the
+    # district belt (links all 12 districts + the radial avenues)
+    ring_road = (1.0 - _sstep(0.26, 0.46, np.abs(c - 4.35)))
+    ring_road2 = (1.0 - _sstep(0.24, 0.44, np.abs(c - 6.25)))
+    # plaza pads under each delivered district so every district sits on a
+    # paved square (connected to the ring street by the radial spokes)
+    district_pads = np.zeros((h, w), dtype=np.float32)
+    for _dn, _dx, _dy, _ds in CITY_DISTRICTS:
+        dr = np.sqrt(((tx - _dx) ** 2 + (ty - _dy) ** 2)) ** 1.0
+        district_pads = np.maximum(district_pads, 1.0 - _sstep(0.62, 1.02, dr))
+    streets = np.clip(np.maximum(np.maximum(road_x, road_y), diag) + ring_road + ring_road2, 0.0, 1.0)
+    road_in = inside * np.maximum(streets, district_pads * 0.9) * (1.0 - plaza)
     paving = np.clip(inside - plaza - road_in, 0.0, 1.0)
 
     outside = 1.0 - inside
-    gate_road = _sstep(4.45, 4.85, dx) * (1.0 - _sstep(0.70, 1.05, np.abs(dx - dy - 0.5)))
-    ring = _sstep(4.45, 4.85, c) * (1.0 - _sstep(5.30, 5.90, c)) * (1.0 - gate_road)
+    gate_road = _sstep(wall_q - 0.2, wall_q + 0.2, dx) * (1.0 - _sstep(0.70, 1.05, np.abs(dx - dy - 0.5))) * (1.0 - _sstep(wall_q + 2.6, wall_q + 3.4, c))
+    # wall strip: packed earth + cast shadow right along the wall line
+    ring = (1.0 - _sstep(0.20, 0.42, np.abs(c - (wall_q + 0.30)))) * (1.0 - gate_road)
     country = np.clip(outside - ring - gate_road * outside, 0.0, 1.0)
+
+    # canal on the left/front side of the city (watermill -> harbor mouth),
+    # painted with the delivered tile2_water material so the harbour sits on
+    # real water instead of its own floating pool.
+    canal_pts = [(-1.6, 7.6), (-0.9, 9.4), (0.6, 11.2), (2.6, 12.6), (4.8, 13.8)]
+    canal_d = np.full((h, w), 99.0, dtype=np.float32)
+    for ci in range(len(canal_pts) - 1):
+        ax0, ay0 = canal_pts[ci]
+        ax1, ay1 = canal_pts[ci + 1]
+        vx, vy = ax1 - ax0, ay1 - ay0
+        vv = vx * vx + vy * vy
+        tp = np.clip(((tx - ax0) * vx + (ty - ay0) * vy) / vv, 0.0, 1.0)
+        dd = np.sqrt((tx - (ax0 + tp * vx)) ** 2 + (ty - (ay0 + tp * vy)) ** 2)
+        canal_d = np.minimum(canal_d, dd)
+    canal_w = 0.46 + 0.10 * _vnoise_np(tx, ty, 1.8, 59)
+    canal = 1.0 - _sstep(canal_w - 0.10, canal_w + 0.06, canal_d)
+    canal_bank = (1.0 - _sstep(canal_w + 0.10, canal_w + 0.34, canal_d)) * (1.0 - canal)
 
     # Base colour field: grass with drifting sand / dirt patches and gentle tone drift.
     g1 = _sample_material(mats["grass"], sx, sy, 1.0, 37.0, 11.0)
@@ -381,11 +461,18 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
     col = mix_into(col, _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0), sand_c)
     col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), dirt_c)
 
+    # Canal water + bank (delivered tile2_water material) before the ring band.
+    water = _sample_material(_quilt_material(tiles["tile2_water"], seed=23, inner=(176, 118, 336, 138)), sx, sy, 1.0, 7.0, 29.0)
+    col = mix_into(col, water, canal)
+    col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), canal_bank * 0.8)
     # Packed-earth ring round the walls (with a few sandy patches) and the gate road.
     sand_ring = 1.0 - _sstep(0.12, 0.20, n_patch)
     col = mix_into(col, _sample_material(mats["sand"], sx, sy, 1.0, 13.0, 51.0), ring * sand_ring)
     col = mix_into(col, _sample_material(mats["dirt"], sx, sy, 1.0, 77.0, 23.0), ring * (1.0 - sand_ring))
     col = mix_into(col, _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0), gate_road * outside)
+    # wall contact shadow just outside the wall line so the enclosure reads
+    wall_sh = (1.0 - _sstep(0.05, 0.42, np.abs(c - (wall_q + 0.42)))) * (1.0 - canal)
+    col = col * (1.0 - 0.26 * wall_sh)[..., None]
 
     # Outer-ring scenery grounding: every delivered scenery vignette gets a
     # blended soil apron (so its baked edge melts into the ground), a soft cast
@@ -397,32 +484,41 @@ def compose_city_ground(tiles: dict[str, Image.Image]) -> Image.Image:
                 + _sample_material(mats["dirt"], sx, sy, 1.07, 29.0, 83.0) * 0.42)
     for _nm, ax, ay, _sc in CITY_RING_SCENERY:
         rr = np.sqrt((tx - ax) ** 2 + (ty - ay) ** 2)
-        apron = (1.0 - _sstep(0.52, 1.18, rr)) * outside
+        apron = (1.0 - _sstep(0.62, 1.36, rr)) * outside
         mottle_ring = 0.70 + 0.42 * _vnoise_np(tx, ty, 0.9, 97 + int(ax * 7) + int(ay * 3))
         col = mix_into(col, apron_col, apron * np.clip(mottle_ring, 0.0, 1.0) * 0.74)
         rs = np.sqrt((tx - ax - 0.20) ** 2 + (ty - ay - 0.20) ** 2)
         shadow = (1.0 - _sstep(0.25, 0.98, rs)) * apron
         col = col * (1.0 - 0.30 * shadow)[..., None]
-        kk = 4.95 / max(abs(ax - 5.5), abs(ay - 5.5), 1e-3)
-        ex = 5.5 + (ax - 5.5) * kk
-        ey = 5.5 + (ay - 5.5) * kk
+        kk = (CITY_WALL_Q + 0.45) / max(abs(ax - 5.5), abs(ay - 5.5), 1e-3)
+        ex = 5.5 + (ax - 5.5) * min(kk, 1.0)
+        ey = 5.5 + (ay - 5.5) * min(kk, 1.0)
         vx = ex - ax
         vy = ey - ay
         vv = vx * vx + vy * vy
         if vv > 1e-4:
             tpar = np.clip(((tx - ax) * vx + (ty - ay) * vy) / vv, 0.0, 1.0)
             dseg = np.sqrt((tx - (ax + tpar * vx)) ** 2 + (ty - (ay + tpar * vy)) ** 2)
-            w_path = (1.0 - _sstep(0.06, 0.21, dseg)) * _sstep(4.80, 5.08, c)
+            w_path = (1.0 - _sstep(0.06, 0.21, dseg)) * _sstep(wall_q + 0.30, wall_q + 0.62, c)
             w_path = w_path * (0.68 + 0.32 * _vnoise_np(tx, ty, 0.55, 67))
             col = mix_into(col, path_col, w_path * 0.86)
 
-    # Royal core: paving, cross + diagonal roads, central plaza.
-    col = mix_into(col, _sample_material(mats["paving"], sx, sy, 1.0, 5.0, 9.0), inside)
-    col = mix_into(col, _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0), road_in)
-    col = mix_into(col, _sample_material(mats["plaza"], sx, sy, 1.0, 19.0, 3.0), plaza)
+    # Royal core: paving, cross + diagonal roads, central plaza. Pass 07: deeper
+    # warm stone tones + darker cobbled streets so the urban fabric reads as
+    # streets & squares (not a pale plate) under the buildings.
+    pav = _sample_material(mats["paving"], sx, sy, 1.0, 5.0, 9.0) * np.array([0.66, 0.60, 0.50], dtype=np.float32)
+    col = mix_into(col, pav, inside)
+    rds = _sample_material(mats["road"], sx, sy, 1.0, 41.0, 67.0) * np.array([0.56, 0.50, 0.40], dtype=np.float32)
+    col = mix_into(col, rds, road_in)
+    plz = _sample_material(mats["plaza"], sx, sy, 1.0, 19.0, 3.0) * np.array([0.80, 0.72, 0.60], dtype=np.float32)
+    col = mix_into(col, plz, plaza)
+    # trampled earth apron outside the wall line so the city melts into the
+    # countryside (no hard pale-oval edge on the grass)
+    apron_w = (1.0 - _sstep(wall_q + 0.35, wall_q + 1.15, c)) * outside * (1.0 - canal)
+    col = mix_into(col, apron_col, apron_w * (0.70 + 0.26 * n_patch))
 
     # Painterly light drift: broad warm/cool waves, soft toward the walls.
-    shade = 0.93 + 0.11 * _vnoise_np(tx, ty, 6.5, 53) + 0.05 * n_tone
+    shade = 0.87 + 0.11 * _vnoise_np(tx, ty, 6.5, 53) + 0.05 * n_tone
     col = col * shade[..., None]
     # Subtle warm sun side glow from the upper-left, cool shadows lower-right.
     sun = 0.96 + 0.08 * np.clip(1.0 - ((dx + dy) * 0.07 + 0.5), 0.0, 1.0)
@@ -600,21 +696,45 @@ def pack_shelf(images: dict[str, Image.Image], max_w: int = 4096, pad: int = 2):
     return atlas, placed
 
 
+def _parse_tier() -> str:
+    import os
+    import sys
+    tier = os.environ.get("TNS_KHIYAR_TIER", "weak").strip().lower()
+    for i, a in enumerate(sys.argv[1:]):
+        if a == "--tier" and i + 2 <= len(sys.argv) - 1:
+            tier = sys.argv[i + 2].strip().lower()
+        elif a.startswith("--tier="):
+            tier = a.split("=", 1)[1].strip().lower()
+    if tier not in {"weak", "full", "all"}:
+        raise SystemExit(f"unknown --tier {tier!r} (weak|full|all)")
+    return tier
+
+
 def main() -> None:
+    tier = _parse_tier()
+    ship_full = tier in {"full", "all"}
     DST.mkdir(parents=True, exist_ok=True)
     weak_dir = DST / "weak"
     weak_dir.mkdir(exist_ok=True)
     atlas_dir = DST / "atlas"
     atlas_dir.mkdir(exist_ok=True)
 
-    # 1. Copy delivered pack verbatim (originals stay untouched).
+    # 1. Copy delivered pack verbatim (originals stay untouched). Pass 07 tier
+    # split: the weak/initial bundle does not carry the originals.
     copied = []
-    for src in sorted(SRC.iterdir()):
-        if src.is_dir() or src.name in {"SHA256SUMS"}:
-            continue
-        dst = DST / src.name
-        shutil.copy2(src, dst)
-        copied.append(src.name)
+    derived_top = {"panel_frame_filled.png", "city_ground_khiyar.png"}
+    if ship_full:
+        for src in sorted(SRC.iterdir()):
+            if src.is_dir() or src.name in {"SHA256SUMS"}:
+                continue
+            dst = DST / src.name
+            shutil.copy2(src, dst)
+            copied.append(src.name)
+    else:
+        # drop any stale originals from an earlier all-tier build
+        for old in DST.glob("*.png"):
+            if old.name not in derived_top:
+                old.unlink()
 
     # 1b. Filled royal panel derived from Khiyar panel_frame (frame as-is + dark
     # navy interior so text panels remain readable over live scenes).
@@ -735,31 +855,43 @@ def main() -> None:
     if missing:
         raise SystemExit(f"atlas sprites missing from pack: {missing}")
 
-    # 3. Sprite atlas (full + weak) for batched 2D map/battle/march drawing.
-    full_img, full_rects = pack_shelf(atlas_full, max_w=4096)
+    # 3. Sprite atlas for batched 2D map/battle/march drawing. Weak atlas is
+    # always built; the full atlas belongs to the optional high-tier pack.
     weak_img, weak_rects = pack_shelf(atlas_weak, max_w=2048)
-    full_img.save(atlas_dir / "khiyar_atlas.png", "PNG", optimize=True)
     weak_img.save(atlas_dir / "khiyar_atlas_weak.png", "PNG", optimize=True)
+    if ship_full:
+        full_img, full_rects = pack_shelf(atlas_full, max_w=4096)
+        full_img.save(atlas_dir / "khiyar_atlas.png", "PNG", optimize=True)
+    else:
+        full_img, full_rects = None, {}
+        stale_full = atlas_dir / "khiyar_atlas.png"
+        if stale_full.exists():
+            stale_full.unlink()
     atlas_meta = {
-        "full": {"texture": "res://assets/khiyar/atlas/khiyar_atlas.png",
-                 "size": list(full_img.size), "sprites": full_rects},
         "weak": {"texture": "res://assets/khiyar/atlas/khiyar_atlas_weak.png",
                  "size": list(weak_img.size), "sprites": weak_rects},
         "anchor": [0.5, 1.0],
     }
+    if ship_full:
+        atlas_meta["full"] = {"texture": "res://assets/khiyar/atlas/khiyar_atlas.png",
+                              "size": list(full_img.size), "sprites": full_rects}
     (atlas_dir / "khiyar_atlas.json").write_text(json.dumps(atlas_meta, separators=(",", ":")))
+    meta["tier"] = tier
+    meta["full_tier_shipped"] = ship_full
     meta["atlas"] = {
-        "full": "res://assets/khiyar/atlas/khiyar_atlas.png",
         "weak": "res://assets/khiyar/atlas/khiyar_atlas_weak.png",
-        "full_size": list(full_img.size),
         "weak_size": list(weak_img.size),
         "sprites": len(ATLAS_NAMES),
+        "weak_sprites": len(weak_rects),
     }
+    if ship_full:
+        meta["atlas"]["full"] = "res://assets/khiyar/atlas/khiyar_atlas.png"
+        meta["atlas"]["full_size"] = list(full_img.size)
     meta["ui9"] = ui9_sizes
     meta["city_ground"] = "res://assets/khiyar/city_ground_khiyar.png" if (DST / "city_ground_khiyar.png").exists() else ""
     meta["weak_total_bytes"] = sum(p.stat().st_size for p in weak_dir.glob("*.png"))
-    meta["atlas_full_bytes"] = (atlas_dir / "khiyar_atlas.png").stat().st_size
     meta["atlas_weak_bytes"] = (atlas_dir / "khiyar_atlas_weak.png").stat().st_size
+    meta["atlas_full_bytes"] = (atlas_dir / "khiyar_atlas.png").stat().st_size if ship_full else 0
     (DST / "khiyar_assets.json").write_text(json.dumps(meta, indent=1))
 
     # 4. SHA256SUMS of delivered pack.
@@ -780,7 +912,7 @@ def main() -> None:
              "Licence: project-owned original work. "
              "Client copies: `client/assets/khiyar/` (originals as-is) + `client/assets/khiyar/weak/` "
              "(256px weak-tier variants, portraits 512px) + `client/assets/khiyar/atlas/` "
-             f"(shelf-packed atlas full {full_img.size[0]}x{full_img.size[1]}, weak {weak_img.size[0]}x{weak_img.size[1]}) "
+             f"(shelf-packed atlas full {(str(full_img.size[0]) + 'x' + str(full_img.size[1])) if full_img is not None else 'in optional high-tier pack'}, weak {weak_img.size[0]}x{weak_img.size[1]}) "
              "+ `client/assets/khiyar/ui9/` (UI 9-slice sheets cropped to the main widget) "
              "+ `client/assets/khiyar/city_ground_khiyar.png` (city ground composed from the delivered tile2_* diamonds).",
              "", "| Asset | Source / licence | Date | SHA-256 |", "|---|---|---|---|"]
@@ -800,7 +932,8 @@ def main() -> None:
         text = text.rstrip() + "\n" + block
     sources.write_text(text)
 
-    print(f"KHIYAR_PREPARE_OK files={len(meta['files'])} atlas_full={full_img.size} atlas_weak={weak_img.size} "
+    full_desc = full_img.size if full_img is not None else "omitted(weak tier)"
+    print(f"KHIYAR_PREPARE_OK tier={tier} files={len(meta['files'])} atlas_full={full_desc} atlas_weak={weak_img.size} "
           f"ui9={len(ui9_sizes)} ground={meta['city_ground']} "
           f"weak_bytes={meta['weak_total_bytes']} atlas_full_bytes={meta['atlas_full_bytes']} "
           f"atlas_weak_bytes={meta['atlas_weak_bytes']}")

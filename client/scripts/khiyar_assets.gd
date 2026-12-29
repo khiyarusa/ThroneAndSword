@@ -26,8 +26,20 @@ static func available() -> bool:
 	return FileAccess.file_exists(ATLAS_META) or ResourceLoader.exists(DIR + "khiyar_assets.json")
 
 ## Weak phones keep the 256px variants; balanced/ultra use Khiyar's originals.
+## Pass 07: the initial bundle ships the weak tier only (per-tier split keeps the
+## download <=150 MB); balanced/ultra fall back to the weak tier until the full
+## art pack is fetched separately (stage 30 release pipeline).
 static func weak_for_tier(tier: String) -> bool:
-	return tier != "balanced" and tier != "ultra"
+	if tier != "balanced" and tier != "ultra":
+		return true
+	return not full_tier_available()
+
+static func full_tier_available() -> bool:
+	_ensure_meta()
+	var t = _meta.get("full", {}) if _meta is Dictionary else {}
+	if not (t is Dictionary) or not t.has("texture"):
+		return false
+	return ResourceLoader.exists(str(t["texture"]))
 
 static func _files_meta() -> Dictionary:
 	_ensure_meta()
@@ -48,16 +60,20 @@ static func natural_size(name: String, weak: bool = true) -> Vector2:
 		return tx.get_size()
 	return Vector2.ZERO
 
-## Exact region in the requested tier's atlas (no cross-tier fallback).
+## Exact region in the requested tier's atlas. When the full tier is not
+## installed (weak-only bundle) the weak tier is the single source of truth.
 static func region_exact(sprite_name: String, weak: bool = true) -> Rect2:
 	var sp: Dictionary = _tier(weak).get("sprites", {})
+	if not sp.has(sprite_name) and not weak:
+		sp = _tier(true).get("sprites", {})
 	if not sp.has(sprite_name):
 		return Rect2(0, 0, 0, 0)
 	var r: Array = sp[sprite_name]
 	return Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
 
 static func atlas_tex(weak: bool = true) -> Texture2D:
-	var key := "weak" if weak else "full"
+	var use_weak := weak or not full_tier_available()
+	var key := "weak" if use_weak else "full"
 	if _atlas_tex.has(key):
 		return _atlas_tex[key]
 	_ensure_meta()
@@ -66,16 +82,33 @@ static func atlas_tex(weak: bool = true) -> Texture2D:
 	if tier is Dictionary and tier.has("texture"):
 		path = str(tier["texture"])
 	if path == "" or not ResourceLoader.exists(path):
-		path = DIR + "atlas/khiyar_atlas_weak.png" if weak else DIR + "atlas/khiyar_atlas.png"
+		path = DIR + "atlas/khiyar_atlas_weak.png" if use_weak else DIR + "atlas/khiyar_atlas.png"
+	if not ResourceLoader.exists(path) and not use_weak:
+		path = DIR + "atlas/khiyar_atlas_weak.png"
 	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else null
 	_atlas_tex[key] = tex
 	return tex
 
 static func _tier(weak: bool) -> Dictionary:
 	_ensure_meta()
-	var key := "weak" if weak else "full"
+	var use_weak := weak or not full_tier_available()
+	var key := "weak" if use_weak else "full"
 	var t = _meta.get(key, {}) if _meta is Dictionary else {}
 	return t if t is Dictionary else {}
+
+## Atlas-backed icon texture (pass 07): icons packed in the tier atlas share one
+## GPU texture so a row of icons batches into a single draw call.
+static func icon_texture(name: String, weak: bool = true) -> Texture2D:
+	var use_weak := weak or not full_tier_available()
+	if has_atlas_sprite(name, use_weak):
+		var at := atlas_tex(use_weak)
+		var reg := region_exact(name, use_weak)
+		if at != null and reg.size.x > 0.0:
+			var atlas_t := AtlasTexture.new()
+			atlas_t.atlas = at
+			atlas_t.region = reg
+			return atlas_t
+	return texture(name, use_weak)
 
 static func has_atlas_sprite(sprite_name: String, weak: bool = true) -> bool:
 	var sp: Dictionary = _tier(weak).get("sprites", {})
@@ -101,9 +134,12 @@ static func texture(name: String, weak: bool = true) -> Texture2D:
 	var key := ("weak:" if weak else "orig:") + name
 	if _tex_cache.has(key):
 		return _tex_cache[key]
-	var path := WEAK_DIR + name + ".png" if weak else DIR + name + ".png"
+	var use_weak := weak or not full_tier_available()
+	var path := WEAK_DIR + name + ".png" if use_weak else DIR + name + ".png"
 	if not ResourceLoader.exists(path):
 		path = DIR + name + ".png"
+	if not ResourceLoader.exists(path):
+		path = WEAK_DIR + name + ".png"
 	if not ResourceLoader.exists(path):
 		_tex_cache[key] = null
 		return null

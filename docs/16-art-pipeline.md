@@ -464,3 +464,79 @@ atlas_full_bytes=22800926 atlas_weak_bytes=13527301`.
   march 130, battle 111, alliance 75 (all <= 150). Asset footprint 161.38 MB (above the
   150 MB target, under the 250 MB cap; per-tier download split queued). See
   `docs/perf/khiyar-pass-06-weak.md`.
+
+## Art iteration pass 07 (AGENT-SIGNAL v4, art/animation only — stage 10+ frozen)
+
+- **Battle camera (`world_map_view.gd`)**: one shared `_khiyar_battle_frame(b, vp)` computes the
+  battle framing — centre = tile centre `+(84, 54)·zoom`, `bu = clampf(zoom, 1.12, 2.15)` reduced
+  to fit `av_h = vp.y-112-146` and `av_w = vp.x-24`, centre clamped inside the HUD margins; it
+  returns centre/bu/half_w/top_ext/bot_ext/body_h. `_khiyar_battle_cover(b, vp)` returns the
+  expanded cover rect (margins 34/58) used to dim nearby features (`_dim_feature`: royal city
+  0.62, player city 0.55, others 0.40), hide patrols (`_under_cover`) and relocate/hide city
+  name plates (`_cover_rects`). Battle capture sets `map_view.zoom = 1.7`, cam on the battle tile.
+- **Battle ranks**: `BTL_ROW_STEP = 74`, `BTL_FRONT = 98`; squads (royal catapult 74, siege
+  tower 82, cavalry 68, archer 62, infantry 64; barb 58-72) start at `BTL_FRONT + wu*0.5` step
+  `wu+14`; rows at `(r_i-(n-1)/2)*74`; commander at `side*58*bu, -14*bu` (width 86·bu), barbarian
+  chief at opposite `+14*bu` (70·bu). Ground: two warm `glow` pools (`pool_w = half_w*2 + 190*bu`).
+  Back FX: `fx_smoke_fire` (alpha 0.24), banners ±half_w*0.88, `fx_banner_break` odd rounds,
+  `ring_gold` clash (alpha 0.20); per-unit: commanders `glow` + `ring_gold` 78·bu, foot dust puffs
+  alpha ≤0.13. Front FX: `slash` + `spark` in the gap, `fx_arrow_volley` above the ranks
+  (112·bu), `fx_golden_lightning` skill burst. Bars: width `clampf(half_w*0.92, 132, 196)`, height
+  13, 20 px above the top row, numeric `"%d / %d"` totals, "Skill ready" pill (112 wide) or 3 pips.
+- **March**: `mu = clampf(zoom, 0.86, 1.18)`, commander 104·mu (solid frame), rows by type
+  behind, cover rect `300·mu × 180·mu` around the column keeps the city name plate clear.
+- **Territory/minimap (`scripts/gen_territory_overlay.py`, `scripts/gen_minimap.py`)**: organic
+  curved royal frontier band along the territory path, subtle fill `0.23 + 0.06*grain` (no
+  straight diagonal red lines); minimap repainted with compass, relief, rivers, roads and
+  territory wash.
+- **City (`city_view.gd`)**: ring streets/plazas/canal ground connecting the core + 12 district
+  buildings inside walls, contact shadows, 21 extra city-life props, grouped small labels.
+- **Commanders (`main_menu.gd`)**: hero column frame 272×224, portrait 260×212; 34 px `StarRow`;
+  Level / Power row (font 18 gold); one multi-line summary label (skills/talents/equipment,
+  font 13) paired with 3 rows of 30 px Khiyar icons (`_khiyar_icon` uses `icon_texture` over
+  the tier atlas); fonts enlarged across stats/actions/equipment/skills/talents; 2 stat-card
+  PanelContainers + lion-statue watermark removed → 147 draw calls.
+- **Asset tier split (`scripts/prepare_khiyar.py`, `khiyar_assets.gd`)**: `--tier weak|full|all`
+  (default weak via `TNS_KHIYAR_TIER`); weak ships weak derivatives + weak atlas (2048x8192) +
+  ui9 + city ground; `full_tier_available()`, `weak_for_tier()`, `icon_texture(name, weak)`.
+  Client asset footprint 161.38 → **65.43 MB** (<=150 MB target). Balanced/ultra fall back to
+  weak art until the full-tier pack ships (honest).
+- **Tests/perf**: `SHELL_TEST_PASS`, locale parity 522 keys, goldens 22/22 `mean_diff 0.000`;
+  weak draws shell 80, chronicle 72, gate 80, map 134, city 128, city live 128, commanders 147,
+  map march 134, battle 126, alliance 75 (all <= 150); RAM ~76.9-77.9 MB; texture ~216.2-216.8 MB.
+  See `docs/perf/khiyar-pass-07-weak.md`.
+
+### Pass 07 v5 amendment — Khiyar pass-07 pack (commit `ad7dc67`, 32 PNGs) folded in before evidence
+
+- **Loader (`scripts/prepare_khiyar.py`)**: the 32 new sprites are added to `ATLAS_WEAK_ONLY`
+  (8 `unit_*`, 8 `border_*`, 8 `ground_*`, 8 commander-panel pieces). The weak atlas stays
+  2048x8192 (164 packed / 192 atlas sprites); total pack now 226 PNGs; client asset
+  footprint 70.66 MB.
+- **Battle (`world_map_view.gd`)**: `_khiyar_battle_unit(kind, second)` maps rows to
+  `unit_cavalry/unit_archers/unit_infantry` (+`unit_spearmen` as the second squad),
+  `unit_catapult`, `unit_ram`; `unit_commander` leads the royal line, `unit_barbarian_chief`
+  the warband; `_khiyar_battle_extent` top margin raised to `half_span + 96` for the taller
+  sprites; `_khiyar_battle_frame` play area starts at y=150 so bars and the skill pill stay
+  clear of the top HUD; march rows use the same `unit_*` set.
+- **Territory (`scripts/gen_territory_overlay.py`, `world_map_view.gd`)**: the baked border
+  band was removed; fill stays subtle (`0.30 + 0.06*grain`); the generator emits 121 live
+  border pieces along the real frontier runs — `border_flags_row`, `border_curve_crimson`,
+  `border_torches_row`, `border_curve_gold`, `border_fence_curve` cycling per ~3-tile chunk
+  (flipped on iso-y runs), `border_stone_marker` at 10 turns, `border_alliance_plaque` at
+  the 5 capitals, road `border_gate`; `_draw_khiyar_territory_borders` draws them from the
+  weak atlas with atlas-only `fx_march_dust` glow halos (no battle-atlas switch, no
+  transform resets) so the whole border batches.
+- **City (`city_view.gd`)**: `_draw_khiyar_ground_tiles()` lays 14 iso-diamond decals from
+  the delivered `ground_*` set (mosaic plaza, sun plaza, 3 avenue segments, 4 ring street
+  arcs, market yard, lawn, dirt yard, 3 alleys) straight after the continuous ground,
+  warm-graded `Color(1.0, 0.95, 0.87, 0.94)`; all atlas-batched (city draws stay 128).
+- **Commanders (`main_menu.gd`)**: `StarRow.configure_painted()` draws the delivered
+  `star_row` (unearned slots veiled by one dark rect); new `CmdHeroArt` control behind the
+  hero column paints `panel_bg_pattern`, the `xp_bar` (groove src 212..350, gold bricks
+  68..204 clipped by progress, end ornaments), the `skill_card_frame` (icon in the round
+  frame, two caption slots), `talent_tree_frame` (4 talent icons on the node rings),
+  `equipment_grid` (3 equipment icons in the top slots), `honor_medal`, `rank_insignia`;
+  the ProgressBar is hidden (value kept for tests) behind a painted spacer.
+- **Perf after v5**: draws shell 80, chronicle 72, gate 80, map 134, city 128, city live 128,
+  commanders 149, map march 138, battle 126, alliance 75; RAM 77.0-77.8 MB; texture
+  216.2-216.8 MB; assets 70.66 MB.

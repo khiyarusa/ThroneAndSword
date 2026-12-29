@@ -242,6 +242,16 @@ var cmd_star_row = null
 var cmd_xp_bar: ProgressBar
 var cmd_xp_label: Label
 var cmd_points_label: Label
+var cmd_level_value: Label
+var cmd_power_value: Label
+var cmd_summary_box: HBoxContainer
+var cmd_summary_text: Label
+var cmd_summary_icons: VBoxContainer
+# Pass 07 pack (v5): painted hero-column art (panel_bg_pattern, xp_bar, skill
+# card / talent tree / equipment grid tiles, honor medal, rank insignia).
+var cmd_hero_art = null
+var cmd_xp_spacer: Control
+var cmd_art_row: Control
 var cmd_stats_title: Label
 var cmd_stat_value: Dictionary = {}
 var cmd_stat_name_labels: Dictionary = {}
@@ -1093,7 +1103,7 @@ func _khiyar_icon(name: String, px: float) -> TextureRect:
     # the pack is absent so the text-only fallback still renders).
     if not _khiyar_mode:
         return null
-    var tex := KhiyarAssets.texture(name, KhiyarAssets.weak_for_tier(quality_tier))
+    var tex := KhiyarAssets.icon_texture(name, KhiyarAssets.weak_for_tier(quality_tier))
     if tex == null:
         return null
     var tr := TextureRect.new()
@@ -2041,6 +2051,9 @@ func _animate_motion(_delta: float) -> void:
             if cmd_star_row != null:
                 cmd_star_row.t_ms = t
                 cmd_star_row.queue_redraw()
+        if cmd_hero_art != null:
+            cmd_hero_art.t_ms = t
+            cmd_hero_art.queue_redraw()
     if gate_overlay != null and gate_overlay.visible and gate_session_panel != null:
         # Gentle pulse on an open live session panel.
         gate_session_panel.modulate = Color(1, 1, 1, 0.94 + 0.06 * sin(t * 2.4))
@@ -2089,20 +2102,52 @@ class StarRow extends Control:
     var region: Rect2
     var use_region: bool = false
     var t_ms: float = 0.0
+    var px: float = 28.0
+    var gap: float = 2.0
+    # Pass 07 pack (v5): painted 5-star row (delivered `star_row` sprite). The
+    # earned stars stay bright; unearned slots are veiled so the count is honest.
+    var art_tex: Texture2D = null
+    var art_reg: Rect2
+    var art_w: float = 0.0
+    var art_weak: bool = true
+    # star slot x-fractions of the delivered 448x206 star_row sheet
+    const ART_SLOT_X := [0.0, 0.212, 0.414, 0.619, 0.830]
+    const ART_SLOT_W := 0.212
+    const ART_SLOT_H := 0.64
 
-    func configure(star_tex: Texture2D, reg: Rect2, use_reg: bool) -> void:
+    func configure(star_tex: Texture2D, reg: Rect2, use_reg: bool, size_px: float = 28.0) -> void:
         tex = star_tex
         region = reg
         use_region = use_reg
-        custom_minimum_size = Vector2(float(total) * 30.0, 28.0)
+        px = size_px
+        custom_minimum_size = Vector2(float(total) * (px + gap), px)
+        mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+    func configure_painted(art_texture: Texture2D, reg: Rect2, width_px: float, weak: bool = true) -> void:
+        art_tex = art_texture
+        art_reg = reg
+        art_w = width_px
+        art_weak = weak
+        if art_tex != null and art_reg.size.x > 0.0 and art_reg.size.y > 0.0:
+            custom_minimum_size = Vector2(width_px, width_px * art_reg.size.y / art_reg.size.x)
         mouse_filter = Control.MOUSE_FILTER_IGNORE
 
     func _draw() -> void:
+        if art_tex != null and art_reg.size.x > 0.0 and art_reg.size.y > 0.0 and total == 5:
+            var sz := size
+            draw_texture_rect_region(art_tex, Rect2(Vector2.ZERO, sz), art_reg)
+            # Unearned slots (always the trailing run) are veiled with one dark
+            # rect so the painted row stays honest and costs a single draw call.
+            var earned := clampi(stars, 0, total)
+            if earned < total:
+                var x0 := float(ART_SLOT_X[earned]) * sz.x
+                draw_rect(Rect2(x0 + sz.x * 0.012, sz.y * 0.05, sz.x - x0 - sz.x * 0.02, sz.y * 0.56), Color(0.03, 0.035, 0.055, 0.56), true)
+            return
         if tex == null:
             return
         for i in total:
-            var pos := Vector2(float(i) * 30.0, 0.0)
-            var sz := Vector2(28.0, 28.0)
+            var pos := Vector2(float(i) * (px + gap), 0.0)
+            var sz := Vector2(px, px)
             var col := Color(0.24, 0.23, 0.21, 0.55)
             if i < stars:
                 var tw := 0.85 + 0.15 * sin(t_ms * 2.6 + float(i) * 0.7)
@@ -2111,6 +2156,157 @@ class StarRow extends Control:
                 draw_texture_rect_region(tex, Rect2(pos, sz), region, col)
             else:
                 draw_texture_rect(tex, Rect2(pos, sz), false, col)
+
+
+class CmdHeroArt extends Control:
+    ## Pass 07 pack (v5): paints the hero-column pieces under the portrait from
+    ## Khiyar's delivered set — panel_bg_pattern (info backdrop), xp_bar (real
+    ## progress), skill_card_frame + talent_tree_frame + equipment_grid summary
+    ## tiles (icons + captions), honor_medal and rank_insignia. All from the
+    ## tier atlas so the whole block costs a couple of draw calls.
+    var col: Control = null
+    var frame_node: Control = null
+    var xp_node: Control = null
+    var xp_parent: Control = null
+    var tiles_node: Control = null
+    var font: Font = null
+    var weak: bool = true
+    var rtl: bool = false
+    var t_ms: float = 0.0
+    var xp_frac: float = 0.0
+    var skill_icon: String = "skill_sword"
+    var skill_cap_a: String = ""
+    var skill_cap_b: String = ""
+    var talent_icons: Array = []
+    var talent_cap: String = ""
+    var equip_icons: Array = []
+    var equip_cap: String = ""
+    var rank_stars: int = 0
+
+    func _atlas() -> Texture2D:
+        return KhiyarAssets.atlas_tex(weak)
+
+    func _spr(name: String, rect: Rect2, anchor: Vector2 = Vector2(0.5, 0.5), tint: Color = Color(1, 1, 1, 1)) -> bool:
+        if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+            return false
+        var tex := _atlas()
+        var reg := KhiyarAssets.region_exact(name, weak)
+        if tex == null or reg.size.x <= 0.0 or reg.size.y <= 0.0:
+            return false
+        var p := rect.position + anchor * rect.size
+        draw_texture_rect_region(tex, Rect2(p.x - anchor.x * rect.size.x, p.y - anchor.y * rect.size.y, rect.size.x, rect.size.y), reg, tint)
+        return true
+
+    func _sub_spr(name: String, src_frac: Rect2, dest: Rect2, tint: Color = Color(1, 1, 1, 1)) -> bool:
+        if dest.size.x <= 0.0 or dest.size.y <= 0.0:
+            return false
+        var tex := _atlas()
+        var reg := KhiyarAssets.region_exact(name, weak)
+        if tex == null or reg.size.x <= 0.0 or reg.size.y <= 0.0:
+            return false
+        var src := Rect2(reg.position.x + src_frac.position.x * reg.size.x, reg.position.y + src_frac.position.y * reg.size.y,
+            src_frac.size.x * reg.size.x, src_frac.size.y * reg.size.y)
+        draw_texture_rect_region(tex, dest, src, tint)
+        return true
+
+    func _txt(text: String, x: float, y: float, w: float, fsize: int, col: Color) -> void:
+        # Single text draw (no outline pass) keeps the weak draw-call budget:
+        # captions sit inside dark card slots so contrast stays readable.
+        if font == null or text == "":
+            return
+        draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, col)
+
+    func _draw() -> void:
+        if col == null or not is_instance_valid(col):
+            return
+        var org := col.position
+        var cw := col.size.x
+        # 1. Info backdrop: the delivered ornate panel pattern fills the hero
+        # block under the portrait so no flat dark void remains.
+        if frame_node != null and is_instance_valid(frame_node):
+            var info_y := org.y + frame_node.position.y + frame_node.size.y - 2.0
+            var ph := org.y + col.size.y - info_y
+            if ph > 10.0:
+                _spr("panel_bg_pattern", Rect2(org.x, info_y, cw, ph), Vector2(0.5, 0.5), Color(0.58, 0.60, 0.68, 0.98))
+        # 2. Painted XP bar (groove + clipped golden fill + end ornaments).
+        if xp_node != null and is_instance_valid(xp_node):
+            var xpos := org + (xp_parent.position if xp_parent != null and is_instance_valid(xp_parent) else Vector2.ZERO) + xp_node.position
+            var xr := Rect2(xpos, xp_node.size)
+            if xr.size.x > 20.0 and xr.size.y > 8.0:
+                # groove (src x 212..350, y 36..152) and gold bricks (src x 68..204)
+                var left_w := xr.size.x * 62.0 / 448.0
+                var right_w := xr.size.x * 86.0 / 448.0
+                var ix := xr.position.x + left_w * 0.70
+                var iw := maxf(1.0, xr.size.x - left_w * 0.70 - right_w * 0.70)
+                var iy := xr.position.y + xr.size.y * 36.0 / 189.0
+                var ih := xr.size.y * 116.0 / 189.0
+                _sub_spr("xp_bar", Rect2(212.0 / 448.0, 36.0 / 189.0, 138.0 / 448.0, 116.0 / 189.0), Rect2(ix, iy, iw, ih))
+                var f := clampf(xp_frac, 0.0, 1.0)
+                if f > 0.004:
+                    var pulse := 0.88 + 0.12 * sin(t_ms * 2.2)
+                    _sub_spr("xp_bar", Rect2(68.0 / 448.0, 36.0 / 189.0, 136.0 / 448.0 * f, 116.0 / 189.0), Rect2(ix, iy, iw * f, ih), Color(1.0, pulse, pulse * 0.92, 1.0))
+                _sub_spr("xp_bar", Rect2(0.0, 0.0, 62.0 / 448.0, 1.0), Rect2(xr.position.x, xr.position.y, left_w, xr.size.y))
+                _sub_spr("xp_bar", Rect2(360.0 / 448.0, 0.0, 88.0 / 448.0, 1.0), Rect2(xr.position.x + xr.size.x - right_w, xr.position.y, right_w, xr.size.y))
+        # 3. Summary tiles: skill card / talent tree / equipment grid with the
+        # commander's Khiyar icons and captions, plus the honor medal.
+        if tiles_node != null and is_instance_valid(tiles_node):
+            var tr := Rect2(org + tiles_node.position, tiles_node.size)
+            var th := tr.size.y
+            var gap := 5.0
+            var w_skill := th * 0.758
+            var w_tal := th * 0.653
+            var w_eq := th * 0.914
+            var total_w := w_skill + w_tal + w_eq + gap * 2.0
+            var x0 := tr.position.x + maxf(0.0, (tr.size.x - total_w) * 0.5)
+            var y0 := tr.position.y
+            # honor medal hung at the left of the tile row when it fits
+            var medal_w := 0.0
+            if tr.size.x - total_w > 46.0:
+                medal_w = minf(44.0, tr.size.x - total_w - 4.0)
+                var mh := medal_w * 599.0 / 329.0
+                var bob := sin(t_ms * 1.6) * 1.2
+                _spr("honor_medal", Rect2(x0 - 4.0, y0 - 2.0 + bob, medal_w, mh), Vector2(1.0, 0.5), Color(1.06, 1.04, 0.98, 1.0))
+            # --- skill card: icon in the round frame, two caption slots below
+            var sr := Rect2(x0, y0, w_skill, th)
+            _spr("skill_card_frame", sr)
+            var icon_s := w_skill * 0.36
+            _spr(str(skill_icon), Rect2(x0 + w_skill * 0.355 - icon_s * 0.5, y0 + th * 0.325 - icon_s * 0.5, icon_s, icon_s))
+            _txt(str(skill_cap_a), x0 + w_skill * 0.06, y0 + th * 0.675, w_skill * 0.64, 10, Color(0.96, 0.90, 0.74, 1.0))
+            _txt(str(skill_cap_b), x0 + w_skill * 0.06, y0 + th * 0.765, w_skill * 0.64, 10, Color(1.0, 0.88, 0.56, 1.0))
+            x0 += w_skill + gap
+            # --- talent tree: four talent icons seated on the delivered node rings
+            var trr := Rect2(x0, y0, w_tal, th)
+            _spr("talent_tree_frame", trr)
+            var tnodes := [Vector2(0.30, 0.305), Vector2(0.71, 0.305), Vector2(0.305, 0.665), Vector2(0.705, 0.675)]
+            var tsz := w_tal * 0.19
+            for i in mini(tnodes.size(), talent_icons.size()):
+                var nd: Vector2 = tnodes[i]
+                var ent = talent_icons[i]
+                var on_t := true
+                var nm := str(ent)
+                if ent is Array:
+                    nm = str(ent[0])
+                    on_t = bool(ent[1])
+                var tc := Color(1, 1, 1, 1) if on_t else Color(0.55, 0.53, 0.50, 0.62)
+                _spr(nm, Rect2(x0 + nd.x * w_tal - tsz * 0.5, y0 + nd.y * th - tsz * 0.5, tsz, tsz), Vector2(0.5, 0.5), tc)
+            _txt(str(talent_cap), x0 + w_tal * 0.12, y0 + th * 0.925, w_tal * 0.76, 9, Color(0.96, 0.90, 0.74, 1.0))
+            x0 += w_tal + gap
+            # --- equipment grid: three equipped icons in the top-row slots
+            var er := Rect2(x0, y0, w_eq, th)
+            _spr("equipment_grid", er)
+            var eslots := [Vector2(0.21, 0.27), Vector2(0.51, 0.27), Vector2(0.80, 0.27)]
+            var esz := w_eq * 0.22
+            for i in mini(eslots.size(), equip_icons.size()):
+                var sl: Vector2 = eslots[i]
+                var nm2 := str(equip_icons[i])
+                _spr(nm2, Rect2(x0 + sl.x * w_eq - esz * 0.5, y0 + sl.y * th - esz * 0.5, esz, esz))
+            _txt(str(equip_cap), x0 + w_eq * 0.10, y0 + th * 0.935, w_eq * 0.80, 9, Color(0.96, 0.90, 0.74, 1.0))
+            # --- rank insignia pinned at the right edge of the block
+            if medal_w > 0.0:
+                var iw2 := 30.0
+                var ih2 := iw2 * 515.0 / 425.0
+                var bob2 := sin(t_ms * 1.4 + 1.0) * 0.9
+                _spr("rank_insignia", Rect2(tr.position.x + tr.size.x - iw2 + 2.0, y0 - 2.0 + bob2, iw2, ih2), Vector2(1.0, 0.5), Color(1.05, 1.02, 0.96, 1.0))
 
 
 func _wire_button_motion(node: Node) -> void:
@@ -4022,8 +4218,8 @@ func _build_commanders_overlay() -> void:
     body_margin.anchor_right = 1.0
     body_margin.anchor_top = 0.0
     body_margin.anchor_bottom = 1.0
-    body_margin.offset_top = 92
-    body_margin.offset_bottom = -16
+    body_margin.offset_top = 88
+    body_margin.offset_bottom = -12
     body_margin.add_theme_constant_override("margin_left", 24)
     body_margin.add_theme_constant_override("margin_right", 24)
     commanders_overlay.add_child(body_margin)
@@ -4049,21 +4245,6 @@ func _build_commanders_overlay() -> void:
     roster_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
     roster_stage.custom_minimum_size = Vector2(0, 160)
     roster_col.add_child(roster_stage)
-    if _khiyar_mode:
-        var lion_tex := KhiyarAssets.texture("lion_statue", KhiyarAssets.weak_for_tier(quality_tier))
-        if lion_tex != null:
-            var roster_fill := CenterContainer.new()
-            roster_fill.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-            roster_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            roster_stage.add_child(roster_fill)
-            var lr := TextureRect.new()
-            lr.texture = lion_tex
-            lr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            lr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            lr.custom_minimum_size = Vector2(150, 134)
-            lr.modulate = Color(1.0, 0.94, 0.84, 0.22)
-            lr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            roster_fill.add_child(lr)
     var roster_scroll := ScrollContainer.new()
     roster_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -4079,16 +4260,25 @@ func _build_commanders_overlay() -> void:
     hero_panel.custom_minimum_size = Vector2(332, 0)
     hero_panel.add_theme_stylebox_override("panel", _cmd_panel_style())
     body.add_child(hero_panel)
+    # Painted hero art sits behind the hero column (drawn first by the panel).
+    cmd_hero_art = CmdHeroArt.new()
+    cmd_hero_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    cmd_hero_art.weak = KhiyarAssets.weak_for_tier(quality_tier)
+    cmd_hero_art.font = _font("fa_ui" if _is_rtl() else "en_ui")
+    cmd_hero_art.rtl = _is_rtl()
+    cmd_hero_art.visible = _khiyar_mode
+    hero_panel.add_child(cmd_hero_art)
     var hero_col := VBoxContainer.new()
-    hero_col.add_theme_constant_override("separation", 5)
+    hero_col.add_theme_constant_override("separation", 2)
     hero_panel.add_child(hero_col)
+    cmd_hero_art.col = hero_col
     var frame := PanelContainer.new()
-    frame.custom_minimum_size = Vector2(288, 300)
+    frame.custom_minimum_size = Vector2(272, 196)
     var frame_style := _texture_style("res://assets/theme/panel_royal.png", 26, 6, 6)
     frame.add_theme_stylebox_override("panel", frame_style)
     hero_col.add_child(frame)
     var portrait_holder := Control.new()
-    portrait_holder.custom_minimum_size = Vector2(276, 288)
+    portrait_holder.custom_minimum_size = Vector2(260, 184)
     portrait_holder.clip_contents = true
     frame.add_child(portrait_holder)
     cmd_portrait_glow = TextureRect.new()
@@ -4130,7 +4320,7 @@ func _build_commanders_overlay() -> void:
     cmd_particles.preprocess = 4.0
     cmd_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
     cmd_particles.emission_rect_extents = Vector2(150, 160)
-    cmd_particles.position = Vector2(138, 146)
+    cmd_particles.position = Vector2(130, 92)
     cmd_particles.direction = Vector2(0.2, -1.0)
     cmd_particles.spread = 60.0
     cmd_particles.gravity = Vector2(0, -5.0)
@@ -4146,54 +4336,85 @@ func _build_commanders_overlay() -> void:
 
     cmd_name_label = Label.new()
     cmd_name_label.add_theme_color_override("font_color", _color("gold_400"))
-    cmd_name_label.add_theme_font_size_override("font_size", 27)
+    cmd_name_label.add_theme_font_size_override("font_size", 25)
+    cmd_name_label.clip_text = true
+    cmd_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     hero_col.add_child(cmd_name_label)
     cmd_title_label = Label.new()
     cmd_title_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    cmd_title_label.add_theme_font_size_override("font_size", 15)
+    cmd_title_label.add_theme_font_size_override("font_size", 14)
+    cmd_title_label.clip_text = true
+    cmd_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     hero_col.add_child(cmd_title_label)
     cmd_meta_label = Label.new()
     cmd_meta_label.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_meta_label.add_theme_font_size_override("font_size", 13)
+    cmd_meta_label.add_theme_font_size_override("font_size", 12)
     hero_col.add_child(cmd_meta_label)
     cmd_stars_row = HBoxContainer.new()
-    cmd_stars_row.add_theme_constant_override("separation", 4)
+    cmd_stars_row.add_theme_constant_override("separation", 0)
+    cmd_stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
     hero_col.add_child(cmd_stars_row)
     var star_tex: Texture2D = _khiyar_tex("commander_star", "res://assets/theme/star.svg")
     cmd_star_row = StarRow.new()
     var star_reg := KhiyarAssets.region_exact("commander_star", KhiyarAssets.weak_for_tier(quality_tier)) if (_khiyar_mode and star_tex != null) else Rect2()
-    cmd_star_row.configure(star_tex, star_reg, star_reg.size.x > 0.0)
+    cmd_star_row.configure(star_tex, star_reg, star_reg.size.x > 0.0, 34.0)
+    # Pass 07 pack (v5): the delivered painted 5-star row replaces the drawn
+    # icons in Khiyar mode (earned stars bright, unearned veiled).
+    if _khiyar_mode:
+        var art_stars := KhiyarAssets.atlas_tex(KhiyarAssets.weak_for_tier(quality_tier))
+        var art_stars_reg := KhiyarAssets.region_exact("star_row", KhiyarAssets.weak_for_tier(quality_tier))
+        if art_stars != null and art_stars_reg.size.x > 0.0:
+            cmd_star_row.configure_painted(art_stars, art_stars_reg, 192.0, KhiyarAssets.weak_for_tier(quality_tier))
     cmd_stars_row.add_child(cmd_star_row)
     var xp_row := HBoxContainer.new()
-    xp_row.add_theme_constant_override("separation", 10)
+    xp_row.add_theme_constant_override("separation", 8)
+    xp_row.alignment = BoxContainer.ALIGNMENT_CENTER
     hero_col.add_child(xp_row)
     cmd_xp_bar = _make_progress_bar(_color("gold_500"))
     cmd_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     cmd_xp_bar.custom_minimum_size = Vector2(0, 10)
     xp_row.add_child(cmd_xp_bar)
+    # Painted XP bar spacer: CmdHeroArt draws the delivered xp_bar art in this
+    # slot; the ProgressBar node stays for the value/tests but is hidden.
+    cmd_xp_spacer = Control.new()
+    cmd_xp_spacer.custom_minimum_size = Vector2(122, 52)
+    cmd_xp_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    xp_row.add_child(cmd_xp_spacer)
+    cmd_xp_bar.visible = not _khiyar_mode
     cmd_xp_label = Label.new()
     cmd_xp_label.add_theme_color_override("font_color", _color("sandstone_400"))
     cmd_xp_label.add_theme_font_size_override("font_size", 12)
     xp_row.add_child(cmd_xp_label)
+    # Pass 07 pack (v5): level / power / talent points share one royal line, and
+    # the delivered skill card, talent tree and equipment grid tiles carry the
+    # summary under the portrait (painted by CmdHeroArt).
+    var stat_cards := HBoxContainer.new()
+    stat_cards.alignment = BoxContainer.ALIGNMENT_CENTER
+    stat_cards.add_theme_constant_override("separation", 12)
+    hero_col.add_child(stat_cards)
     cmd_points_label = Label.new()
     cmd_points_label.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_points_label.add_theme_font_size_override("font_size", 14)
-    hero_col.add_child(cmd_points_label)
-    var hero_fill := CenterContainer.new()
-    hero_fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    hero_col.add_child(hero_fill)
-    if _khiyar_mode:
-        var div_tex := KhiyarAssets.texture("divider", KhiyarAssets.weak_for_tier(quality_tier))
-        if div_tex != null:
-            var dr := TextureRect.new()
-            dr.texture = div_tex
-            dr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-            dr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-            dr.custom_minimum_size = Vector2(210, 52)
-            dr.modulate = Color(1.0, 0.95, 0.86, 0.85)
-            dr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-            hero_fill.add_child(dr)
+    cmd_points_label.add_theme_font_size_override("font_size", 13)
+    stat_cards.add_child(cmd_points_label)
+    cmd_level_value = Label.new()
+    cmd_level_value.add_theme_color_override("font_color", _color("gold_400"))
+    cmd_level_value.add_theme_font_size_override("font_size", 18)
+    stat_cards.add_child(cmd_level_value)
+    cmd_power_value = Label.new()
+    cmd_power_value.add_theme_color_override("font_color", _color("gold_400"))
+    cmd_power_value.add_theme_font_size_override("font_size", 18)
+    stat_cards.add_child(cmd_power_value)
+    cmd_art_row = Control.new()
+    cmd_art_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    cmd_art_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    cmd_art_row.custom_minimum_size = Vector2(0, 100)
+    cmd_art_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    hero_col.add_child(cmd_art_row)
+    cmd_hero_art.frame_node = frame
+    cmd_hero_art.xp_node = cmd_xp_spacer
+    cmd_hero_art.xp_parent = xp_row
+    cmd_hero_art.tiles_node = cmd_art_row
 
     # Detail column (scrollable)
     var detail_panel := PanelContainer.new()
@@ -4205,7 +4426,7 @@ func _build_commanders_overlay() -> void:
     detail_panel.add_child(detail_outer)
     cmd_status_label = Label.new()
     cmd_status_label.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_status_label.add_theme_font_size_override("font_size", 10)
+    cmd_status_label.add_theme_font_size_override("font_size", 11)
     cmd_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     detail_outer.add_child(cmd_status_label)
     var scroll := ScrollContainer.new()
@@ -4216,7 +4437,7 @@ func _build_commanders_overlay() -> void:
     detail_outer.add_child(scroll)
     cmd_detail_col = VBoxContainer.new()
     cmd_detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    cmd_detail_col.add_theme_constant_override("separation", 3)
+    cmd_detail_col.add_theme_constant_override("separation", 2)
     scroll.add_child(cmd_detail_col)
 
     var detail_cols := HBoxContainer.new()
@@ -4229,13 +4450,13 @@ func _build_commanders_overlay() -> void:
     detail_cols.add_child(left_col)
     var right_col := VBoxContainer.new()
     right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    right_col.add_theme_constant_override("separation", 2)
+    right_col.add_theme_constant_override("separation", 1)
     detail_cols.add_child(right_col)
 
     # Left column: attributes, actions, equipment, talents.
     cmd_stats_title = Label.new()
     cmd_stats_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_stats_title.add_theme_font_size_override("font_size", 15)
+    cmd_stats_title.add_theme_font_size_override("font_size", 16)
     left_col.add_child(cmd_stats_title)
     var stats_panel := PanelContainer.new()
     stats_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4248,22 +4469,22 @@ func _build_commanders_overlay() -> void:
     stats_panel.add_child(stats_col)
     var stats_names := VBoxContainer.new()
     stats_names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    stats_names.add_theme_constant_override("separation", 4)
+    stats_names.add_theme_constant_override("separation", 3)
     stats_col.add_child(stats_names)
     var stats_values := VBoxContainer.new()
-    stats_values.add_theme_constant_override("separation", 4)
+    stats_values.add_theme_constant_override("separation", 3)
     stats_col.add_child(stats_values)
     for stat_key in CMD_STAT_KEYS:
         var sl := Label.new()
         sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         sl.add_theme_color_override("font_color", _color("text_muted"))
-        sl.add_theme_font_size_override("font_size", 11)
+        sl.add_theme_font_size_override("font_size", 13)
         sl.clip_text = true
         sl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         stats_names.add_child(sl)
         var sv := Label.new()
         sv.add_theme_color_override("font_color", _color("gold_400"))
-        sv.add_theme_font_size_override("font_size", 14)
+        sv.add_theme_font_size_override("font_size", 16)
         sv.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _is_rtl() else HORIZONTAL_ALIGNMENT_RIGHT
         stats_values.add_child(sv)
         sl.set_meta("stat_key", stat_key)
@@ -4281,7 +4502,7 @@ func _build_commanders_overlay() -> void:
     left_col.add_child(actions_head)
     cmd_actions_title = Label.new()
     cmd_actions_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_actions_title.add_theme_font_size_override("font_size", 15)
+    cmd_actions_title.add_theme_font_size_override("font_size", 16)
     cmd_actions_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     actions_head.add_child(cmd_actions_title)
     cmd_active_button = Button.new()
@@ -4304,12 +4525,12 @@ func _build_commanders_overlay() -> void:
     cmd_train_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_train_button.clip_text = true
     cmd_train_button.focus_mode = Control.FOCUS_NONE
-    cmd_train_button.add_theme_font_size_override("font_size", 13)
+    cmd_train_button.add_theme_font_size_override("font_size", 14)
     cmd_train_button.pressed.connect(_on_cmd_train_pressed)
     train_col.add_child(cmd_train_button)
     cmd_train_cost_label = Label.new()
     cmd_train_cost_label.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_train_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_train_cost_label.add_theme_font_size_override("font_size", 12)
     cmd_train_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     train_col.add_child(cmd_train_cost_label)
     var star_col := VBoxContainer.new()
@@ -4321,12 +4542,12 @@ func _build_commanders_overlay() -> void:
     cmd_star_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_star_button.clip_text = true
     cmd_star_button.focus_mode = Control.FOCUS_NONE
-    cmd_star_button.add_theme_font_size_override("font_size", 13)
+    cmd_star_button.add_theme_font_size_override("font_size", 14)
     cmd_star_button.pressed.connect(_on_cmd_star_pressed)
     star_col.add_child(cmd_star_button)
     cmd_star_cost_label = Label.new()
     cmd_star_cost_label.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_star_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_star_cost_label.add_theme_font_size_override("font_size", 12)
     cmd_star_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     star_col.add_child(cmd_star_cost_label)
 
@@ -4336,7 +4557,7 @@ func _build_commanders_overlay() -> void:
     left_col.add_child(left_gap_b)
     cmd_equip_title = Label.new()
     cmd_equip_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_equip_title.add_theme_font_size_override("font_size", 15)
+    cmd_equip_title.add_theme_font_size_override("font_size", 16)
     left_col.add_child(cmd_equip_title)
     cmd_equip_box = VBoxContainer.new()
     cmd_equip_box.add_theme_constant_override("separation", 3)
@@ -4360,7 +4581,7 @@ func _build_commanders_overlay() -> void:
             ecol.add_child(eicon)
         var elbl := Label.new()
         elbl.add_theme_color_override("font_color", _color("parchment_200"))
-        elbl.add_theme_font_size_override("font_size", 11)
+        elbl.add_theme_font_size_override("font_size", 13)
         elbl.clip_text = true
         elbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         elbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4369,7 +4590,7 @@ func _build_commanders_overlay() -> void:
         ebtn.custom_minimum_size = Vector2(0, 28)
         ebtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         ebtn.focus_mode = Control.FOCUS_NONE
-        ebtn.add_theme_font_size_override("font_size", 10)
+        ebtn.add_theme_font_size_override("font_size", 12)
         ebtn.clip_text = true
         ebtn.pressed.connect(_on_cmd_equip_pressed.bind(slot))
         ecol.add_child(ebtn)
@@ -4393,23 +4614,23 @@ func _build_commanders_overlay() -> void:
         skills_head.add_child(skills_icon)
     cmd_skills_title = Label.new()
     cmd_skills_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_skills_title.add_theme_font_size_override("font_size", 15)
+    cmd_skills_title.add_theme_font_size_override("font_size", 16)
     skills_head.add_child(cmd_skills_title)
     cmd_skills_box = GridContainer.new()
     cmd_skills_box.columns = 1
     cmd_skills_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_skills_box.add_theme_constant_override("h_separation", 6)
-    cmd_skills_box.add_theme_constant_override("v_separation", 2)
+    cmd_skills_box.add_theme_constant_override("v_separation", 1)
     right_col.add_child(cmd_skills_box)
     cmd_talents_title = Label.new()
     cmd_talents_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_talents_title.add_theme_font_size_override("font_size", 15)
+    cmd_talents_title.add_theme_font_size_override("font_size", 16)
     right_col.add_child(cmd_talents_title)
     cmd_talents_grid = GridContainer.new()
     cmd_talents_grid.columns = 2
     cmd_talents_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_talents_grid.add_theme_constant_override("h_separation", 6)
-    cmd_talents_grid.add_theme_constant_override("v_separation", 2)
+    cmd_talents_grid.add_theme_constant_override("v_separation", 1)
     right_col.add_child(cmd_talents_grid)
 
     _wire_button_motion(commanders_overlay)
@@ -4580,7 +4801,7 @@ func _refresh_commanders_ui() -> void:
         var nl := Label.new()
         nl.text = t("cmd.%s.name" % template)
         nl.add_theme_color_override("font_color", _color("gold_400") if selected else _color("parchment_200"))
-        nl.add_theme_font_size_override("font_size", 14)
+        nl.add_theme_font_size_override("font_size", 15)
         nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
         nl.clip_text = true
         nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -4591,7 +4812,7 @@ func _refresh_commanders_ui() -> void:
         var star_lbl := Label.new()
         star_lbl.text = "%s %s/5 • %s %s • %s" % [t("cmd.stars"), _fmt_int(stars), t("cmd.level"), _fmt_int(int(c.get("level", 1))), t("cmd.rarity." + str(c.get("rarity", "veteran")))]
         star_lbl.add_theme_color_override("font_color", _color("gold_500"))
-        star_lbl.add_theme_font_size_override("font_size", 10)
+        star_lbl.add_theme_font_size_override("font_size", 11)
         star_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
         star_lbl.clip_text = true
         star_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -4612,7 +4833,7 @@ func _refresh_commanders_ui() -> void:
         cmd_skills_box.add_child(panel)
         var info := VBoxContainer.new()
         info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        info.add_theme_constant_override("separation", 1)
+        info.add_theme_constant_override("separation", 0)
         panel.add_child(info)
         var head := HBoxContainer.new()
         head.add_theme_constant_override("separation", 6)
@@ -4625,7 +4846,7 @@ func _refresh_commanders_ui() -> void:
         var nm := Label.new()
         nm.text = "%s  —  %s %s/%s" % [t("cmd.skill.%s.%d.name" % [template_sel, idx]), t("cmd.level_short"), _fmt_int(lvl), _fmt_int(int(cur.get("skill_max_level", 5)))]
         nm.add_theme_color_override("font_color", _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 12)
+        nm.add_theme_font_size_override("font_size", 13)
         nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         nm.clip_text = true
         nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -4633,7 +4854,7 @@ func _refresh_commanders_ui() -> void:
         var desc := Label.new()
         desc.text = t("cmd.skill.%s.%d.desc" % [template_sel, idx])
         desc.add_theme_color_override("font_color", _color("text_muted"))
-        desc.add_theme_font_size_override("font_size", 9)
+        desc.add_theme_font_size_override("font_size", 10)
         desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         info.add_child(desc)
@@ -4646,11 +4867,11 @@ func _refresh_commanders_ui() -> void:
         pips.setup(lvl, 5, _color("gold_400"), Color(0.16, 0.15, 0.13, 0.9))
         bottom_row.add_child(pips)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(0, 22)
+        btn.custom_minimum_size = Vector2(0, 20)
         btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
-        btn.add_theme_font_size_override("font_size", 10)
+        btn.add_theme_font_size_override("font_size", 11)
         _compact_button_style(btn)
         btn.pressed.connect(_on_cmd_skill_pressed.bind(idx))
         if lvl >= int(cur.get("skill_max_level", 5)):
@@ -4682,7 +4903,7 @@ func _refresh_commanders_ui() -> void:
         card.add_theme_stylebox_override("panel", card_style)
         cmd_talents_grid.add_child(card)
         var col := VBoxContainer.new()
-        col.add_theme_constant_override("separation", 2)
+        col.add_theme_constant_override("separation", 1)
         card.add_child(col)
         var talent_head := HBoxContainer.new()
         talent_head.add_theme_constant_override("separation", 4)
@@ -4694,7 +4915,7 @@ func _refresh_commanders_ui() -> void:
         var nm := Label.new()
         nm.text = t("cmd.talent.%d.name" % idx)
         nm.add_theme_color_override("font_color", _color("gold_400") if unlocked else _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 11)
+        nm.add_theme_font_size_override("font_size", 12)
         nm.clip_text = true
         nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4702,16 +4923,16 @@ func _refresh_commanders_ui() -> void:
         var desc := Label.new()
         desc.text = t("cmd.talent.%d.desc" % idx)
         desc.add_theme_color_override("font_color", _color("text_muted"))
-        desc.add_theme_font_size_override("font_size", 9)
+        desc.add_theme_font_size_override("font_size", 10)
         desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         col.add_child(desc)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(0, 20)
+        btn.custom_minimum_size = Vector2(0, 18)
         btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
-        btn.add_theme_font_size_override("font_size", 10)
+        btn.add_theme_font_size_override("font_size", 11)
         _compact_button_style(btn)
         btn.pressed.connect(_on_cmd_talent_pressed.bind(idx))
         if unlocked:
@@ -4753,9 +4974,25 @@ func _update_commander_detail(animate_stats: bool = true) -> void:
         cmd_star_row.stars = stars
         cmd_star_row.queue_redraw()
     cmd_level_label_text(cur)
+    var stars_now := int(cur.get("stars", 0))
+    var lvl_now := int(cur.get("level", 1))
+    if cmd_level_value != null:
+        cmd_level_value.text = "%s %s" % [t("cmd.level"), _fmt_int(lvl_now)]
+    if cmd_power_value != null:
+        # Power = a transparent aggregate of the authoritative combat stats.
+        var atk := int(cur.get("attack", 0))
+        var dfn := int(cur.get("defense", 0))
+        var hp := int(cur.get("troop_health", 0))
+        var cap := int(cur.get("command_capacity", 0))
+        var power := atk * 2 + dfn * 2 + int(float(hp) * 0.24) + int(float(cap) * 0.2) + lvl_now * 40 + stars_now * 55
+        cmd_power_value.text = "%s %s" % [t("cmd.power"), _fmt_int(power)]
+    _refresh_cmd_summary(cur)
     var xp := int(cur.get("xp", 0))
     var xp_need := maxi(1, int(cur.get("xp_needed", 1)))
     cmd_xp_bar.value = clampf(float(xp) / float(xp_need), 0.0, 1.0)
+    if cmd_hero_art != null:
+        cmd_hero_art.xp_frac = clampf(float(xp) / float(xp_need), 0.0, 1.0)
+        cmd_hero_art.queue_redraw()
     cmd_xp_label.text = "%s %s/%s" % [t("cmd.xp"), _fmt_int(xp), _fmt_int(xp_need)]
     cmd_points_label.text = "%s: %s" % [t("cmd.talent_points"), _fmt_int(int(cur.get("talent_points", 0)))]
     var active := bool(cur.get("active", false))
@@ -4829,6 +5066,48 @@ func cmd_level_label_text(cur: Dictionary) -> void:
         t("cmd.rarity." + str(cur.get("rarity", "veteran"))),
         t("cmd.role." + str(cur.get("role", "guardian")))
     ]
+
+
+func _refresh_cmd_summary(cur: Dictionary) -> void:
+    # Pass 07 pack (v5): the delivered skill card / talent tree / equipment grid
+    # tiles carry the hero summary; fill CmdHeroArt with the commander's icons
+    # and captions (no per-icon nodes, so the weak draw budget stays low).
+    var skill_icons := ["skill_sword", "skill_shield", "skill_bow", "skill_spear"]
+    var slv: Array = cur.get("skill_levels", [])
+    var s_parts: Array[String] = []
+    var first_skill := "skill_sword"
+    for i in 4:
+        var lv := int(slv[i]) if i < slv.size() else 1
+        if i == 0:
+            first_skill = str(skill_icons[i])
+        s_parts.append(_fmt_int(lv))
+    var talent_icons := ["equip_helmet", "equip_armor", "potion", "equip_boots"]
+    var tun: Array = cur.get("talents_unlocked", [])
+    var t_icons: Array = []
+    var t_open := 0
+    for i in 4:
+        var on := i < tun.size() and bool(tun[i])
+        t_icons.append([str(talent_icons[i]), on])
+        if on:
+            t_open += 1
+    var equip_icons := ["skill_sword", "equip_armor", "equip_ring"]
+    var elv: Array = cur.get("equipment_levels", [])
+    var e_icons: Array = []
+    var e_parts: Array[String] = []
+    for i in 3:
+        var lv := int(elv[i]) if i < elv.size() else 0
+        e_icons.append(str(equip_icons[i]))
+        e_parts.append(_fmt_int(lv))
+    if cmd_hero_art != null:
+        cmd_hero_art.skill_icon = first_skill
+        cmd_hero_art.skill_cap_a = t("cmd.sum_skills")
+        cmd_hero_art.skill_cap_b = " · ".join(s_parts)
+        cmd_hero_art.talent_icons = t_icons
+        cmd_hero_art.talent_cap = "%s %s/%s" % [t("cmd.sum_talents"), _fmt_int(t_open), _fmt_int(4)]
+        cmd_hero_art.equip_icons = e_icons
+        cmd_hero_art.equip_cap = "%s %s" % [t("cmd.sum_equipment"), " · ".join(e_parts)]
+        cmd_hero_art.rank_stars = int(cur.get("stars", 0))
+        cmd_hero_art.queue_redraw()
 
 
 func _apply_commanders_copy() -> void:

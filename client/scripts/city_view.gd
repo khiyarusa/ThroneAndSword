@@ -569,6 +569,9 @@ func _khiyar_motion_pools() -> void:
     _torches.append({"pos": Vector2(9.15, 9.30), "scale": 0.95, "phase": 0.0})
     _torches.append({"pos": Vector2(10.00, 9.30), "scale": 0.95, "phase": 1.3})
     _torches.append({"pos": Vector2(5.35, 4.15), "scale": 0.9, "phase": 1.7})
+    _torches.append({"pos": Vector2(10.60, 3.80), "scale": 0.7, "phase": 0.6})
+    _torches.append({"pos": Vector2(3.00, 8.60), "scale": 0.7, "phase": 2.2})
+    _torches.append({"pos": Vector2(7.20, 0.90), "scale": 0.7, "phase": 1.1})
     _banners.clear()
     _banners.append({"pos": Vector2(5.50, 4.60), "h": 1.90, "size": 1.15, "phase": 0.0})
     _banners.append({"pos": Vector2(8.10, 2.60), "h": 1.10, "size": 0.72, "phase": 1.8})
@@ -607,34 +610,38 @@ func _build_khiyar_layout() -> void:
     _add_obj("hospital", "hospital", "khiyar", 6.90, 7.50, 0.42, false, false)
     _add_obj("temple", "temple", "khiyar", 8.10, 2.60, 0.46, false, false)
     _add_obj("warehouse", "warehouse", "khiyar", 2.60, 8.00, 0.44, false, false)
-    _add_obj("gate", "gate", "khiyar", 9.60, 9.60, 0.52, false, false)
-    _add_obj("wall_a", "wall_tower", "khiyar", 1.30, 9.30, 0.42, false, false)
-    var wl := _add_obj("wall_b", "wall_tower", "khiyar", 9.80, 1.20, 0.42, false, false)
+    # Pass 07: the royal gate + 8 perimeter wall towers sit on the outer wall
+    # line (CITY_WALL_Q in prepare_khiyar.py) so the walls ENCLOSE the whole
+    # city (core + district belt) instead of crossing the districts.
+    _add_obj("gate", "gate", "khiyar", 9.40, 9.40, 0.56, false, false)
+    _add_obj("wall_a", "wall_tower", "khiyar", -1.60, 6.60, 0.42, false, false)
+    var wl := _add_obj("wall_b", "wall_tower", "khiyar", 12.60, 2.00, 0.42, false, false)
     wl["flip"] = true
-    # Royal wall ring: perimeter towers framing the city from the back and sides.
-    _add_obj("wall_c", "wall_tower", "khiyar", 1.25, 1.10, 0.38, false, false)
-    var wd := _add_obj("wall_d", "wall_tower", "khiyar", 5.30, 1.05, 0.34, false, false)
+    _add_obj("wall_c", "wall_tower", "khiyar", 6.20, -1.60, 0.38, false, false)
+    var wd := _add_obj("wall_d", "wall_tower", "khiyar", 8.40, -1.60, 0.38, false, false)
     wd["flip"] = true
-    _add_obj("wall_e", "wall_tower", "khiyar", 1.15, 5.00, 0.36, false, false)
-    var wf := _add_obj("wall_f", "wall_tower", "khiyar", 9.95, 5.30, 0.36, false, false)
+    _add_obj("wall_e", "wall_tower", "khiyar", -1.30, 9.00, 0.38, false, false)
+    var wf := _add_obj("wall_f", "wall_tower", "khiyar", 12.60, 6.40, 0.40, false, false)
     wf["flip"] = true
-    _add_obj("wall_g", "wall_tower", "khiyar", 1.20, 7.25, 0.38, false, false)
-    # Pass 06: the 12 delivered district buildings (pass-05 pack) fill the band
-    # between the royal core and the outer ring so the city reads as one dense,
-    # grounded capital on streets/plazas (contact shadow drawn per object).
+    _add_obj("wall_g", "wall_tower", "khiyar", 4.00, 12.40, 0.40, false, false)
+    var wh := _add_obj("wall_h", "wall_tower", "khiyar", 6.60, 11.90, 0.38, false, false)
+    wh["flip"] = true
+    # Pass 06/07: the 12 delivered district buildings ring the royal core on the
+    # continuous paved city ground (same anchors as prepare_khiyar CITY_DISTRICTS:
+    # plaza pads + ring street connect every district; contact shadow per object).
     var districts: Array = [
-        ["district_academy", "academy", 6.90, 0.00, 0.36],
-        ["district_stable", "stable", 0.80, 3.60, 0.36],
-        ["district_forge", "forge", 10.80, 0.40, 0.36],
-        ["district_archery", "archer_tower", 10.90, 3.30, 0.34],
-        ["district_treasury", "treasury", -0.40, 4.60, 0.36],
-        ["district_alliance", "alliance_hall", 11.30, 5.40, 0.38],
-        ["district_bath", "bathhouse", 0.30, 9.80, 0.36],
-        ["district_library", "library", 6.20, 12.60, 0.36],
-        ["district_mint", "mint", 9.90, 12.30, 0.36],
-        ["district_harbor", "harbor", 1.30, 12.40, 0.38],
-        ["district_horses", "horse_farm", 11.60, 11.80, 0.38],
-        ["district_moat", "moat_wall", 12.60, 0.40, 0.40],
+        ["district_academy", "academy", 4.70, -0.10, 0.36],
+        ["district_library", "library", 6.60, -0.10, 0.36],
+        ["district_forge", "forge", 8.30, -0.10, 0.36],
+        ["district_archery", "archer_tower", 11.00, 1.60, 0.34],
+        ["district_alliance", "alliance_hall", 11.00, 3.40, 0.38],
+        ["district_horses", "horse_farm", 11.00, 5.40, 0.38],
+        ["district_moat", "moat_wall", 11.00, 7.60, 0.40],
+        ["district_stable", "stable", 0.30, 5.10, 0.36],
+        ["district_treasury", "treasury", 0.10, 6.90, 0.36],
+        ["district_bath", "bathhouse", 0.20, 8.90, 0.36],
+        ["district_harbor", "harbor", 2.40, 10.70, 0.38],
+        ["district_mint", "mint", 4.20, 11.00, 0.36],
     ]
     for di in districts:
         var dobj := _add_obj(str(di[0]), str(di[1]), "khiyar", float(di[2]), float(di[3]), float(di[4]), false, false)
@@ -674,6 +681,29 @@ func _build_khiyar_layout() -> void:
         ["life_citizens_b", "citizens", 6.75, 8.15, 0.22],
         ["life_citizens_c", "citizens", 3.65, 7.55, 0.22],
         ["life_citizens_d", "citizens", 4.95, 8.85, 0.22],
+        # pass 07: district-belt life so the ring street between the 12 districts
+        # is alive (lamps, stalls, carts, citizens, crates, trees, braziers)
+        ["life_lamp_f", "street_lamp", 5.50, 0.90, 0.24],
+        ["life_lamp_g", "street_lamp", 2.60, 4.30, 0.24],
+        ["life_lamp_h", "street_lamp", 8.60, 4.50, 0.24],
+        ["life_lamp_i", "street_lamp", 10.30, 6.30, 0.24],
+        ["life_stall_c", "market_stall", 4.30, 9.10, 0.28],
+        ["life_stall_d", "market_stall", 7.60, 8.70, 0.26],
+        ["life_stall_e", "market_stall", 1.30, 7.60, 0.26],
+        ["life_cart_c", "cart", 9.40, 0.60, 0.26],
+        ["life_cart_d", "cart", 3.60, 9.45, 0.24],
+        ["life_citizens_e", "citizens", 6.15, 1.15, 0.24],
+        ["life_citizens_f", "citizens", 8.05, 4.95, 0.22],
+        ["life_citizens_g", "citizens", 1.65, 8.20, 0.22],
+        ["life_crates_c", "crates", 10.10, 6.80, 0.22],
+        ["life_crates_d", "crates", 2.20, 4.70, 0.22],
+        ["life_palm_i", "palm", 3.20, 1.30, 0.28],
+        ["life_palm_j", "palm", 9.80, 5.10, 0.26],
+        ["life_cypress_i", "cypress", 4.60, 9.60, 0.24],
+        ["life_cypress_j", "cypress", 0.90, 8.30, 0.24],
+        ["life_bunting_c", "bunting", 5.30, 1.40, 0.34],
+        ["life_brazier_c", "brazier", 10.60, 3.80, 0.20],
+        ["life_brazier_d", "brazier", 3.00, 8.60, 0.20],
     ]
     # Outer belt of royal greenery around the walls (delivered trees / palm /
     # cypress sprites) so the city sits in a living landscape, not on a board.
@@ -684,44 +714,42 @@ func _build_khiyar_layout() -> void:
     # plus the pass-04 pack's forest edge, rocky ridge and oasis, each grounded
     # on a painted soil apron + contact shadow + path (see prepare_khiyar.py
     # CITY_RING_SCENERY, same anchors) so nothing floats as a cut-out.
+    # Pass 07: ring scenery sits OUTSIDE the outer wall line (same anchors as
+    # prepare_khiyar CITY_RING_SCENERY) so it frames the walled city as
+    # countryside instead of poking through the district belt.
     var outer_scenery: Array = [
-        ["life_scene_farms", "terraced_farms", -1.20, 2.40, 0.54],
-        ["life_scene_grove", "palm_grove", 2.40, -1.30, 0.52],
-        ["life_scene_hill", "watch_hill", 8.60, -1.40, 0.54],
-        ["life_scene_forest_tr", "forest_edge", 11.20, -1.50, 0.30],
-        ["life_scene_village", "village", 12.50, 2.60, 0.54],
-        ["life_scene_caravanserai", "caravanserai", 12.60, 6.60, 0.54],
-        ["life_scene_road", "city_road", 12.60, 10.00, 0.56],
-        ["life_scene_ridge_r", "rocky_ridge", 15.60, 6.40, 0.30],
-        ["life_scene_bridge", "stone_bridge", 3.80, 13.60, 0.52],
-        ["life_scene_oasis", "oasis_large", 8.60, 14.20, 0.30],
-        ["life_scene_mill", "watermill", -0.20, 12.20, 0.54],
-        ["life_scene_forest_l", "forest_edge", -1.90, 6.60, 0.30],
+        ["life_scene_farms", "terraced_farms", -0.20, 9.30, 0.54],
+        ["life_scene_grove", "palm_grove", 0.90, 3.20, 0.52],
+        ["life_scene_hill", "watch_hill", 2.40, 0.80, 0.54],
+        ["life_scene_forest_tr", "forest_edge", 7.20, -2.40, 0.30],
+        ["life_scene_village", "village", 10.60, -0.10, 0.54],
+        ["life_scene_caravanserai", "caravanserai", 12.90, 2.80, 0.54],
+        ["life_scene_road", "city_road", 14.00, 5.40, 0.56],
+        ["life_scene_ridge_r", "rocky_ridge", 0.40, 11.10, 0.30],
+        ["life_scene_bridge", "stone_bridge", 4.40, 14.20, 0.52],
+        ["life_scene_oasis", "oasis_large", 14.30, 8.40, 0.30],
+        ["life_scene_mill", "watermill", 2.60, 13.60, 0.54],
+        ["life_scene_forest_l", "forest_edge", -1.00, 6.60, 0.30],
     ]
+    # outer green belt (trees/palms/cypress) on the country band outside the walls
     var outer_green: Array = [
-        ["life_tree_a", "trees", 0.55, 2.55, 0.30],
-        ["life_tree_b", "trees", 8.00, 0.55, 0.28],
-        ["life_tree_c", "trees", 0.85, 10.15, 0.28],
-        ["life_tree_d", "trees", 11.95, 9.15, 0.30],
-        ["life_tree_e", "trees", 0.20, 5.05, 0.26],
-        ["life_tree_f", "trees", 11.45, 5.25, 0.26],
-        ["life_tree_g", "trees", 4.85, 0.45, 0.24],
-        ["life_tree_h", "trees", 4.95, 11.15, 0.24],
-        ["life_tree_i", "trees", 0.35, 3.75, 0.22],
-        ["life_tree_j", "trees", 11.25, 7.85, 0.24],
-        ["life_tree_k", "trees", 2.55, 0.35, 0.24],
-        ["life_tree_l", "trees", 7.35, 0.10, 0.22],
-        ["life_tree_m", "trees", 11.90, 1.85, 0.24],
-        ["life_tree_n", "trees", 0.15, 9.35, 0.24],
-        ["life_tree_o", "trees", 3.75, 12.35, 0.22],
-        ["life_tree_p", "trees", 8.95, 12.25, 0.22],
-        ["life_palm_f", "palm", 0.55, 8.30, 0.26],
-        ["life_palm_g", "palm", 11.65, 4.35, 0.24],
-        ["life_palm_h", "palm", 6.35, 0.35, 0.22],
-        ["life_cypress_e", "cypress", 11.65, 2.55, 0.22],
-        ["life_cypress_f", "cypress", 0.55, 7.35, 0.22],
-        ["life_cypress_g", "cypress", 1.95, 0.75, 0.22],
-        ["life_cypress_h", "cypress", 10.25, 9.85, 0.22],
+        ["life_tree_a", "trees", 0.02, 5.80, 0.26],
+        ["life_tree_b", "trees", 5.20, 0.45, 0.24],
+        ["life_tree_c", "trees", 7.41, -0.91, 0.26],
+        ["life_tree_d", "trees", 9.83, 0.07, 0.24],
+        ["life_tree_e", "trees", 13.61, 3.76, 0.26],
+        ["life_tree_f", "trees", 12.39, 8.31, 0.26],
+        ["life_tree_g", "trees", 8.57, 12.13, 0.24],
+        ["life_tree_h", "trees", 4.10, 12.93, 0.24],
+        ["life_tree_i", "trees", 1.68, 11.61, 0.24],
+        ["life_tree_j", "trees", 0.53, 9.02, 0.22],
+        ["life_palm_f", "palm", 11.95, 1.68, 0.26],
+        ["life_palm_g", "palm", 14.03, 6.39, 0.26],
+        ["life_palm_h", "palm", 6.73, 13.36, 0.22],
+        ["life_cypress_e", "cypress", 3.84, 2.32, 0.24],
+        ["life_cypress_f", "cypress", 1.52, 3.56, 0.22],
+        ["life_cypress_g", "cypress", -0.01, 6.78, 0.23],
+        ["life_cypress_h", "cypress", 12.39, 8.31, 0.22],
     ]
     var life_i := 0
     for li in life_list + outer_scenery + outer_green:
@@ -734,6 +762,51 @@ func _build_khiyar_layout() -> void:
             return false
         return float(a["depth"]) < float(b["depth"])
     )
+
+
+func _draw_khiyar_ground_tiles() -> void:
+    # Pass 07 pack (v5): the delivered continuous-city ground pieces (street,
+    # avenue, plaza sun, alley, market yard, lawn, dirt yard, mosaic plaza) laid
+    # as iso-diamond decals on the continuous ground so every district and the
+    # core sit on a real street / plaza / yard, not bare ground. All decals come
+    # from the one weak atlas so the whole layer batches into one or two draws.
+    var tex := KhiyarAssets.atlas_tex(_khiyar_weak)
+    if tex == null:
+        return
+    var decals: Array = [
+        # central royal plaza between the keep and the fountain (mosaic)
+        ["ground_mosaic_plaza", 5.60, 5.90, 336.0],
+        # sun plaza in front of the royal gate + the avenue climbing to the keep
+        ["ground_plaza_sun", 8.30, 8.70, 196.0],
+        ["ground_avenue", 8.60, 8.60, 212.0],
+        ["ground_avenue", 7.55, 7.55, 200.0],
+        ["ground_avenue", 6.55, 6.55, 190.0],
+        # ring street around the district belt (four arcs)
+        ["ground_street", 5.50, 0.70, 206.0],
+        ["ground_street", 10.30, 5.10, 206.0],
+        ["ground_street", 0.70, 6.10, 206.0],
+        ["ground_street", 4.90, 10.60, 206.0],
+        # market yard under the bazaar, lawn by the temple, dirt yard by the
+        # quarry, alleys between the district clusters
+        ["ground_market_yard", 3.00, 10.10, 188.0],
+        ["ground_lawn", 7.70, 2.30, 168.0],
+        ["ground_dirt_yard", 9.60, 7.80, 168.0],
+        ["ground_alley", 2.20, 5.10, 132.0],
+        ["ground_alley", 11.05, 3.30, 132.0],
+        ["ground_alley", 4.60, -0.20, 132.0],
+    ]
+    for d in decals:
+        var spr := str(d[0])
+        var reg := KhiyarAssets.region_exact(spr, _khiyar_weak)
+        if reg.size.x <= 0.0:
+            continue
+        var c := tile_to_screen(Vector2(float(d[1]), float(d[2])))
+        var w := float(d[3]) * zoom
+        var h := w * 0.5
+        if c.x + w * 0.5 < -10.0 or c.x - w * 0.5 > size.x + 10.0 or c.y + h * 0.5 < -10.0 or c.y - h * 0.5 > size.y + 10.0:
+            continue
+        # warm sandstone grade so the cool paving settles into the desert city
+        draw_texture_rect_region(tex, Rect2(c.x - w * 0.5, c.y - h * 0.5, w, h), reg, Color(1.0, 0.95, 0.87, 0.94))
 
 
 func _draw_khiyar_shadow(base: Vector2, w: float, alpha: float) -> void:
@@ -916,6 +989,7 @@ func _draw() -> void:
             var k_tl := iso_to_screen_city(khiyar_ground_iso_min)
             var k_sz := khiyar_ground_iso_size * zoom
             draw_texture_rect(khiyar_ground_tex, Rect2(k_tl, k_sz), false)
+            _draw_khiyar_ground_tiles()
             _draw_cloud_shadows(vp)
             draw_rect(Rect2(Vector2.ZERO, vp), Color(0.03, 0.03, 0.05, 0.08), true)
         elif _khiyar_mode:
@@ -1044,7 +1118,11 @@ func _draw() -> void:
         draw_arc(c, 46.0 * zoom, 0.0, TAU, 28, Color(1.0, 0.82, 0.36, 0.45 + pulse * 0.25), 2.0 * zoom)
 
     # Name plates are drawn on top of every sprite/life layer so nothing clips
-    # or covers them; selected building plate is drawn last.
+    # or covers them; selected building plate is drawn last. Pass 07: district
+    # plates sit under the 6 core building plates.
+    for dobj2 in objects:
+        if bool(dobj2.get("district", false)):
+            _draw_one_label(str(dobj2["kind"]), tile_to_screen(Vector2(float(dobj2["x"]), float(dobj2["y"]))), false)
     for kind in building_objects.keys():
         if str(kind) == selected_kind:
             continue
@@ -1163,10 +1241,39 @@ func _layout_labels() -> void:
                 placed.append(rect)
                 _label_layout[str(it["kind"])] = {"rect": rect, "plate_y": plate_y, "w": w}
                 break
+    # Pass 07: compact labels for the 12 delivered district buildings, placed
+    # after the core building plates (they yield to the interactive buildings).
+    for obj in objects:
+        if not bool(obj.get("district", false)):
+            continue
+        var dkind := str(obj["kind"])
+        var dlabel := _s("sim.building_" + dkind)
+        if dlabel == "" or dlabel == ("sim.building_" + dkind):
+            continue
+        var dcen := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"])))
+        var dns := KhiyarAssets.natural_size(str(obj["sprite"]), false)
+        var deff: float = float(obj["scale"]) * zoom
+        dcen.y -= dns.y * deff * 0.84
+        var dw := maxf(56.0, ui_font.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 10.0)
+        for off in [-8.0, -22.0, 8.0, -36.0, 18.0]:
+            var dpy := dcen.y + float(off) * zoom
+            var drect := Rect2(dcen.x - dw * 0.5, dpy - 9.0, dw, 13.0)
+            if drect.position.x < 6.0 or drect.end.x > 1274.0 or drect.position.y < 8.0 or drect.end.y > 584.0:
+                continue
+            var dclash := false
+            for pr in placed:
+                if drect.grow(2.0).intersects(pr):
+                    dclash = true
+                    break
+            if dclash:
+                continue
+            placed.append(drect)
+            _label_layout[dkind] = {"rect": drect, "plate_y": dpy, "w": dw, "small": true}
+            break
 
 
 func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
-    if ui_font == null or not building_states.has(kind):
+    if ui_font == null:
         return
     if not _label_layout.has(kind):
         return
@@ -1175,21 +1282,23 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     var plate_y: float = float(lay["plate_y"])
     var w: float = float(lay["w"])
     var x := rect.position.x
-    var label := _label_text(kind)
-    var col := Color(1.0, 0.88, 0.52, 1.0) if highlight else Color(0.95, 0.88, 0.72, 0.96)
+    var small := bool(lay.get("small", false))
+    var label := _s("sim.building_" + kind) if small else _label_text(kind)
+    var col := Color(1.0, 0.88, 0.52, 1.0) if highlight else (Color(0.93, 0.86, 0.70, 0.92) if small else Color(0.95, 0.88, 0.72, 0.96))
     var plate_tex: Texture2D = KhiyarAssets.ui9_texture("label_plate") if _khiyar_mode else null
     if plate_tex != null:
-        # Khiyar name plate (navy hex): compact plate sized to the smaller label
+        # Khiyar name plate (navy hex): compact plate sized to the label
         # (interior = 66% of plate width so the pointed end stays clear of text).
-        var pw := (w + 9.0) / 0.656
-        var prect := Rect2(x - pw * 0.2083, plate_y - 19.0, pw, 30.0)
-        var ptint := Color(1.22, 1.10, 0.94, 1.0) if highlight else Color(1, 1, 1, 1)
+        var pw := ((w + 9.0) / 0.656) if not small else ((w + 7.0) / 0.656)
+        var ph := 30.0 if not small else 24.0
+        var prect := Rect2(x - pw * 0.2083, plate_y - (19.0 if not small else 15.0), pw, ph)
+        var ptint := Color(1.22, 1.10, 0.94, 1.0) if highlight else (Color(0.84, 0.80, 0.72, 0.94) if small else Color(1, 1, 1, 1))
         draw_texture_rect(plate_tex, prect, false, ptint)
     else:
         draw_rect(Rect2(x - 2.0, plate_y - 13.0, w + 4.0, 19.0), Color(0.86, 0.68, 0.28, 0.92 if highlight else 0.72), true)
         draw_rect(Rect2(x, plate_y - 11.0, w, 15.0), Color(0.035, 0.070, 0.135, 0.88), true)
         draw_rect(Rect2(x + 2.0, plate_y - 9.0, w - 4.0, 1.0), Color(1.0, 0.86, 0.48, 0.28), true)
-    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + 1.0), label, HORIZONTAL_ALIGNMENT_CENTER, w, 11, col)
+    draw_string(semi_font if semi_font != null else ui_font, Vector2(x, plate_y + (1.0 if not small else 0.0)), label, HORIZONTAL_ALIGNMENT_CENTER, w, (11 if not small else 10), col)
 
 
 func _fmt_small(v: int) -> String:
