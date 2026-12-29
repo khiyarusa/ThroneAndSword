@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 20
+version: 21
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -39,3 +39,18 @@ Build the Unity client slice:
 Evidence: fa/en screenshots in `screenshots/unity-pass-01/`, motion
 GIFs, numeric performance, PROGRESS row, green CI. Then POLL GitHub
 every 2 minutes for version > 20; do not stop while waiting.
+
+## ADDENDUM v21 — build route (Amin, 2026-12-29)
+
+- Do NOT install Unity Editor or Android SDK on the ClodHost box and
+  do NOT build APK/exe there. The box is 4GB RAM / 40GB disk; a local
+  Unity build will stall, sleep, or fill the disk.
+- Your job: build the Unity project source and push it, with
+  screenshots/GIF evidence per pass.
+- Release builds (Android APK + Windows exe) run on GitHub Actions
+  via GameCI and land in GitHub Releases. Prepare the GameCI workflow
+  in the repo, but the free Unity Personal licence (.ulf + email +
+  password as GitHub Secrets) is set up by Amin after his Persian
+  exam; until then the workflow may stay disabled/placeholder and no
+  downloadable build is expected. Do not invent or commit licence
+  secrets.
