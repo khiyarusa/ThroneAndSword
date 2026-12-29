@@ -181,6 +181,11 @@ def main() -> int:
                    "plant_alliance_flag", "leave_alliance", "help_alliance"):
         check(f'"{intent}"' in panels, f"panel buttons must emit the server intent {intent}")
     check("public void SendIntent(" in boot, "boot must route UI intents to the server")
+    check('"start_march"' in boot, "world map selection must be able to send a march intent")
+    check("HandlePicking" in wm and "OnCitySelected" in wm and "ShowSelection" in wm,
+          "world map must pick cities on click and show a selection ring")
+    check("ApplyQuality" in boot and "-khiyarQuality" in boot, "client must expose weak/high quality profiles")
+    check("WeakProfile" in city and "WeakProfile" in wm, "3D stages must honour the weak quality profile")
     check('type == "response"' in boot and "needs.sync" not in boot, "boot must handle server intent responses")
     check("RefreshCommander()" in boot and "RefreshAlliance(" in boot, "snapshot must refresh the commander and alliance screens")
 

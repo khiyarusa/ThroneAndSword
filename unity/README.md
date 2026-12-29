@@ -98,7 +98,7 @@ runs it under Xvfb in both languages, writes `screenshots/unity-pass-01/*.png`,
 
 | Budget | Target | This pass |
 |---|---|---|
-| Project assets | ≤ 500 MB | 20.1 MB (`Assets/`, verified by `verify_unity_project.py`) |
+| Project assets | ≤ 500 MB | 20.1 MB (`Assets/`, verified by `verify_unity_project.py`, now 160 checks) |
 | RAM | ≤ 800 MB | measured at capture time (`perf_<lang>.json`), pending licensed build |
 | 60 fps weak phone | target | measured at capture time (fps avg, frame ms avg/worst), pending licensed build |
 | Draw calls | ≤ 150 | renderer/UI counts in `perf_<lang>.json`; the Godot slice's 150-draw gate remains in CI |

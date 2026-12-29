@@ -16,6 +16,8 @@ namespace Khiyar
         public Camera StageCamera;
         public Light Sun;
         readonly List<KhiyarMarchColumn> _marches = new List<KhiyarMarchColumn>();
+        public System.Action<KhiyarCityInfo> OnCitySelected;
+        GameObject _selectionRing;
         Vector3 _camTarget = new Vector3(0f, 4f, 14f);
         float _camDistance = 236f;
         float _camAzimuth = 6f;
@@ -46,6 +48,61 @@ namespace Khiyar
             BuildMarches();
             SetupCameraAndLight();
             KhiyarCityTags.Attach(gameObject, StageRoot, StageCamera);
+            BuildSelectionRing();
+        }
+
+        public float HeightAt(float x, float z) => _world != null ? _world.Height(x, z) : 0f;
+
+        void BuildSelectionRing()
+        {
+            var b = new MeshBuilder();
+            int seg = 32;
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = (i / (float)seg) * Mathf.PI * 2f, a1 = ((i + 1) / (float)seg) * Mathf.PI * 2f;
+                Vector3 p0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * 5.2f;
+                Vector3 p1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * 5.2f;
+                Vector3 tangent = (p1 - p0).normalized;
+                Vector3 up = new Vector3(-tangent.z, 0f, tangent.x);
+                b.QuadCS((p0 + p1) * 0.5f, tangent, up, Vector3.Distance(p0, p1) * 0.5f, 0.7f, 0.6f, 1f, Color.white);
+            }
+            var mesh = new Mesh { name = "CitySelectionRing" };
+            mesh.SetVertices(b.V); mesh.SetNormals(b.N); mesh.SetUVs(0, b.UV); mesh.SetColors(b.C); mesh.SetTriangles(b.T, 0);
+            mesh.RecalculateBounds();
+            _selectionRing = new GameObject("CitySelectionRing");
+            _selectionRing.transform.SetParent(StageRoot, false);
+            _selectionRing.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = _selectionRing.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = KhiyarMaterials.Border(new Color(1f, 0.86f, 0.45f));
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _selectionRing.SetActive(false);
+        }
+
+        public void ShowSelection(Vector3 groundPos)
+        {
+            if (_selectionRing == null) return;
+            _selectionRing.SetActive(true);
+            _selectionRing.transform.position = groundPos + Vector3.up * 0.5f;
+        }
+
+        void HandlePicking()
+        {
+            if (StageCamera == null || OnCitySelected == null || _world == null) return;
+            if (!Input.GetMouseButtonDown(0)) return;
+            if (UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject()) return;
+            Vector3 mouse = Input.mousePosition;
+            KhiyarCityInfo best = null;
+            float bestPx = 70f;
+            foreach (var city in _world.cities)
+            {
+                if (city.kind != "barbarian_camp" && city.kind != "player_city" && city.kind != "royal_city") continue;
+                Vector3 wp = new Vector3(city.x, _world.Height(city.x, city.z) + 2f, city.z);
+                Vector3 sp = StageCamera.WorldToScreenPoint(wp);
+                if (sp.z <= 0f) continue;
+                float d = Vector2.Distance(new Vector2(mouse.x, mouse.y), new Vector2(sp.x, sp.y));
+                if (d < bestPx) { bestPx = d; best = city; }
+            }
+            if (best != null) OnCitySelected(best);
         }
 
         // ------------------------------------------------------------ helpers
@@ -534,7 +591,7 @@ namespace Khiyar
             Sun.shadowStrength = 0.74f;
             Sun.shadowBias = 0.06f;
             Sun.shadowNormalBias = 0.5f;
-            Sun.shadowCustomResolution = 2048;
+            Sun.shadowCustomResolution = KhiyarBoot.WeakProfile ? 1024 : 2048;
             sunGo.transform.rotation = Quaternion.Euler(42f, -52f, 0f);
 
             var fillGo = new GameObject("SkyFill");
@@ -602,6 +659,7 @@ namespace Khiyar
             if (Mathf.Abs(scroll) > 0.01f)
                 _camDistance = Mathf.Clamp(_camDistance - scroll * 18f, 70f, 330f);
             ApplyCamera();
+            HandlePicking();
         }
     }
 }

@@ -192,6 +192,8 @@ namespace Khiyar
                 var card = KhiyarUi.Img(rt, "SkillCard" + i, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(556f + i * 216f, -192f),
                     new Vector2(204f, 196f), KhiyarUi.Rounded(40, 14, new Color(0.07f, 0.085f, 0.115f, 0.94f), KhiyarUi.GoldDim, 3), Color.white, _rtl, true);
                 var crt = card.rectTransform;
+                KhiyarUi.Img(crt, "frame", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(212f, 204f),
+                    KhiyarUi.TexSprite("ui/skill_card_frame"), new Color(1f, 1f, 1f, 0.34f), false);
                 int skillIdx = i;
                 MakeClickable(card, () => Send("upgrade_skill", "commander", SelectedCommanderId, "skill", skillIdx));
                 var icon = KhiyarUi.Img(crt, "icon", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -12f), new Vector2(58f, 58f),
@@ -209,6 +211,8 @@ namespace Khiyar
             // six equipment slots in a row
             KhiyarUi.Label(rt, "EquipTitle", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(556f, -402f), new Vector2(400f, 26f),
                 KhiyarLocale.T("cmd.equipment"), 19f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl, true);
+            KhiyarUi.Img(rt, "EquipGridArt", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(554f, -430f), new Vector2(624f, 102f),
+                KhiyarUi.TexSprite("ui/equipment_grid"), new Color(1f, 1f, 1f, 0.50f), _rtl);
             for (int i = 0; i < 6; i++)
             {
                 var slot = KhiyarUi.Img(rt, "EquipSlot" + i, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(556f + i * 100f, -436f),
@@ -225,6 +229,8 @@ namespace Khiyar
             // talent tree on the right
             var tree = KhiyarUi.PanelBox(rt, "TalentTree", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -190f), new Vector2(620f, 520f), _rtl,
                 new Color(0.06f, 0.075f, 0.10f, 0.94f), KhiyarUi.GoldDim, 16, 3);
+            KhiyarUi.Img(tree.transform, "treeFrame", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(600f, 496f),
+                KhiyarUi.TexSprite("ui/talent_tree_frame"), new Color(1f, 1f, 1f, 0.26f), false);
             _cmdTalentHeader = KhiyarUi.Label(tree.transform, "title", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -14f), new Vector2(560f, 30f),
                 KhiyarLocale.T("cmd.talents_title") + "  ·  " + KhiyarLocale.T("cmd.talent_points") + " " + CommanderTalentPoints, 20f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl, true);
             for (int i = 0; i < 4; i++)
@@ -311,6 +317,8 @@ namespace Khiyar
             // left: emblem, name, power, leader, members, buttons
             var left = KhiyarUi.PanelBox(rt, "AllianceLeft", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -170f), new Vector2(400f, 700f), _rtl,
                 new Color(0.06f, 0.075f, 0.10f, 0.94f), KhiyarUi.Gold, 16, 3);
+            KhiyarUi.Img(left.transform, "panelArt", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(384f, 684f),
+                KhiyarUi.TexSprite("ui/alliance_panel_bright"), new Color(1f, 1f, 1f, 0.18f), false);
             var emblem = KhiyarUi.Img(left.transform, "Emblem", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(166f, 166f),
                 KhiyarUi.Circle(166, new Color(0.10f, 0.13f, 0.17f, 1f), KhiyarUi.Gold, 6), Color.white, false);
             var eart = KhiyarUi.Img(emblem.transform, "EmblemArt", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(112f, 112f),
@@ -349,6 +357,8 @@ namespace Khiyar
                     new Vector2(696f, 78f), KhiyarUi.Rounded(32, 12, i == 0 ? new Color(0.14f, 0.125f, 0.075f, 0.95f) : new Color(0.085f, 0.10f, 0.13f, 0.95f),
                         i == 0 ? KhiyarUi.Gold : new Color(KhiyarUi.GoldDim.r, KhiyarUi.GoldDim.g, KhiyarUi.GoldDim.b, 0.45f), 2), Color.white, _rtl, true);
                 var rrt = row.rectTransform;
+                KhiyarUi.Img(rrt, "frame", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(700f, 80f),
+                    KhiyarUi.TexSprite("ui/alliance_member_frame"), new Color(1f, 1f, 1f, 0.42f), false);
                 // rank badge
                 var badge = KhiyarUi.Img(rrt, "rank", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(46f, 46f),
                     KhiyarUi.Circle(46, new Color(0.10f, 0.12f, 0.16f, 1f), i == 0 ? KhiyarUi.Gold : (i < 3 ? KhiyarUi.Teal : KhiyarUi.GoldDim), 3), Color.white, false);
@@ -376,8 +386,8 @@ namespace Khiyar
                 new Color(0.06f, 0.075f, 0.10f, 0.94f), KhiyarUi.GoldDim, 16, 3);
             KhiyarUi.Label(chest.transform, "title", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -16f), new Vector2(600f, 30f),
                 KhiyarLocale.T("ally.treasury"), 22f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl, true);
-            var chestArt = KhiyarUi.Img(chest.transform, "art", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(36f, 4f), new Vector2(150f, 150f),
-                KhiyarUi.TexSprite("ui/reward_chest"), Color.white, false);
+            var chestArt = KhiyarUi.Img(chest.transform, "art", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(30f, 4f), new Vector2(164f, 164f),
+                KhiyarUi.TexSprite("ui/alliance_chest"), Color.white, false);
             chestArt.preserveAspect = true;
             _allyContrib = KhiyarUi.Label(chest.transform, "donated", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(210f, 34f), new Vector2(420f, 30f),
                 KhiyarLocale.T("ally.contribution") + ": 186,400", 20f, KhiyarUi.TextMain, TextAlignmentOptions.Left, _rtl, true);

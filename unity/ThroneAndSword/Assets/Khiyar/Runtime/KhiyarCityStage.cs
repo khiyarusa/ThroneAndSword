@@ -737,7 +737,7 @@ namespace Khiyar
             Sun.shadowBias = 0.04f;
             Sun.shadowNormalBias = 0.35f;
             sunGo.transform.rotation = Quaternion.Euler(47f, -42f, 0f);
-            Sun.shadowCustomResolution = 2048;
+            Sun.shadowCustomResolution = KhiyarBoot.WeakProfile ? 1024 : 2048;
 
             var fillGo = new GameObject("SkyFill");
             fillGo.transform.SetParent(StageRoot, false);

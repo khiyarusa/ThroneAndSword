@@ -37,6 +37,21 @@ namespace Khiyar
         int _frameSamples;
         readonly List<float> _frameMs = new List<float>(600);
 
+        public static bool WeakProfile { get; private set; }
+
+        /// <summary>Weak-phone / strong-desktop render profile (budget: 60 fps weak phone).</summary>
+        public static void ApplyQuality(string quality)
+        {
+            WeakProfile = quality == "weak";
+            QualitySettings.shadows = WeakProfile ? ShadowQuality.HardOnly : ShadowQuality.All;
+            QualitySettings.shadowResolution = WeakProfile ? ShadowResolution.Medium : ShadowResolution.High;
+            QualitySettings.shadowDistance = WeakProfile ? 130f : 220f;
+            QualitySettings.antiAliasing = WeakProfile ? 0 : 2;
+            QualitySettings.pixelLightCount = WeakProfile ? 2 : 4;
+            QualitySettings.anisotropicFiltering = WeakProfile ? AnisotropicFiltering.Disable : AnisotropicFiltering.Enable;
+            QualitySettings.lodBias = WeakProfile ? 0.75f : 1.5f;
+        }
+
         static string Arg(string[] args, string key, string fallback)
         {
             for (int i = 0; i < args.Length - 1; i++)
@@ -62,6 +77,7 @@ namespace Khiyar
             QualitySettings.vSyncCount = 0;
             var args = Environment.GetCommandLineArgs();
             Language = Arg(args, "-khiyarLang", "en");
+            ApplyQuality(Arg(args, "-khiyarQuality", "high"));
             string screen = Arg(args, "-khiyarScreen", "city");
             ServerAddress = Arg(args, "-khiyarServer", "");
             CaptureDir = Arg(args, "-khiyarCapture", "");
@@ -84,6 +100,7 @@ namespace Khiyar
             Hud = hudGo.AddComponent<KhiyarHud>();
             Hud.OnScreenRequested = ShowScreen;
             Hud.OnIntent = SendIntent;
+            Map.OnCitySelected = OnMapCitySelected;
             Hud.Init(ScreenFrom(screen));
             ShowScreen(ScreenFrom(screen));
 
@@ -117,6 +134,48 @@ namespace Khiyar
             if (kind == KhiyarHud.ScreenKind.City || kind == KhiyarHud.ScreenKind.Map)
                 Hud.SetStatus(ServerConnected ? KhiyarLocale.T("city.live_connected") : KhiyarLocale.T("city.live_offline"));
         }
+
+        /// <summary>World-map click: select a city; hostile camps/rival cities receive a march intent.</summary>
+        void OnMapCitySelected(KhiyarCityInfo city)
+        {
+            if (city == null) return;
+            Map.ShowSelection(new Vector3(city.x, Map.HeightAt(city.x, city.z), city.z));
+            bool hostile = city.kind == "barbarian_camp";
+            if (!hostile)
+            {
+                Hud.SetStatus(city.Name + (string.IsNullOrEmpty(city.Tag) ? "" : " — [" + city.Tag + "]"));
+                return;
+            }
+            Hud.SetStatus(KhiyarLocale.T("map.send_march") + " · " + city.Name);
+            if (Api == null || !ServerConnected)
+            {
+                Hud.SetStatus(KhiyarLocale.T("gate.login_first"));
+                return;
+            }
+            int fromX = KhiyarPanels.PlayerCityX, fromY = KhiyarPanels.PlayerCityY;
+            int toX = Mathf.RoundToInt(city.x / 7.5f + 20f), toY = Mathf.RoundToInt(city.z / 7.5f + 20f);
+            var troops = new Dictionary<string, object>
+            {
+                { "infantry", Mathf.Max(1, _garrisonInfantry / 2) },
+                { "archer", _garrisonArcher / 2 },
+                { "cavalry", _garrisonCavalry / 2 },
+                { "siege", 0 },
+            };
+            if (_garrisonInfantry + _garrisonArcher + _garrisonCavalry + _garrisonSiege <= 0)
+            {
+                Hud.SetStatus(KhiyarLocale.T("map.troop_low"));
+                return;
+            }
+            SendIntent(new Dictionary<string, object>
+            {
+                { "type", "start_march" },
+                { "from", new Dictionary<string, object> { { "x", fromX }, { "y", fromY } } },
+                { "to", new Dictionary<string, object> { { "x", toX }, { "y", toY } } },
+                { "troops", troops },
+            });
+        }
+
+        int _garrisonInfantry, _garrisonArcher, _garrisonCavalry, _garrisonSiege;
 
         /// <summary>Send a gameplay intent to the authoritative Rust server.</summary>
         public void SendIntent(Dictionary<string, object> intent)
@@ -252,6 +311,15 @@ namespace Khiyar
                 KhiyarPanels.PlayerCityY = MiniJson.Int(city, "y", KhiyarPanels.PlayerCityY);
                 if (!string.IsNullOrEmpty(cityName))
                     Hud.SetChat(cityName + (string.IsNullOrEmpty(cityTag) ? "" : " — [" + cityTag + "]"));
+            }
+
+            var garrison = MiniJson.Obj(snap.ContainsKey("garrison") ? snap["garrison"] : null);
+            if (garrison.Count > 0)
+            {
+                _garrisonInfantry = MiniJson.Int(garrison, "infantry");
+                _garrisonArcher = MiniJson.Int(garrison, "archer");
+                _garrisonCavalry = MiniJson.Int(garrison, "cavalry");
+                _garrisonSiege = MiniJson.Int(garrison, "siege");
             }
 
             var chats = MiniJson.Arr(snap.ContainsKey("chats") ? snap["chats"] : null);
