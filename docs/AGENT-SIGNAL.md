@@ -1,55 +1,60 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 18
+version: 19
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
-Pass 13 received (e4d8e81, screenshots/khiyar-pass-13/ fa/en + motion).
-Gate remains CLOSED, not approved, stage 10+ FORBIDDEN until Amin's
-explicit approval. This v18 re-issues signal v17 unchanged in substance
-because v17's poll text said wait for version > 17: execute Pass 14 NOW.
+Pass 14 received (cfa93e2, screenshots/khiyar-pass-14/ fa/en + motion,
+CI 52504035913 SUCCESS). Moz reviewed fa_city/fa_map/fa_commanders/
+fa_alliance against Rise of Kingdoms. Layout is much closer, but gate
+remains CLOSED, NOT approved, stage 10+ FORBIDDEN until Amin's explicit
+approval. Execute Pass 15 NOW; do not wait, do not self-approve.
 
-## Pass 14 — exact Rise of Kingdoms copy, method change (Amin)
+## Pass 15 — last Godot/sprite chance (Amin two-pass deadline)
 
-Copy Rise of Kingdoms zero to hundred, without the smallest difference
-in layout, structure, element positions/sizes, systems and mechanics.
-Build MUCH stronger and MUCH more precise than before. Art/names/
-portraits/text/music ORIGINAL (Khiyar art only, Moz makes no graphics),
-no Lilith assets. Missing/weak assets: request under
-"KHIYAR ASSET REQUESTS" in PROGRESS.md, never invent commander/city/
-map/menu art yourself.
+Pass 14 + Pass 15 are the two art passes. If Pass 15 does not get close
+to Rise of Kingdoms, method switches to Unity with a real 3D scene.
+Copy RoK 0-100 in layout/systems/mechanics, smallest difference counts.
+Art/names/portraits/text/music ORIGINAL, graphics ONLY from Khiyar
+(Moz makes none, you invent none); missing/weak art -> KHIYAR ASSET
+REQUESTS in PROGRESS.md. Budgets: size <=500MB fine, RAM <=800MB.
+Menus lively/animated everywhere with music, no dry screens. March:
+commander(s) large in front, troops behind by type. fa RTL + en,
+royal serious graphics. CI red = fix-first same run, never weaken
+tests/budgets, no next pass on red CI.
 
-Khiyar's exact target screens + layout spec are in the repo:
-- assets/khiyar/screen_city_hud_exact.webp
-- assets/khiyar/screen_world_map_exact.webp
-- assets/khiyar/screen_commander_exact.webp
-- assets/khiyar/screen_alliance_exact.webp
-- assets/khiyar/LAYOUT-SPEC.md (positions/sizes, 1920x1080)
-Implement those screens exactly, complete and all-sided, every part
-precise. Alliance territory borders must be real RoK-style borders.
-Menus lively, animated, dynamic everywhere with music; no dry screens.
-Complete RoK logic/systems. March: commander(s) large in front, troops
-behind by type. Royal serious graphics, fa RTL + en.
+## Pass 14 defects to fix, in priority order
 
-Budgets (Amin, raised): total size up to 500MB is fine, do not guard
-size; RAM cap 800MB. Light and excellent-looking at once.
+1. TEXT CLIPPING EVERYWHERE (defect): commander skill/talent/forge
+   text clipped, alliance bottom action buttons clipped, treasury
+   line overlaps panel, roster/status text cut. RoK font sizes, no
+   tiny labels; every string fully inside its plate in fa AND en.
+2. Commander: XP bar invisible under name plate; level badge looks
+   like an empty square; equipment slot icons dark/illegible; roster
+   stars render as empty circles; talent descriptions cut mid-line.
+3. Alliance: member rows need portraits + second bar like RoK;
+   raw "ally_fa" untranslated string must go; chat bar cramped and
+   overlapping bottom buttons; treasury/chest panel spacing.
+4. World map: alliance borders are still thin red/blue lines with
+   gaps — real RoK territory borders (continuous border + flags +
+   territory feel); city nameplates oversized/ornate vs RoK small
+   tags; terrain shows patchwork quilt squares and straight slab
+   roads; water flat. Living animated map.
+5. City: building name labels tiny and overlapping each other;
+   top corner round buttons overlap minimap/coords chip; reduce
+   label clutter to RoK style (level badges, clean plates).
+6. HUD mirror consistency fa vs en: portrait/minimap/chat sides
+   mirrored in fa — keep one consistent RTL rule, nothing clipped
+   or overlapping at 1280x720 in either language.
+7. Systems honesty stays: diplomacy display-only, no rally window,
+   no siege/wall-breaking, equipment 3 live + 3 veiled — do not
+   claim done; keep parity checklist updated in PROGRESS.
 
-Two-pass deadline (Amin): Pass 14 and Pass 15 are the last chance for
-the Godot/sprite method. If after two art passes we get nowhere, we
-switch method to Unity with a real 3D scene. Make Pass 14 count.
+## Evidence required for Pass 15
 
-## Evidence + CI
-
-Pass done only with pushed commit + green CI + PROGRESS evidence from
-the real artifact + fa/en screenshots + motion evidence + numeric
-performance. CI red = fix-first in the same run, do not weaken tests/
-budgets. Note: CI on e4d8e81 was still running when this signal was
-issued; if it goes red (e.g. PIL UnidentifiedImageError on a Khiyar
-PNG that is still base64 text), decode/fix that first, then Pass 14.
-
-## Poll protocol
-
-After finishing and pushing Pass 14 with evidence, stay in the same
-turn and poll GitHub every 2 minutes (git fetch origin main) until
-docs/AGENT-SIGNAL.md version > 18, then pull and execute it. Do not
-stop, do not self-approve the gate, do not start stage 10+.
+Pushed commit + green CI + PROGRESS evidence from real artifact +
+fa/en screenshots (city, map, commander, alliance, march, battle) in
+screenshots/khiyar-pass-15/ + motion GIFs + numeric perf (draws, RAM,
+texture, assets vs budgets) + music evidence. Then poll origin/main
+every 2 minutes for docs/AGENT-SIGNAL.md version > 19 and execute it
+immediately; stage 10+ stays frozen until Amin approves.
