@@ -97,3 +97,9 @@ fx_fire، fx_golden_lightning، fx_march_dust، fx_battle_impact، fx_heal، fx_
 - sprites/icons/ — دوازده آیکون مهارت و تجهیزات
 - sprites/battle/ — fx_arrow_volley, fx_shield_wall, fx_smoke_fire, fx_banner_break, barbarian_cavalry, archers_release, spearmen_charge, infantry_column
 - sprites/map_extras2/ — walled_pass, great_bridge, ford, road_segment, alliance_banner_structure, lighthouse, abandoned_mine, caravan_camp
+
+## پاس ۰۷
+- sprites/battle_readable/ — هشت واحد نبرد خوانا و متمایز
+- sprites/border_natural/ — هشت قطعه مرز منحنی طبیعی
+- sprites/city_ground/ — هشت کاشی زمین شهر پیوسته
+- sprites/commander_panel/ — هشت عنصر پرکننده پنل فرمانده
