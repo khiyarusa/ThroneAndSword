@@ -40,6 +40,8 @@ namespace Khiyar
             yield return Shot(KhiyarHud.ScreenKind.Alliance, lang + "_alliance");
             yield return Shot(KhiyarHud.ScreenKind.Court, lang + "_court");
             yield return Shot(KhiyarHud.ScreenKind.Chat, lang + "_chat");
+            yield return Shot(KhiyarHud.ScreenKind.Research, lang + "_research");
+            yield return Shot(KhiyarHud.ScreenKind.Hospital, lang + "_hospital");
 
             // motion frames: living menu orbit, city life, then the map march (GIF assembly)
             yield return MotionMenu("frames_menu", 12, 0.12f);

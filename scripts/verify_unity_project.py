@@ -80,7 +80,7 @@ def main() -> int:
         check(len(pair) >= 560, f"{lang}.tsv expected >= 560 locale keys, found {len(pair)}")
     check(keys.get("en") == keys.get("fa"), "fa.tsv and en.tsv key sets differ")
     client_en = json.loads((ROOT / "client" / "data" / "locales" / "en.json").read_text(encoding="utf-8"))
-    check(keys.get("en") == set(client_en.keys()), "Unity en.tsv must match the client's 568 locale keys")
+    check(keys.get("en") == set(client_en.keys()), "Unity en.tsv must match the client locale keys")
 
     world_path = RES / "world" / "world.json"
     check(world_path.exists(), "Resources/world/world.json missing")
@@ -196,6 +196,35 @@ def main() -> int:
           "march troop picker must send the real start_march intent")
     check("KhiyarMarchPanel.Open(" in read(RUNTIME / "KhiyarBoot.cs") and "SendMarch(" in mp,
           "map click must open the troop picker and send the picked army")
+    research = read(RUNTIME / "KhiyarResearchPanel.cs")
+    check(".text = " not in research and "class KhiyarResearchPanel" in research, "research panel must exist and use SetText")
+    check("for (int r = 0; r < techs.Length; r++)" in research and "EconomyTech" in research and "MilitaryTech" in research,
+          "research panel must lay out the economy + military branches")
+    check('"start_research"' in research and '"speed_up"' in research and "TickTimers(" in research,
+          "research panel must start research and offer gem speed-ups")
+    check("KhiyarResearchPanel.Build(this, _root, Rtl)" in hud and "ScreenKind.Research" in hud,
+          "HUD must build the research panel and map its button")
+    hospital = read(RUNTIME / "KhiyarHospitalPanel.cs")
+    check(".text = " not in hospital and "class KhiyarHospitalPanel" in hospital, "hospital panel must exist and use SetText")
+    check('"heal_troops"' in hospital and '"heal"' in hospital and "hospital.wounded" in hospital,
+          "hospital panel must heal wounded and offer a gem speed-up")
+    check("KhiyarHospitalPanel.Build(this, _root, Rtl)" in hud and "ScreenKind.Hospital" in hud,
+          "HUD must build the hospital panel and map its button")
+    panels_code = read(RUNTIME / "KhiyarPanels.cs")
+    check('"propose_pact"' in panels_code and '"break_pact"' in panels_code and "RefreshDiplomacy(" in panels_code,
+          "alliance screen must propose and break real server pacts")
+    check('"diplomacy"' in read(RUNTIME / "KhiyarBoot.cs") and "RefreshDiplomacy(" in read(RUNTIME / "KhiyarBoot.cs"),
+          "snapshot diplomacy must feed the alliance screen")
+    court_code = read(RUNTIME / "KhiyarCourtPanel.cs")
+    check("court.tab.reports" in court_code and "RefreshReports(" in court_code and '"battle_reports"' in read(RUNTIME / "KhiyarBoot.cs"),
+          "court panel must show battle reports from the snapshot")
+    check('"speed_up"' in court_code and '"gems"' in read(RUNTIME / "KhiyarBoot.cs"),
+          "court city queues must offer gem speed-ups and show snapshot gems")
+    check("KeyCode.Alpha7" in read(RUNTIME / "KhiyarBoot.cs") and "KeyCode.Alpha8" in read(RUNTIME / "KhiyarBoot.cs"),
+          "keys 7 and 8 must open research and hospital")
+    locale_all = read(RES / "locales" / "en.tsv") + read(RES / "locales" / "fa.tsv")
+    for key in ("research.title", "research.tech.medicine.desc", "hospital.heal", "diplo.military_desc", "notify.pact_signed", "court.report.loot"):
+        check(key in locale_all, f"locale must carry the new system copy: {key}")
     check("TimerChip" in hud and "SetTimerChip(" in hud and "SetTimerChip(" in read(RUNTIME / "KhiyarBoot.cs"),
           "HUD must show a live build/training timer chip")
     check("RefreshTimerChip(" in read(RUNTIME / "KhiyarBoot.cs") and "_buildRemain" in read(RUNTIME / "KhiyarBoot.cs"),

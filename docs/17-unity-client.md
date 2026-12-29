@@ -133,6 +133,23 @@ client talks to it).
   on the 3D map opens a 640x520 dialog with the four arms (infantry, archers,
   cavalry, siege), +/- steppers clamped to the live garrison, running total and
   Send -> `start_march` with the chosen counts (`KhiyarBoot.SendMarch`).
+- Royal Academy (`KhiyarResearchPanel`): ten original research topics split
+  into Economy (agriculture, logging, masonry, coinage, quartermaster,
+  gathering) and Military (logistics, fortification, weapon_mastery, medicine);
+  each card shows level pips text, next-level cost, keep requirement, live
+  countdown and a Research button (`start_research`) or gem Finish now
+  (`speed_up {target:"research"}`); opened from the HUD
+  left-column research button or key 7.
+- Hospital (`KhiyarHospitalPanel`): wounded per arm from snapshot.hospital,
+  capacity (keep + VIP + medicine research), timed heal order (`heal_troops`)
+  with countdown and gem Finish healing (`speed_up {target:"heal"}`); key 8.
+- Alliance diplomacy: the alliance left panel carries a Diplomacy block listing
+  snapshot pacts (Trade Pact = market fee -3%, Military Pact = battle support
+  +10%) with Trade / Military offer buttons (`propose_pact`) and Break
+  (`break_pact`); pending pacts auto-accept server-side after 2 s.
+- Court additions: a seventh tab Battle Reports (six newest snapshot
+  `battle_reports`: victory/defeat, target, rounds, losses, loot) and gem
+  speed-up buttons on the city build/training queues (`speed_up`).
 - Living title menu (`KhiyarMenuPanel`, key-less start screen): dark royal veil
   over a slow cinematic orbit of the real 3D city (citizens, banners, smoke),
   pulsing gold title (`game.title`) + tagline, gold enter button, a one-click row
@@ -142,7 +159,7 @@ client talks to it).
   canvas (sortingOrder 200) above the HUD; skipped for evidence captures, which
   shoot the menu explicitly.
 - fa/en: `KhiyarLocale.Rtl` mirrors anchors and pivots (`KhiyarUi.A/P/Pos`) and
-  `KhiyarUi.Label` flips Left/Right alignment; text comes from the shared 568-key
+  `KhiyarUi.Label` flips Left/Right alignment; text comes from the shared 635-key
   locale (converted to TSV at prep time) so the Persian copy matches the Godot
   client and the Rust server. Fonts: Vazirmatn Regular/Bold (fa), Cinzel for
   display titles (en), TMP's LiberationSans SDF as the English body fallback.
@@ -247,9 +264,9 @@ Height functions (city plateau blend, river carve, mountain ring, city plateaus 
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198). v24: offline `.alf` activation is closed by Unity; Unity Hub 4.0.4 is installed and `scripts/unity_hub_session.sh` provides a one-session browser desktop for Amin's online Personal activation (screenshot `docs/unity-hub-session.png`) |
 | C# compile of all 22 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 230 checks, assets 14.9 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 250 checks, assets 14.9 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
-| fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{menu,city,map,commander,alliance,court,chat}.png`, motion sequences (menu orbit, city life, map marches) and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
+| fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{menu,city,map,commander,alliance,court,chat,research,hospital}.png`, motion sequences (menu orbit, city life, map marches) and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 
 Honest note: Pass 1 delivers the complete Unity project, verified to compile
 and pass its static gate, but **no rendered Unity evidence exists until Amin

@@ -451,6 +451,12 @@ namespace Khiyar
                 }
             }
             for (int i = 0; i < 4; i++) if (seen[i]) Hud.Resources[i] = resources[i];
+            if (snap.ContainsKey("gems"))
+            {
+                long gems = MiniJson.Long(snap, "gems");
+                Hud.Resources[4] = gems;
+                KhiyarResearchPanel.SetGems(gems);
+            }
 
             var vip = MiniJson.Obj(snap.ContainsKey("vip") ? snap["vip"] : null);
             if (vip.Count > 0) Hud.VipLevel = MiniJson.Int(vip, "level", Hud.VipLevel);
@@ -702,6 +708,90 @@ namespace Khiyar
             }
             KhiyarCourtPanel.RefreshCity(buildLine, trainLine);
             RefreshTimerChip();
+
+            // battle reports (newest first, six rows)
+            var reportRows = new List<string[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("battle_reports") ? snap["battle_reports"] : null))
+            {
+                var r = MiniJson.Obj(o);
+                bool victory = MiniJson.Bool(r, "victory");
+                var cidRaw = r.ContainsKey("city_id") ? r["city_id"] : null;
+                string target = (cidRaw is double || cidRaw is long || cidRaw is int)
+                    ? KhiyarLocale.T("map.rival_city") + " #" + ToLong(cidRaw)
+                    : KhiyarLocale.T("map.feature.barbarian_camp") + " #" + MiniJson.Int(r, "camp_id");
+                reportRows.Add(new[]
+                {
+                    victory ? "1" : "0",
+                    target,
+                    MiniJson.Int(r, "rounds").ToString(),
+                    MiniJson.Int(r, "attacker_losses") + " / " + MiniJson.Int(r, "defender_losses"),
+                    KhiyarLocale.T("court.report.loot") + ": " + MiniJson.Long(r, "loot_food") + " / " + MiniJson.Long(r, "loot_gold"),
+                });
+            }
+            reportRows.Reverse();
+            if (reportRows.Count > 6) reportRows.RemoveRange(6, reportRows.Count - 6);
+            KhiyarCourtPanel.RefreshReports(reportRows);
+
+            // academy research
+            var researchRows = new List<int[]>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("research") ? snap["research"] : null))
+            {
+                var r = MiniJson.Obj(o);
+                researchRows.Add(new[]
+                {
+                    MiniJson.Int(r, "id"),
+                    MiniJson.Int(r, "level"),
+                    MiniJson.Int(r, "max_level", 5),
+                    MiniJson.Bool(r, "active") ? 1 : 0,
+                    Mathf.RoundToInt((float)(MiniJson.Num(r, "remaining_ticks") * 0.25)),
+                    MiniJson.Int(r, "cost_food"),
+                    MiniJson.Int(r, "cost_wood"),
+                    MiniJson.Int(r, "cost_stone"),
+                    MiniJson.Int(r, "cost_gold"),
+                    MiniJson.Int(r, "required_keep", 1),
+                });
+            }
+            if (researchRows.Count > 0) KhiyarResearchPanel.Refresh(researchRows);
+
+            // hospital
+            if (snap.ContainsKey("hospital"))
+            {
+                var h = MiniJson.Obj(snap["hospital"]);
+                var w = MiniJson.Obj(h.ContainsKey("wounded") ? h["wounded"] : null);
+                KhiyarHospitalPanel.Refresh(
+                    new[] { MiniJson.Int(w, "infantry"), MiniJson.Int(w, "archer"), MiniJson.Int(w, "cavalry"), MiniJson.Int(w, "siege") },
+                    MiniJson.Int(h, "capacity"),
+                    MiniJson.Bool(h, "healing"),
+                    MiniJson.Int(h, "heal_count"),
+                    (float)(MiniJson.Num(h, "heal_remaining_ticks") * 0.25),
+                    (float)(MiniJson.Num(h, "heal_total_ticks") * 0.25));
+            }
+
+            // diplomacy pacts
+            var pactIds = new List<long>();
+            var pactLines = new List<string>();
+            foreach (object o in MiniJson.Arr(snap.ContainsKey("diplomacy") ? snap["diplomacy"] : null))
+            {
+                var d = MiniJson.Obj(o);
+                pactIds.Add(MiniJson.Long(d, "id"));
+                string pname = KhiyarLocale.T(MiniJson.Str(d, "name_key"), MiniJson.Str(d, "tag"));
+                string pkind = MiniJson.Str(d, "kind") == "trade" ? KhiyarLocale.T("diplo.trade") : KhiyarLocale.T("diplo.military");
+                string pstate = MiniJson.Bool(d, "active")
+                    ? KhiyarLocale.T("diplo.active")
+                    : KhiyarLocale.T("diplo.pending") + " " + Mathf.CeilToInt((float)(MiniJson.Num(d, "remaining_ticks") * 0.25)) + "s";
+                pactLines.Add(pname + " · " + pkind + " · " + pstate);
+            }
+            if (pactIds.Count == 0)
+            {
+                int myAid = MiniJson.Int(snap, "my_alliance_id", -1);
+                foreach (object o in MiniJson.Arr(snap.ContainsKey("alliances") ? snap["alliances"] : null))
+                {
+                    var a = MiniJson.Obj(o);
+                    int aid = MiniJson.Int(a, "id", -1);
+                    if (aid > 0 && aid != myAid) { KhiyarPanels.PactTargetAllianceId = aid; break; }
+                }
+            }
+            KhiyarPanels.RefreshDiplomacy(string.Join("\n", pactLines), pactIds);
         }
 
         static string CommanderName(string template)
@@ -741,6 +831,8 @@ namespace Khiyar
             }
             if (Api != null) PollServer();
             KhiyarCourtPanel.TickTimers(Time.deltaTime);
+            KhiyarResearchPanel.TickTimers(Time.deltaTime);
+            KhiyarHospitalPanel.TickTimers(Time.deltaTime);
             if (_buildRemain > 0f) _buildRemain = Mathf.Max(0f, _buildRemain - Time.deltaTime);
             if (_trainRemain > 0f) _trainRemain = Mathf.Max(0f, _trainRemain - Time.deltaTime);
             RefreshTimerChip();
@@ -753,6 +845,8 @@ namespace Khiyar
             if (Input.GetKeyDown(KeyCode.Alpha4)) ShowScreen(KhiyarHud.ScreenKind.Alliance);
             if (Input.GetKeyDown(KeyCode.Alpha5)) ShowScreen(KhiyarHud.ScreenKind.Court);
             if (Input.GetKeyDown(KeyCode.Alpha6)) ShowScreen(KhiyarHud.ScreenKind.Chat);
+            if (Input.GetKeyDown(KeyCode.Alpha7)) ShowScreen(KhiyarHud.ScreenKind.Research);
+            if (Input.GetKeyDown(KeyCode.Alpha8)) ShowScreen(KhiyarHud.ScreenKind.Hospital);
             if (Input.GetKeyDown(KeyCode.Escape)) Hud.ClosePanels();
             if (Input.GetKeyDown(KeyCode.Tab))
                 ShowScreen(Hud.LastSceneScreen == KhiyarHud.ScreenKind.Map ? KhiyarHud.ScreenKind.City : KhiyarHud.ScreenKind.Map);

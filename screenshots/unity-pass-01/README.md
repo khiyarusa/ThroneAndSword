@@ -17,7 +17,9 @@ What will appear here after activation (`bash scripts/unity_capture.sh`):
 | `en_commander.png`, `fa_commander.png` | commander screen (portrait, stars, XP, 4 skills, talent tree, 6 equipment slots, roster strip) |
 | `en_alliance.png`, `fa_alliance.png` | alliance screen (6 tabs, emblem, member rows, territory map, chest, chat, big buttons) |
 | `en_court.png`, `fa_court.png` | royal court (quests, events + timers, rankings, notifications, VIP, city queues) |
-| `en_chat.png`, `fa_chat.png` | kingdom/alliance chat panel with phrase buttons and send |
+| `en_chat.png`, `fa_chat.png` | kingdom/alliance chat panel with free-text input, phrase buttons and send |
+| `en_research.png`, `fa_research.png` | Royal Academy (economy + military tech cards, costs, timers, gem speed-up) |
+| `en_hospital.png`, `fa_hospital.png` | hospital (wounded by arm, capacity, heal queue + speed-up) |
 | `motion/en_menu_orbit.gif`, `motion/fa_menu_orbit.gif` | 12-frame living menu orbit (slow camera sweep + title pulse) |
 | `motion/en_city_life.gif`, `motion/fa_city_life.gif` | 16-frame city life motion (strollers, riders, guards, birds, fountain, banners) |
 | `motion/en_map_march.gif`, `motion/fa_map_march.gif` | 16-frame map motion (ordered march columns, territory border pulse, water) |
@@ -39,5 +41,5 @@ weak-profile perf run at 1280x720) and fill this folder.
 Until then the last rendered evidence in the repo is the Godot pass-15 pack
 (`screenshots/khiyar-pass-15/`, `screenshots/stage-00..09/`); the Unity project
 itself is verified by `scripts/unity_compile_check.sh` (`UNITY_COMPILE_OK`,
-26 runtime + 1 editor scripts, 0 warnings) and
-`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 230 checks).
+28 runtime + 1 editor scripts, 0 warnings) and
+`scripts/verify_unity_project.py` (`UNITY_VERIFY_OK`, 250 checks).

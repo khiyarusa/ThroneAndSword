@@ -3,7 +3,7 @@
 Real 3D client on **Unity 6000.0.64f1** (Built-in Render Pipeline, Standard PBR +
 project shaders, issue-free on any Unity install without URP/HDRP packages).
 Everything in the slice is generated from project-owned data: Khiyar's original
-art pack (`assets/khiyar/`), the bundled fa/en locale (568 keys), the map data
+art pack (`assets/khiyar/`), the bundled fa/en locale (635 keys), the map data
 (`client/data/map_demo.json`), the project fonts and the original generated WAV
 music. No third-party assets, no Lilith assets.
 
@@ -46,7 +46,7 @@ unity/ThroneAndSword/
 python3 scripts/prepare_unity_project.py
 
 # 2. static gate (runs in CI, no editor needed): layout, LAYOUT-SPEC dimensions,
-#    resources, originals-only, locale parity, 500 MB budget, weak-phone lightness — 230 checks
+#    resources, originals-only, locale parity, 500 MB budget, weak-phone lightness — 250 checks
 python3 scripts/verify_unity_project.py
 
 # 3. compile-check every C# script against the installed Unity 6000.0.64f1
@@ -97,7 +97,7 @@ runs it under Xvfb in both languages, writes `screenshots/unity-pass-01/*.png`,
 
 | Budget | Target | This pass |
 |---|---|---|
-| Project assets | ≤ 500 MB | 14.9 MB (`Assets/`, verified by `verify_unity_project.py`, 230 checks; textures capped at 256 px) |
+| Project assets | ≤ 500 MB | 14.9 MB (`Assets/`, verified by `verify_unity_project.py`, 250 checks; textures capped at 256 px) |
 | RAM | ≤ 800 MB | measured at capture time (`perf_<lang>.json`), pending licensed build |
 | 60 fps weak phone | target | measured at capture time (fps avg, frame ms avg/worst), pending licensed build |
 | Draw calls | low | merged static meshes + GPU instancing + distance culling; `draw_calls_profiler` / `draw_call_proxy_mesh_renderers` / `texture_memory_mb_estimate` in `perf_<lang>.json` (high + weak runs) |

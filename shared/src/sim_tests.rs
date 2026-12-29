@@ -1200,3 +1200,212 @@ fn city_attack_raids_a_rival_governor_city() {
     assert!(view.raided);
     assert!(view.total_troops < target.garrison.total() as u32);
 }
+
+#[test]
+fn research_starts_pays_ticks_and_boosts_production() {
+    let mut sim = SimState::new();
+    let p = player();
+    let food_before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    sim.start_research(p, 0).unwrap();
+    assert_eq!(sim.start_research(p, 0), Err(TnsError::ResearchBusy));
+    let cost = research_cost(1);
+    let food_cost = cost
+        .iter()
+        .find(|(k, _)| *k == ResourceKind::Food)
+        .unwrap()
+        .1;
+    assert_eq!(
+        sim.city(p).unwrap().resources.amount(ResourceKind::Food),
+        food_before - food_cost
+    );
+    let snap = sim.snapshot(p).unwrap();
+    let agri = snap.research.iter().find(|r| r.id == 0).unwrap();
+    assert!(agri.active);
+    assert_eq!(agri.level, 0);
+    assert_eq!(agri.remaining_ticks, research_ticks(1));
+    assert_eq!(agri.required_keep, 1);
+    sim.advance_ticks(u64::from(research_ticks(1)));
+    let snap = sim.snapshot(p).unwrap();
+    let agri = snap.research.iter().find(|r| r.id == 0).unwrap();
+    assert!(!agri.active);
+    assert_eq!(agri.level, 1);
+    // +10 % food production: farm level 10 (30/tick) -> 33/tick.
+    {
+        let city = sim.city_mut(p).unwrap();
+        city.buildings.get_mut(&BuildingKind::Farm).unwrap().level = 10;
+    }
+    let before = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    sim.advance_tick();
+    let after = sim.city(p).unwrap().resources.amount(ResourceKind::Food);
+    assert_eq!(after - before, 33);
+    // Level 2 needs keep 3.
+    assert_eq!(
+        sim.start_research(p, 0),
+        Err(TnsError::ResearchRequirementNotMet)
+    );
+    // Max level and unknown topics are typed errors.
+    sim.cities
+        .get_mut(&p)
+        .unwrap()
+        .research_levels
+        .insert(0, MAX_RESEARCH_LEVEL);
+    assert_eq!(sim.start_research(p, 0), Err(TnsError::ResearchMaxLevel));
+    assert_eq!(sim.start_research(p, 99), Err(TnsError::UnknownResearch));
+}
+
+#[test]
+fn gem_speedups_finish_build_training_and_research() {
+    let mut sim = SimState::new();
+    let p = player();
+    assert_eq!(sim.city(p).unwrap().gems, STARTER_GEMS);
+    assert_eq!(
+        sim.speed_up(p, SpeedUpTarget::Build),
+        Err(TnsError::NothingToSpeedUp)
+    );
+    sim.start_upgrade(p, BuildingKind::Farm).unwrap();
+    sim.advance_tick();
+    let remaining = sim
+        .city(p)
+        .unwrap()
+        .building(BuildingKind::Farm)
+        .unwrap()
+        .upgrade
+        .unwrap()
+        .remaining_ticks(sim.tick);
+    let gems_before = sim.city(p).unwrap().gems;
+    let spent = sim.speed_up(p, SpeedUpTarget::Build).unwrap();
+    assert_eq!(spent, SimState::gem_cost(remaining));
+    let city = sim.city(p).unwrap();
+    assert_eq!(city.gems, gems_before - spent);
+    assert_eq!(city.building(BuildingKind::Farm).unwrap().level, 2);
+    assert!(city.building(BuildingKind::Farm).unwrap().upgrade.is_none());
+    assert_eq!(city.counters.buildings_upgraded, 1);
+
+    let inf_before = city.troops.infantry;
+    sim.start_training(p, TroopArm::Infantry, 50).unwrap();
+    let spent_train = sim.speed_up(p, SpeedUpTarget::Train).unwrap();
+    assert!(spent_train >= 1);
+    assert_eq!(sim.city(p).unwrap().troops.infantry, inf_before + 50);
+    assert!(sim.city(p).unwrap().training_queue.is_empty());
+
+    sim.start_research(p, 1).unwrap();
+    let spent_research = sim.speed_up(p, SpeedUpTarget::Research).unwrap();
+    assert_eq!(spent_research, SimState::gem_cost(research_ticks(1)));
+    assert_eq!(sim.city(p).unwrap().research_level(1), 1);
+    assert!(sim.city(p).unwrap().research.is_none());
+
+    // No gems left -> typed error, no change.
+    sim.cities.get_mut(&p).unwrap().gems = 0;
+    sim.start_research(p, 2).unwrap();
+    assert_eq!(
+        sim.speed_up(p, SpeedUpTarget::Research),
+        Err(TnsError::InsufficientGems)
+    );
+    assert!(sim.city(p).unwrap().research.is_some());
+}
+
+#[test]
+fn battle_losses_become_wounded_and_hospital_heals_them() {
+    let mut sim = SimState::new();
+    let p = player();
+    assert_eq!(sim.start_heal(p), Err(TnsError::HospitalEmpty));
+    let target = sim.camps.get(&2).unwrap().pos;
+    sim.start_march(
+        p,
+        WorldPos::new(20, 20),
+        target,
+        TroopCounts {
+            infantry: 40,
+            ..TroopCounts::default()
+        },
+    )
+    .unwrap();
+    for _ in 0..90 {
+        sim.advance_tick();
+        if !sim.battle_reports.is_empty() {
+            break;
+        }
+    }
+    assert!(!sim.battle_reports.is_empty());
+    let wounded = sim.city(p).unwrap().wounded_total();
+    assert!(
+        wounded > 0,
+        "lost troops must produce wounded in the hospital"
+    );
+    let snap = sim.snapshot(p).unwrap();
+    assert!(snap.hospital.capacity >= 420);
+    assert_eq!(snap.hospital.wounded.total() as u32, wounded);
+    let inf_before = sim.city(p).unwrap().troops.infantry;
+    let count = sim.start_heal(p).unwrap();
+    assert_eq!(count, wounded.min(HEAL_BATCH_MAX));
+    assert_eq!(sim.start_heal(p), Err(TnsError::HealBusy));
+    let snap = sim.snapshot(p).unwrap();
+    assert!(snap.hospital.healing);
+    assert_eq!(snap.hospital.heal_count, count);
+    assert_eq!(sim.city(p).unwrap().wounded_total(), wounded - count);
+    // Healing timer completes and the troops return to the garrison.
+    sim.advance_ticks(u64::from((count / 20).max(1)) + 1);
+    assert!(sim.city(p).unwrap().healing.is_none());
+    assert_eq!(sim.city(p).unwrap().troops.infantry, inf_before + count);
+}
+
+#[test]
+fn diplomacy_pacts_accept_boost_trade_and_break() {
+    let mut sim = SimState::new();
+    let p = player();
+    assert_eq!(
+        sim.propose_pact(p, 1, PactKind::Trade),
+        Err(TnsError::NotInAlliance)
+    );
+    let aid = sim.create_alliance(p, "Dawn Pact", "DWN").unwrap();
+    assert_eq!(
+        sim.propose_pact(p, aid, PactKind::Trade),
+        Err(TnsError::CannotPactWithSelf)
+    );
+    assert_eq!(
+        sim.propose_pact(p, 999, PactKind::Trade),
+        Err(TnsError::UnknownAlliance)
+    );
+    let pact_id = sim.propose_pact(p, 1, PactKind::Trade).unwrap();
+    assert_eq!(
+        sim.propose_pact(p, 1, PactKind::Trade),
+        Err(TnsError::PactExists)
+    );
+    let snap = sim.snapshot(p).unwrap();
+    let view = snap.diplomacy.iter().find(|d| d.id == pact_id).unwrap();
+    assert!(!view.active);
+    assert_eq!(view.alliance_id, 1);
+    assert!(view.remaining_ticks > 0);
+    assert!(!sim.has_active_pact(p, PactKind::Trade));
+    sim.advance_ticks(PACT_ACCEPT_TICKS);
+    let snap = sim.snapshot(p).unwrap();
+    let view = snap.diplomacy.iter().find(|d| d.id == pact_id).unwrap();
+    assert!(view.active);
+    assert_eq!(view.remaining_ticks, 0);
+    assert!(sim.has_active_pact(p, PactKind::Trade));
+    // Trade pact cuts the 15 % market fee to 12 %: 100 food -> 22 gold.
+    let got = sim
+        .trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+        .unwrap();
+    assert_eq!(got, 22);
+    sim.break_pact(p, pact_id).unwrap();
+    assert_eq!(sim.break_pact(p, pact_id), Err(TnsError::PactNotFound));
+    assert_eq!(
+        sim.trade_resource(p, ResourceKind::Food, ResourceKind::Gold, 100)
+            .unwrap(),
+        21
+    );
+    // Military pact: accepted directly, grants the battle support bonus.
+    let mil = sim.propose_pact(p, 1, PactKind::Military).unwrap();
+    sim.respond_pact(p, mil, true).unwrap();
+    assert_eq!(sim.military_pact_bonus(p), 10);
+    // Declining removes the pending pact.
+    let trade2 = sim.propose_pact(p, 1, PactKind::Trade).unwrap();
+    sim.respond_pact(p, trade2, false).unwrap();
+    assert!(!sim
+        .snapshot(p)
+        .unwrap()
+        .diplomacy
+        .iter()
+        .any(|d| d.id == trade2));
+}

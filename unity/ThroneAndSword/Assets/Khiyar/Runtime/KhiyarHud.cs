@@ -17,7 +17,7 @@ namespace Khiyar
 {
     public class KhiyarHud : MonoBehaviour
     {
-        public enum ScreenKind { City, Map, Commander, Alliance, Court, Chat }
+        public enum ScreenKind { City, Map, Commander, Alliance, Court, Chat, Research, Hospital }
 
         public static KhiyarHud I;
 
@@ -56,6 +56,8 @@ namespace Khiyar
             KhiyarCourtPanel.Build(this, _root, Rtl);
             KhiyarChatPanel.Build(this, _root, Rtl);
             KhiyarMarchPanel.Build(this, _root, Rtl);
+            KhiyarResearchPanel.Build(this, _root, Rtl);
+            KhiyarHospitalPanel.Build(this, _root, Rtl);
             ShowScreen(start);
         }
 
@@ -265,7 +267,8 @@ namespace Khiyar
         void OnLeftButton(int idx)
         {
             if (idx == 0) OnScreenRequested?.Invoke(ScreenKind.Commander);
-            else KhiyarAudio.Play("sfx_panel_open");
+            else if (idx == 1) OnScreenRequested?.Invoke(ScreenKind.Hospital);
+            else OnScreenRequested?.Invoke(ScreenKind.Research);
         }
 
         void OnBigButton()

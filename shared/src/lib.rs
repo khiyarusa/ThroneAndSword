@@ -218,6 +218,28 @@ pub enum TnsError {
     RallyNotFound,
     #[error("rival city has nothing left to raid")]
     CityAlreadyRaided,
+    #[error("unknown research topic")]
+    UnknownResearch,
+    #[error("research is already in progress")]
+    ResearchBusy,
+    #[error("research topic is at maximum level")]
+    ResearchMaxLevel,
+    #[error("keep level is too low for this research level")]
+    ResearchRequirementNotMet,
+    #[error("not enough gems")]
+    InsufficientGems,
+    #[error("nothing to speed up")]
+    NothingToSpeedUp,
+    #[error("no wounded troops in the hospital")]
+    HospitalEmpty,
+    #[error("healing is already in progress")]
+    HealBusy,
+    #[error("pact already exists or is pending")]
+    PactExists,
+    #[error("unknown pact")]
+    PactNotFound,
+    #[error("you cannot sign a pact with your own alliance")]
+    CannotPactWithSelf,
     #[error("rival city is already under attack")]
     CityUnderAttack,
 }
@@ -299,6 +321,17 @@ impl TnsError {
             Self::TradeLimitReached => "E_TRADE_LIMIT",
             Self::InvalidRally => "E_INVALID_RALLY",
             Self::RallyNotFound => "E_RALLY_NOT_FOUND",
+            Self::UnknownResearch => "E_UNKNOWN_RESEARCH",
+            Self::ResearchBusy => "E_RESEARCH_BUSY",
+            Self::ResearchMaxLevel => "E_RESEARCH_MAX",
+            Self::ResearchRequirementNotMet => "E_RESEARCH_REQUIREMENT",
+            Self::InsufficientGems => "E_INSUFFICIENT_GEMS",
+            Self::NothingToSpeedUp => "E_NOTHING_TO_SPEED_UP",
+            Self::HospitalEmpty => "E_HOSPITAL_EMPTY",
+            Self::HealBusy => "E_HEAL_BUSY",
+            Self::PactExists => "E_PACT_EXISTS",
+            Self::PactNotFound => "E_PACT_NOT_FOUND",
+            Self::CannotPactWithSelf => "E_CANNOT_PACT_SELF",
         }
     }
 
@@ -610,6 +643,46 @@ impl TnsError {
             (Self::InvalidRally, Locale::En) => "That rally order is not valid.".to_owned(),
             (Self::RallyNotFound, Locale::Fa) => "این گردهمایی دیگر در دسترس نیست.".to_owned(),
             (Self::RallyNotFound, Locale::En) => "That rally is no longer available.".to_owned(),
+            (Self::UnknownResearch, Locale::Fa) => "پژوهش شناخته نشد.".to_owned(),
+            (Self::UnknownResearch, Locale::En) => "Unknown research topic.".to_owned(),
+            (Self::ResearchBusy, Locale::Fa) => "پژوهش دیگری در جریان است.".to_owned(),
+            (Self::ResearchBusy, Locale::En) => {
+                "Another research is already in progress.".to_owned()
+            }
+            (Self::ResearchMaxLevel, Locale::Fa) => {
+                "این پژوهش به بالاترین سطح رسیده است.".to_owned()
+            }
+            (Self::ResearchMaxLevel, Locale::En) => {
+                "This research is at its maximum level.".to_owned()
+            }
+            (Self::ResearchRequirementNotMet, Locale::Fa) => {
+                "برای این سطح پژوهش، سطح قلعه کافی نیست.".to_owned()
+            }
+            (Self::ResearchRequirementNotMet, Locale::En) => {
+                "The keep level is too low for this research level.".to_owned()
+            }
+            (Self::InsufficientGems, Locale::Fa) => "جواهر کافی ندارید.".to_owned(),
+            (Self::InsufficientGems, Locale::En) => "You do not have enough gems.".to_owned(),
+            (Self::NothingToSpeedUp, Locale::Fa) => "چیزی برای تسریع وجود ندارد.".to_owned(),
+            (Self::NothingToSpeedUp, Locale::En) => "There is nothing to speed up.".to_owned(),
+            (Self::HospitalEmpty, Locale::Fa) => "سرباز زخمی در درمانگاه نیست.".to_owned(),
+            (Self::HospitalEmpty, Locale::En) => {
+                "There are no wounded troops in the hospital.".to_owned()
+            }
+            (Self::HealBusy, Locale::Fa) => "درمان دیگری در جریان است.".to_owned(),
+            (Self::HealBusy, Locale::En) => "Healing is already in progress.".to_owned(),
+            (Self::PactExists, Locale::Fa) => {
+                "این پیمان از قبل وجود دارد یا در انتظار پاسخ است.".to_owned()
+            }
+            (Self::PactExists, Locale::En) => "That pact already exists or is pending.".to_owned(),
+            (Self::PactNotFound, Locale::Fa) => "پیمان شناخته نشد.".to_owned(),
+            (Self::PactNotFound, Locale::En) => "Unknown pact.".to_owned(),
+            (Self::CannotPactWithSelf, Locale::Fa) => {
+                "با اتحاد خودتان نمی‌توانید پیمان ببندید.".to_owned()
+            }
+            (Self::CannotPactWithSelf, Locale::En) => {
+                "You cannot sign a pact with your own alliance.".to_owned()
+            }
         }
     }
 }

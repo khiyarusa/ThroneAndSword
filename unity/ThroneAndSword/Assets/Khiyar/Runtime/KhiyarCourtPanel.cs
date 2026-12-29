@@ -35,6 +35,7 @@ namespace Khiyar
         static readonly List<Row> NotifRows = new List<Row>();
         static readonly List<Row> RankRows = new List<Row>();
         static readonly List<Row> AllyRankRows = new List<Row>();
+        static readonly List<Row> ReportRows = new List<Row>();
         static readonly int[] QuestIds = new int[7];
         static readonly int[] EventIds = new int[4];
         static TextMeshProUGUI _vipLevel, _vipPoints, _vipNext, _vipPrivs, _cityBuild, _cityTrain;
@@ -44,6 +45,7 @@ namespace Khiyar
         static readonly string[] TabKeys =
         {
             "court.tab.quests", "court.tab.events", "court.tab.rankings", "court.tab.notifications", "court.tab.vip", "city.title",
+            "court.tab.reports",
         };
 
         static readonly string[] QuestKeys = { "quest.1", "quest.2", "quest.3", "quest.4", "quest.5", "quest.6", "quest.7" };
@@ -53,7 +55,7 @@ namespace Khiyar
         {
             _hud = hud;
             _rtl = rtl;
-            QuestRows.Clear(); EventRows.Clear(); NotifRows.Clear(); RankRows.Clear(); AllyRankRows.Clear();
+            QuestRows.Clear(); EventRows.Clear(); NotifRows.Clear(); RankRows.Clear(); AllyRankRows.Clear(); ReportRows.Clear();
             _tabs.Clear(); _tabButtons.Clear();
             _root = KhiyarUi.Stretch("CourtScreen", root).gameObject;
             var bg = _root.AddComponent<Image>();
@@ -206,6 +208,25 @@ namespace Khiyar
                             _hud.OnIntent(new Dictionary<string, object> { { "type", "train_troops" }, { "arm", "infantry" }, { "count", 20 } });
                     }, _rtl, out _);
                 btn.name = "CityAction" + i;
+            }
+
+            // gem speed-ups for the active build and training timers
+            KhiyarUi.Btn(city, "CitySpeed0", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(760f, 40f), new Vector2(300f, 60f),
+                KhiyarLocale.T("speedup.finish"), 20f, BtnStyle.Panel,
+                () => _hud.OnIntent?.Invoke(new Dictionary<string, object> { { "type", "speed_up" }, { "target", "build" } }), _rtl, out _);
+            KhiyarUi.Btn(city, "CitySpeed1", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(1100f, 40f), new Vector2(300f, 60f),
+                KhiyarLocale.T("speedup.finish"), 20f, BtnStyle.Panel,
+                () => _hud.OnIntent?.Invoke(new Dictionary<string, object> { { "type", "speed_up" }, { "target", "train" } }), _rtl, out _);
+
+            // ---- tab 6: battle reports -----------------------------------------
+            var reports = MakeTab(content.transform, 6);
+            KhiyarUi.Label(reports, "head", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(700f, 28f),
+                KhiyarLocale.T("court.tab.reports"), 21f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl, true);
+            for (int i = 0; i < 6; i++)
+            {
+                var row = MakeRow(reports, i, 6, 92f, out _);
+                row.button.gameObject.SetActive(false);
+                ReportRows.Add(row);
             }
 
             // seed with the bundled locale copy until the first snapshot arrives
@@ -421,6 +442,26 @@ namespace Khiyar
                 bool has = i < lines.Count && lines[i] != null;
                 KhiyarUi.SetText(NotifRows[i].title, has ? lines[i] : "");
                 KhiyarUi.SetText(NotifRows[i].desc, has ? KhiyarLocale.T("court.tab.notifications") : "");
+            }
+        }
+
+        /// <summary>Battle reports: rows of {victory(0/1), target, rounds, losses, lootLabel}.</summary>
+        public static void RefreshReports(List<string[]> rows)
+        {
+            for (int i = 0; i < ReportRows.Count; i++)
+            {
+                var row = ReportRows[i];
+                bool has = rows != null && i < rows.Count;
+                row.go.SetActive(has);
+                if (!has) continue;
+                var r = rows[i];
+                bool victory = r.Length > 0 && r[0] == "1";
+                KhiyarUi.SetText(row.title, (victory ? KhiyarLocale.T("court.report.victory") : KhiyarLocale.T("court.report.defeat")) + " · " + (r.Length > 1 ? r[1] : ""));
+                string desc = r.Length > 2 ? KhiyarLocale.T("court.report.rounds") + ": " + r[2] : "";
+                if (r.Length > 3) desc += "   ·   " + KhiyarLocale.T("court.report.losses") + ": " + r[3];
+                KhiyarUi.SetText(row.desc, desc);
+                KhiyarUi.SetText(row.extra, r.Length > 4 ? r[4] : "");
+                row.extra.color = victory ? KhiyarUi.Gold : KhiyarUi.TextDim;
             }
         }
 

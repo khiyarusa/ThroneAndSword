@@ -516,6 +516,16 @@ pub struct CityState {
     pub trades_used: u32,
     #[serde(default)]
     pub trade_window_tick: u64,
+    #[serde(default)]
+    pub gems: u64,
+    #[serde(default)]
+    pub research_levels: BTreeMap<u8, u8>,
+    #[serde(default)]
+    pub research: Option<ResearchOrder>,
+    #[serde(default)]
+    pub wounded: TroopCounts,
+    #[serde(default)]
+    pub healing: Option<HealOrder>,
 }
 
 impl CityState {
@@ -547,6 +557,11 @@ impl CityState {
             next_notification_id: 1,
             trades_used: 0,
             trade_window_tick: 0,
+            gems: STARTER_GEMS,
+            research_levels: BTreeMap::new(),
+            research: None,
+            wounded: TroopCounts::default(),
+            healing: None,
         }
     }
 
@@ -574,6 +589,18 @@ impl CityState {
     #[must_use]
     pub fn vip_level(&self) -> u8 {
         vip_level_for(self.vip_points)
+    }
+
+    /// Current level of a research topic.
+    #[must_use]
+    pub fn research_level(&self, tech: u8) -> u8 {
+        self.research_levels.get(&tech).copied().unwrap_or(0)
+    }
+
+    /// Wounded troops waiting in the hospital.
+    #[must_use]
+    pub fn wounded_total(&self) -> u32 {
+        self.wounded.total().min(u64::from(u32::MAX)) as u32
     }
 }
 
@@ -1126,6 +1153,222 @@ pub struct BattleReport {
     pub ended_tick: u64,
 }
 
+// ---- Research (Royal Academy), hospital healing and diplomacy ------------
+
+pub const MAX_RESEARCH_LEVEL: u8 = 5;
+pub const STARTER_GEMS: u64 = 1200;
+pub const HEAL_BATCH_MAX: u32 = 500;
+pub const PACT_ACCEPT_TICKS: u64 = 8;
+
+/// Static definition of one academy research topic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ResearchDef {
+    pub id: u8,
+    pub key: &'static str,
+    pub branch: &'static str,
+    pub max_level: u8,
+}
+
+/// Ten original research topics: four economy production branches and six
+/// military branches (training, march, gathering, defence, attack, medicine).
+pub const RESEARCH: [ResearchDef; 10] = [
+    ResearchDef {
+        id: 0,
+        key: "agriculture",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 1,
+        key: "logging",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 2,
+        key: "masonry",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 3,
+        key: "coinage",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 4,
+        key: "quartermaster",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 5,
+        key: "logistics",
+        branch: "military",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 6,
+        key: "gathering",
+        branch: "economy",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 7,
+        key: "fortification",
+        branch: "military",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 8,
+        key: "weapon_mastery",
+        branch: "military",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+    ResearchDef {
+        id: 9,
+        key: "medicine",
+        branch: "military",
+        max_level: MAX_RESEARCH_LEVEL,
+    },
+];
+
+/// Look up a research topic by id.
+#[must_use]
+pub fn research_def(tech: u8) -> Option<&'static ResearchDef> {
+    RESEARCH.iter().find(|d| d.id == tech)
+}
+
+/// Resource cost for the next research level.
+#[must_use]
+pub fn research_cost(target_level: u8) -> Vec<(ResourceKind, u64)> {
+    let l = u64::from(target_level.max(1));
+    vec![
+        (ResourceKind::Food, 100 * l),
+        (ResourceKind::Wood, 100 * l),
+        (ResourceKind::Stone, 80 * l),
+        (ResourceKind::Gold, 50 * l),
+    ]
+}
+
+/// Duration of a research level in ticks.
+#[must_use]
+pub const fn research_ticks(target_level: u8) -> u32 {
+    10 * target_level as u32
+}
+
+/// Minimum keep level required for a research level.
+#[must_use]
+pub const fn research_required_keep(target_level: u8) -> u8 {
+    match target_level {
+        0 | 1 => 1,
+        2 => 3,
+        3 => 5,
+        4 => 7,
+        _ => 9,
+    }
+}
+
+/// Active academy research order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResearchOrder {
+    pub tech: u8,
+    pub target_level: u8,
+    pub remaining_ticks: u32,
+    pub total_ticks: u32,
+}
+
+/// Active hospital healing order (one batch at a time).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HealOrder {
+    #[serde(default)]
+    pub troops: TroopCounts,
+    pub count: u32,
+    pub remaining_ticks: u32,
+    pub total_ticks: u32,
+}
+
+/// Speed-up targets for the gem instant-finish order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SpeedUpTarget {
+    Build,
+    Train,
+    Research,
+    Heal,
+}
+
+/// Diplomatic pact kinds between two alliances.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PactKind {
+    Trade,
+    Military,
+}
+
+impl PactKind {
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Trade => "trade",
+            Self::Military => "military",
+        }
+    }
+}
+
+/// One alliance pact (pending until the partner accepts, or auto-accepted).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pact {
+    pub id: u64,
+    pub a: u32,
+    pub b: u32,
+    pub kind: PactKind,
+    pub active: bool,
+    pub created_tick: u64,
+}
+
+/// Snapshot view of one research topic.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResearchView {
+    pub id: u8,
+    pub key: String,
+    pub branch: String,
+    pub level: u8,
+    pub max_level: u8,
+    pub active: bool,
+    pub remaining_ticks: u32,
+    pub total_ticks: u32,
+    pub cost_food: u64,
+    pub cost_wood: u64,
+    pub cost_stone: u64,
+    pub cost_gold: u64,
+    pub required_keep: u8,
+}
+
+/// Snapshot view of the hospital.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct HospitalView {
+    pub wounded: TroopCounts,
+    pub capacity: u32,
+    pub healing: bool,
+    pub heal_count: u32,
+    pub heal_remaining_ticks: u32,
+    pub heal_total_ticks: u32,
+}
+
+/// Snapshot view of one diplomatic pact from the viewer's alliance side.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PactView {
+    pub id: u64,
+    pub alliance_id: u32,
+    pub name_key: String,
+    pub tag: String,
+    pub kind: PactKind,
+    pub active: bool,
+    pub remaining_ticks: u64,
+}
+
 /// Snapshot view of a barbarian camp.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampView {
@@ -1205,6 +1448,36 @@ fn troop_power(t: &TroopCounts) -> u64 {
 }
 
 /// Remove about `losses` troops from `t`, spreading proportionally across arms.
+/// Wounded troops recovered from a battle's losses: `pct` percent of each
+/// arm's losses, bounded by the free hospital beds (`space`).
+fn distribute_recovery(
+    start: &TroopCounts,
+    remain: &TroopCounts,
+    pct: u64,
+    space: u32,
+) -> TroopCounts {
+    let lost = |s: u32, r: u32| u64::from(s.saturating_sub(r));
+    let mut out = TroopCounts {
+        infantry: (lost(start.infantry, remain.infantry) * pct / 100).min(u64::from(u32::MAX))
+            as u32,
+        archer: (lost(start.archer, remain.archer) * pct / 100).min(u64::from(u32::MAX)) as u32,
+        cavalry: (lost(start.cavalry, remain.cavalry) * pct / 100).min(u64::from(u32::MAX)) as u32,
+        siege: (lost(start.siege, remain.siege) * pct / 100).min(u64::from(u32::MAX)) as u32,
+    };
+    let total = out.total();
+    let space = u64::from(space);
+    if total > space && total > 0 {
+        let scale = |v: u32| ((u64::from(v) * space) / total).min(u64::from(u32::MAX)) as u32;
+        out = TroopCounts {
+            infantry: scale(out.infantry),
+            archer: scale(out.archer),
+            cavalry: scale(out.cavalry),
+            siege: scale(out.siege),
+        };
+    }
+    out
+}
+
 fn apply_losses(t: &mut TroopCounts, losses: u32) {
     let total = t.total();
     if total == 0 || losses == 0 {
@@ -1446,6 +1719,10 @@ pub struct SimState {
     pub rallies: BTreeMap<u64, Rally>,
     #[serde(default)]
     next_rally_id: u64,
+    #[serde(default)]
+    pub pacts: Vec<Pact>,
+    #[serde(default)]
+    next_pact_id: u64,
 }
 
 impl Default for SimState {
@@ -1491,6 +1768,8 @@ impl SimState {
             next_flag_id: 1,
             rallies: BTreeMap::new(),
             next_rally_id: 1,
+            pacts: Vec::new(),
+            next_pact_id: 1,
         };
         sim.seed_commanders(player_id);
         sim.seed_camps();
@@ -2070,6 +2349,10 @@ impl SimState {
             .get(&BuildingKind::Barracks)
             .map_or(1, |b| b.level);
         let mut ticks = training_ticks(arm, count, barracks_level);
+        let quartermaster = u64::from(city.research_level(4)) * 4;
+        if quartermaster > 0 {
+            ticks = (ticks.saturating_mul(100) / (100 + quartermaster as u32)).max(2);
+        }
         if muster_event {
             ticks = ticks.saturating_mul(3).div_ceil(4).max(2);
         }
@@ -2120,7 +2403,7 @@ impl SimState {
             return Err(TnsError::InvalidTrade);
         }
         let vip_level = self.cities.get(&player).map_or(0, CityState::vip_level);
-        let fee_pct = trade_fee_pct(vip_level);
+        let fee_pct = trade_fee_pct(vip_level).saturating_sub(self.trade_pact_discount(player));
         let received = amount
             .saturating_mul(resource_worth(give))
             .saturating_mul(100 - fee_pct)
@@ -2313,9 +2596,10 @@ impl SimState {
             .cities
             .get(&player)
             .map_or(0, |c| u64::from(c.vip_level()));
+        let logistics = self.research_pct(player, 5);
         let speed_milli = (u64::from(DEFAULT_SPEED_MILLI_TILES_PER_TICK) * speed_base / 5_000)
             .max(100)
-            .saturating_mul(100 + vip_level)
+            .saturating_mul(100 + vip_level + logistics)
             / 100;
         let id = self.next_march_id;
         self.next_march_id = self.next_march_id.saturating_add(1);
@@ -2802,6 +3086,348 @@ impl SimState {
     }
 
     /// Begin a building upgrade: spend resources, start timer.
+    /// Research bonus in percentage points (10 % per level, 0 at level 0).
+    #[must_use]
+    pub fn research_pct(&self, player: PlayerId, tech: u8) -> u64 {
+        self.cities
+            .get(&player)
+            .map_or(0, |c| u64::from(c.research_level(tech)))
+            * 10
+    }
+
+    /// Hospital capacity: base + keep level + VIP + medicine research.
+    #[must_use]
+    pub fn hospital_capacity(&self, player: PlayerId) -> u32 {
+        let Some(city) = self.cities.get(&player) else {
+            return 0;
+        };
+        let keep = city
+            .building(BuildingKind::Keep)
+            .map_or(1, |b| u32::from(b.level));
+        let capacity = 300
+            + keep * 120
+            + u32::from(city.vip_level()) * 20
+            + u32::from(city.research_level(9)) * 40;
+        capacity.min(20_000)
+    }
+
+    /// Gems needed to instantly finish a timer with `remaining` ticks left.
+    #[must_use]
+    pub fn gem_cost(remaining_ticks: u32) -> u64 {
+        u64::from(remaining_ticks).div_ceil(2).max(1)
+    }
+
+    /// Start researching the next level of one academy topic.
+    pub fn start_research(&mut self, player: PlayerId, tech: u8) -> Result<(), TnsError> {
+        let def = research_def(tech).ok_or(TnsError::UnknownResearch)?;
+        let vip_level = self
+            .cities
+            .get(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?
+            .vip_level();
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        if city.research.is_some() {
+            return Err(TnsError::ResearchBusy);
+        }
+        let level = city.research_level(tech);
+        if level >= def.max_level {
+            return Err(TnsError::ResearchMaxLevel);
+        }
+        let target_level = level + 1;
+        let keep = city.building(BuildingKind::Keep).map_or(1, |b| b.level);
+        if keep < research_required_keep(target_level) {
+            return Err(TnsError::ResearchRequirementNotMet);
+        }
+        let cost = research_cost(target_level);
+        city.resources.spend_many(&cost)?;
+        let base = research_ticks(target_level);
+        let dur = (base * 100 / (100 + u32::from(vip_level))).max(1);
+        city.research = Some(ResearchOrder {
+            tech,
+            target_level,
+            remaining_ticks: dur,
+            total_ticks: dur,
+        });
+        self.notify(
+            player,
+            "research",
+            "notify.research_started",
+            u64::from(target_level),
+        );
+        Ok(())
+    }
+
+    /// Send wounded troops into the hospital's healing queue.
+    pub fn start_heal(&mut self, player: PlayerId) -> Result<u32, TnsError> {
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        if city.healing.is_some() {
+            return Err(TnsError::HealBusy);
+        }
+        let total = city.wounded_total();
+        if total == 0 {
+            return Err(TnsError::HospitalEmpty);
+        }
+        let count = total.min(HEAL_BATCH_MAX);
+        let mut left = count;
+        let mut picked = TroopCounts::default();
+        for slot in [0u8, 1, 2, 3] {
+            if left == 0 {
+                break;
+            }
+            let take = match slot {
+                0 => city.wounded.infantry.min(left),
+                1 => city.wounded.archer.min(left),
+                2 => city.wounded.cavalry.min(left),
+                _ => city.wounded.siege.min(left),
+            };
+            match slot {
+                0 => {
+                    city.wounded.infantry -= take;
+                    picked.infantry = take;
+                }
+                1 => {
+                    city.wounded.archer -= take;
+                    picked.archer = take;
+                }
+                2 => {
+                    city.wounded.cavalry -= take;
+                    picked.cavalry = take;
+                }
+                _ => {
+                    city.wounded.siege -= take;
+                    picked.siege = take;
+                }
+            }
+            left -= take;
+        }
+        let cost = vec![
+            (ResourceKind::Food, u64::from(count)),
+            (ResourceKind::Wood, u64::from(count)),
+        ];
+        if let Err(err) = city.resources.spend_many(&cost) {
+            // restore the wounded pool on error (no state change on failure)
+            city.wounded.infantry = city.wounded.infantry.saturating_add(picked.infantry);
+            city.wounded.archer = city.wounded.archer.saturating_add(picked.archer);
+            city.wounded.cavalry = city.wounded.cavalry.saturating_add(picked.cavalry);
+            city.wounded.siege = city.wounded.siege.saturating_add(picked.siege);
+            return Err(err);
+        }
+        let dur = (count / 20).max(1);
+        city.healing = Some(HealOrder {
+            troops: picked,
+            count,
+            remaining_ticks: dur,
+            total_ticks: dur,
+        });
+        self.notify(player, "heal", "notify.heal_started", u64::from(count));
+        Ok(count)
+    }
+
+    /// Instantly finish the active build / training / research / healing timer
+    /// by spending gems. Returns the gems spent.
+    pub fn speed_up(&mut self, player: PlayerId, target: SpeedUpTarget) -> Result<u64, TnsError> {
+        let now = self.tick;
+        let city = self
+            .cities
+            .get_mut(&player)
+            .ok_or(TnsError::UnknownPlayer(player.0))?;
+        let (spent, kind_key): (u64, &str) = match target {
+            SpeedUpTarget::Build => {
+                let kind = city
+                    .buildings
+                    .values()
+                    .find(|b| b.upgrade.is_some())
+                    .map(|b| b.kind)
+                    .ok_or(TnsError::NothingToSpeedUp)?;
+                let remaining = city
+                    .buildings
+                    .get(&kind)
+                    .and_then(|b| b.upgrade)
+                    .map_or(1, |timer| timer.remaining_ticks(now).max(1));
+                let cost = Self::gem_cost(remaining);
+                if city.gems < cost {
+                    return Err(TnsError::InsufficientGems);
+                }
+                city.gems -= cost;
+                if let Some(b) = city.buildings.get_mut(&kind) {
+                    b.upgrade = None;
+                    b.level = b.level.saturating_add(1).min(MAX_BUILDING_LEVEL);
+                }
+                city.counters.buildings_upgraded =
+                    city.counters.buildings_upgraded.saturating_add(1);
+                (cost, "notify.building_upgraded")
+            }
+            SpeedUpTarget::Train => {
+                let Some(item) = city.training_queue.first().cloned() else {
+                    return Err(TnsError::NothingToSpeedUp);
+                };
+                let cost = Self::gem_cost(item.remaining_ticks.max(1));
+                if city.gems < cost {
+                    return Err(TnsError::InsufficientGems);
+                }
+                city.gems -= cost;
+                city.training_queue.remove(0);
+                item.arm.add_to(&mut city.troops, item.count);
+                city.counters.troops_trained = city
+                    .counters
+                    .troops_trained
+                    .saturating_add(u64::from(item.count));
+                (cost, "notify.training_done")
+            }
+            SpeedUpTarget::Research => {
+                let Some(order) = city.research.clone() else {
+                    return Err(TnsError::NothingToSpeedUp);
+                };
+                let cost = Self::gem_cost(order.remaining_ticks.max(1));
+                if city.gems < cost {
+                    return Err(TnsError::InsufficientGems);
+                }
+                city.gems -= cost;
+                city.research = None;
+                *city.research_levels.entry(order.tech).or_insert(0) = order.target_level;
+                (cost, "notify.research_done")
+            }
+            SpeedUpTarget::Heal => {
+                let Some(order) = city.healing.clone() else {
+                    return Err(TnsError::NothingToSpeedUp);
+                };
+                let cost = Self::gem_cost(order.remaining_ticks.max(1));
+                if city.gems < cost {
+                    return Err(TnsError::InsufficientGems);
+                }
+                city.gems -= cost;
+                city.healing = None;
+                city.troops.infantry = city.troops.infantry.saturating_add(order.troops.infantry);
+                city.troops.archer = city.troops.archer.saturating_add(order.troops.archer);
+                city.troops.cavalry = city.troops.cavalry.saturating_add(order.troops.cavalry);
+                city.troops.siege = city.troops.siege.saturating_add(order.troops.siege);
+                (cost, "notify.heal_done")
+            }
+        };
+        self.notify(player, "speedup", kind_key, spent);
+        Ok(spent)
+    }
+
+    /// Propose a diplomatic pact with another alliance (pending for a few ticks).
+    pub fn propose_pact(
+        &mut self,
+        player: PlayerId,
+        alliance: u32,
+        kind: PactKind,
+    ) -> Result<u64, TnsError> {
+        let my = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        if my == alliance {
+            return Err(TnsError::CannotPactWithSelf);
+        }
+        if !self.alliances.contains_key(&alliance) {
+            return Err(TnsError::UnknownAlliance);
+        }
+        let exists = self.pacts.iter().any(|p| {
+            p.kind == kind && ((p.a == my && p.b == alliance) || (p.a == alliance && p.b == my))
+        });
+        if exists {
+            return Err(TnsError::PactExists);
+        }
+        let id = self.next_pact_id;
+        self.next_pact_id = self.next_pact_id.saturating_add(1);
+        self.pacts.push(Pact {
+            id,
+            a: my,
+            b: alliance,
+            kind,
+            active: false,
+            created_tick: self.tick,
+        });
+        self.notify(player, "diplomacy", "notify.pact_offered", id);
+        Ok(id)
+    }
+
+    /// Accept or decline a pending pact (called by a member of the partner).
+    pub fn respond_pact(
+        &mut self,
+        player: PlayerId,
+        pact: u64,
+        accept: bool,
+    ) -> Result<(), TnsError> {
+        let my = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let pos = self
+            .pacts
+            .iter()
+            .position(|p| p.id == pact)
+            .ok_or(TnsError::PactNotFound)?;
+        if self.pacts[pos].b != my && self.pacts[pos].a != my {
+            return Err(TnsError::PactNotFound);
+        }
+        if accept {
+            if let Some(p) = self.pacts.get_mut(pos) {
+                p.active = true;
+            }
+            self.notify(player, "diplomacy", "notify.pact_signed", pact);
+        } else {
+            self.pacts.remove(pos);
+        }
+        Ok(())
+    }
+
+    /// Break an active or pending pact.
+    pub fn break_pact(&mut self, player: PlayerId, pact: u64) -> Result<(), TnsError> {
+        let my = *self
+            .player_alliances
+            .get(&player)
+            .ok_or(TnsError::NotInAlliance)?;
+        let pos = self
+            .pacts
+            .iter()
+            .position(|p| p.id == pact && (p.a == my || p.b == my))
+            .ok_or(TnsError::PactNotFound)?;
+        self.pacts.remove(pos);
+        self.notify(player, "diplomacy", "notify.pact_broken", pact);
+        Ok(())
+    }
+
+    /// Active pact of one kind for the player's alliance?
+    #[must_use]
+    pub fn has_active_pact(&self, player: PlayerId, kind: PactKind) -> bool {
+        let Some(my) = self.player_alliances.get(&player) else {
+            return false;
+        };
+        self.pacts
+            .iter()
+            .any(|p| p.active && p.kind == kind && (p.a == *my || p.b == *my))
+    }
+
+    /// Market fee discount (percentage points) from an active trade pact.
+    #[must_use]
+    pub fn trade_pact_discount(&self, player: PlayerId) -> u64 {
+        if self.has_active_pact(player, PactKind::Trade) {
+            3
+        } else {
+            0
+        }
+    }
+
+    /// Battle support from an active military pact (percentage points).
+    #[must_use]
+    pub fn military_pact_bonus(&self, player: PlayerId) -> u64 {
+        if self.has_active_pact(player, PactKind::Military) {
+            10
+        } else {
+            0
+        }
+    }
+
     pub fn start_upgrade(&mut self, player: PlayerId, kind: BuildingKind) -> Result<(), TnsError> {
         let tick = self.tick;
         let vip_level = self
@@ -2961,15 +3587,24 @@ impl SimState {
         let mut completed_builds: Vec<(PlayerId, BuildingKind, u8)> = Vec::new();
         let mut completed_training: Vec<(PlayerId, TroopArm, u32)> = Vec::new();
         let mut queued_starts: Vec<(PlayerId, BuildingKind, u32)> = Vec::new();
+        let mut completed_research: Vec<(PlayerId, u8, u8)> = Vec::new();
+        let mut completed_heals: Vec<(PlayerId, u32)> = Vec::new();
 
         for pid in &city_ids {
             let vip_level = self.cities.get(pid).map_or(0, CityState::vip_level);
             let econ_bonus = self.alliance_bonus(*pid, 0, 2);
-            let pct = 100 + u64::from(vip_level) + econ_bonus;
+            let research_res = [
+                self.research_pct(*pid, 0),
+                self.research_pct(*pid, 1),
+                self.research_pct(*pid, 2),
+                self.research_pct(*pid, 3),
+            ];
+            let base_pct = 100 + u64::from(vip_level) + econ_bonus;
             if let Some(city) = self.cities.get_mut(pid) {
                 // Production into caps (paused while a building is upgrading).
                 for building in city.buildings.values() {
                     if let Some((kind, amount)) = building.production_per_tick() {
+                        let pct = base_pct + research_res[kind.index()];
                         let boosted = if pct == 100 {
                             amount
                         } else {
@@ -3021,6 +3656,79 @@ impl SimState {
                         .saturating_add(u64::from(item.count));
                     completed_training.push((*pid, item.arm, item.count));
                 }
+                // Academy research timer.
+                if let Some(order) = city.research.as_mut() {
+                    order.remaining_ticks = order.remaining_ticks.saturating_sub(1);
+                }
+                let research_done = city
+                    .research
+                    .as_ref()
+                    .is_some_and(|order| order.remaining_ticks == 0);
+                if research_done {
+                    if let Some(order) = city.research.take() {
+                        *city.research_levels.entry(order.tech).or_insert(0) = order.target_level;
+                        completed_research.push((*pid, order.tech, order.target_level));
+                    }
+                }
+                // Hospital healing timer.
+                if let Some(order) = city.healing.as_mut() {
+                    order.remaining_ticks = order.remaining_ticks.saturating_sub(1);
+                }
+                let heal_done = city
+                    .healing
+                    .as_ref()
+                    .is_some_and(|order| order.remaining_ticks == 0);
+                if heal_done {
+                    if let Some(order) = city.healing.take() {
+                        city.troops.infantry =
+                            city.troops.infantry.saturating_add(order.troops.infantry);
+                        city.troops.archer = city.troops.archer.saturating_add(order.troops.archer);
+                        city.troops.cavalry =
+                            city.troops.cavalry.saturating_add(order.troops.cavalry);
+                        city.troops.siege = city.troops.siege.saturating_add(order.troops.siege);
+                        completed_heals.push((*pid, order.count));
+                    }
+                }
+            }
+        }
+
+        for (pid, tech, level) in completed_research {
+            self.notify(
+                pid,
+                "research",
+                "notify.research_done",
+                u64::from(tech) * 100 + u64::from(level),
+            );
+        }
+        for (pid, count) in completed_heals {
+            self.notify(pid, "heal", "notify.heal_done", u64::from(count));
+        }
+
+        // Pending diplomatic pacts auto-accept after the partner council meets.
+        let due_pacts: Vec<(u64, Vec<PlayerId>, u8)> = self
+            .pacts
+            .iter()
+            .filter(|p| !p.active && now.saturating_sub(p.created_tick) >= PACT_ACCEPT_TICKS)
+            .map(|p| {
+                let members: Vec<PlayerId> = self
+                    .cities
+                    .keys()
+                    .filter(|pid| {
+                        self.player_alliances
+                            .get(pid)
+                            .is_some_and(|aid| *aid == p.a || *aid == p.b)
+                    })
+                    .copied()
+                    .collect();
+                (p.id, members, p.kind as u8)
+            })
+            .collect();
+        for (pact_id, members, kind_idx) in due_pacts {
+            if let Some(p) = self.pacts.iter_mut().find(|p| p.id == pact_id) {
+                p.active = true;
+            }
+            for pid in members {
+                self.notify(pid, "diplomacy", "notify.pact_signed", u64::from(kind_idx));
             }
         }
 
@@ -3227,8 +3935,13 @@ impl SimState {
                         .map_or(0, CityState::vip_level),
                 );
                 let tech_bonus = self.alliance_bonus(march.owner, 3, 4);
+                let research_gather = self.research_pct(march.owner, 6) / 5;
                 if let Some(node) = self.resource_nodes.get_mut(&nid) {
-                    let mut rate = 12 + u64::from(node.level) * 4 + vip_level * 2 + tech_bonus;
+                    let mut rate = 12
+                        + u64::from(node.level) * 4
+                        + vip_level * 2
+                        + tech_bonus
+                        + research_gather;
                     if active_event_kind == Some(EventKind::GoldenGather) {
                         rate = rate.saturating_mul(3) / 2;
                     }
@@ -3438,9 +4151,12 @@ impl SimState {
             let skill_round = battle.round % 3 == 0;
             let military_bonus = self.alliance_bonus(battle.player_id, 1, 3);
             let defense_bonus = self.alliance_bonus(battle.player_id, 2, 3);
+            let research_attack = self.research_pct(battle.player_id, 8);
+            let research_defense = self.research_pct(battle.player_id, 7);
+            let pact_bonus = self.military_pact_bonus(battle.player_id);
             let atk_dmg = battle_damage(
                 &battle.attacker,
-                battle.attacker_attack + military_bonus * 10,
+                battle.attacker_attack + military_bonus * 10 + research_attack + pact_bonus * 5,
                 skill_round,
                 battle.attacker_health,
             );
@@ -3448,7 +4164,10 @@ impl SimState {
                 &battle.defender,
                 u64::from(70 + battle.max_rounds),
                 false,
-                battle.attacker_health + defense_bonus * 100,
+                battle.attacker_health
+                    + defense_bonus * 100
+                    + research_defense * 10
+                    + pact_bonus * 40,
             );
             apply_losses(&mut battle.defender, atk_dmg);
             apply_losses(&mut battle.attacker, def_dmg);
@@ -3524,7 +4243,26 @@ impl SimState {
                     city.troops.siege = city.troops.siege.saturating_add(back.siege);
                 }
             }
+            let wounded_pct = 50
+                + self.research_pct(battle.player_id, 9)
+                + u64::from(
+                    self.cities
+                        .get(&battle.player_id)
+                        .map_or(0, CityState::vip_level),
+                ) * 2;
+            let hospital_cap = self.hospital_capacity(battle.player_id);
             if let Some(city) = self.cities.get_mut(&battle.player_id) {
+                let space = hospital_cap.saturating_sub(city.wounded_total());
+                let rec = distribute_recovery(
+                    &battle.attacker_start,
+                    &battle.attacker,
+                    wounded_pct.min(90),
+                    space,
+                );
+                city.wounded.infantry = city.wounded.infantry.saturating_add(rec.infantry);
+                city.wounded.archer = city.wounded.archer.saturating_add(rec.archer);
+                city.wounded.cavalry = city.wounded.cavalry.saturating_add(rec.cavalry);
+                city.wounded.siege = city.wounded.siege.saturating_add(rec.siege);
                 if victory {
                     city.resources.add_capped(ResourceKind::Food, loot_food);
                     city.resources.add_capped(ResourceKind::Gold, loot_gold);
@@ -3974,6 +4712,83 @@ impl SimState {
                 joins: r.joins.clone(),
             })
             .collect();
+        let gems = city.gems;
+        let research_views: Vec<ResearchView> = RESEARCH
+            .iter()
+            .map(|def| {
+                let level = city.research_level(def.id);
+                let active = city.research.as_ref().is_some_and(|o| o.tech == def.id);
+                let target = (level + 1).min(def.max_level);
+                let cost = if level < def.max_level {
+                    research_cost(target)
+                } else {
+                    Vec::new()
+                };
+                let cost_of = |kind: ResourceKind| {
+                    cost.iter()
+                        .find(|(k, _)| *k == kind)
+                        .map_or(0, |(_, amount)| *amount)
+                };
+                ResearchView {
+                    id: def.id,
+                    key: def.key.to_owned(),
+                    branch: def.branch.to_owned(),
+                    level,
+                    max_level: def.max_level,
+                    active,
+                    remaining_ticks: city
+                        .research
+                        .as_ref()
+                        .filter(|o| o.tech == def.id)
+                        .map_or(0, |o| o.remaining_ticks),
+                    total_ticks: city
+                        .research
+                        .as_ref()
+                        .filter(|o| o.tech == def.id)
+                        .map_or(0, |o| o.total_ticks),
+                    cost_food: cost_of(ResourceKind::Food),
+                    cost_wood: cost_of(ResourceKind::Wood),
+                    cost_stone: cost_of(ResourceKind::Stone),
+                    cost_gold: cost_of(ResourceKind::Gold),
+                    required_keep: research_required_keep(target),
+                }
+            })
+            .collect();
+        let hospital = HospitalView {
+            wounded: city.wounded,
+            capacity: self.hospital_capacity(player),
+            healing: city.healing.is_some(),
+            heal_count: city.healing.as_ref().map_or(0, |o| o.count),
+            heal_remaining_ticks: city.healing.as_ref().map_or(0, |o| o.remaining_ticks),
+            heal_total_ticks: city.healing.as_ref().map_or(0, |o| o.total_ticks),
+        };
+        let diplomacy: Vec<PactView> = self
+            .pacts
+            .iter()
+            .filter_map(|p| {
+                let other = if Some(p.a) == my_alliance_id {
+                    p.b
+                } else if Some(p.b) == my_alliance_id {
+                    p.a
+                } else {
+                    return None;
+                };
+                let ally = self.alliances.get(&other)?;
+                Some(PactView {
+                    id: p.id,
+                    alliance_id: other,
+                    name_key: ally.name.clone(),
+                    tag: ally.tag.clone(),
+                    kind: p.kind,
+                    active: p.active,
+                    remaining_ticks: if p.active {
+                        0
+                    } else {
+                        PACT_ACCEPT_TICKS.saturating_sub(self.tick.saturating_sub(p.created_tick))
+                    },
+                })
+            })
+            .collect();
         Ok(SimSnapshot {
             protocol_version: PROTOCOL_VERSION,
             tick: self.tick,
@@ -4006,6 +4821,10 @@ impl SimState {
             trade,
             rallies,
             rival_cities,
+            gems,
+            research: research_views,
+            hospital,
+            diplomacy,
         })
     }
 }
@@ -4216,6 +5035,14 @@ pub struct SimSnapshot {
     pub rallies: Vec<RallyView>,
     #[serde(default)]
     pub rival_cities: Vec<RivalCityView>,
+    #[serde(default)]
+    pub gems: u64,
+    #[serde(default)]
+    pub research: Vec<ResearchView>,
+    #[serde(default)]
+    pub hospital: HospitalView,
+    #[serde(default)]
+    pub diplomacy: Vec<PactView>,
 }
 
 /// Typed client intent carried inside the versioned protocol.
@@ -4308,6 +5135,24 @@ pub enum GameIntent {
     LaunchRally {
         rally: u64,
     },
+    StartResearch {
+        tech: u8,
+    },
+    SpeedUp {
+        target: SpeedUpTarget,
+    },
+    HealTroops,
+    ProposePact {
+        alliance: u32,
+        kind: PactKind,
+    },
+    RespondPact {
+        pact: u64,
+        accept: bool,
+    },
+    BreakPact {
+        pact: u64,
+    },
 }
 
 impl GameIntent {
@@ -4339,6 +5184,12 @@ impl GameIntent {
             Self::StartRally { .. } => "start_rally",
             Self::JoinRally { .. } => "join_rally",
             Self::LaunchRally { .. } => "launch_rally",
+            Self::StartResearch { .. } => "start_research",
+            Self::SpeedUp { .. } => "speed_up",
+            Self::HealTroops => "heal_troops",
+            Self::ProposePact { .. } => "propose_pact",
+            Self::RespondPact { .. } => "respond_pact",
+            Self::BreakPact { .. } => "break_pact",
         }
     }
 }
@@ -4460,6 +5311,30 @@ impl SimState {
             }
             GameIntent::LaunchRally { rally } => {
                 self.launch_rally(player, *rally)?;
+                Ok(Vec::new())
+            }
+            GameIntent::StartResearch { tech } => {
+                self.start_research(player, *tech)?;
+                Ok(Vec::new())
+            }
+            GameIntent::SpeedUp { target } => {
+                self.speed_up(player, *target)?;
+                Ok(Vec::new())
+            }
+            GameIntent::HealTroops => {
+                self.start_heal(player)?;
+                Ok(Vec::new())
+            }
+            GameIntent::ProposePact { alliance, kind } => {
+                self.propose_pact(player, *alliance, *kind)?;
+                Ok(Vec::new())
+            }
+            GameIntent::RespondPact { pact, accept } => {
+                self.respond_pact(player, *pact, *accept)?;
+                Ok(Vec::new())
+            }
+            GameIntent::BreakPact { pact } => {
+                self.break_pact(player, *pact)?;
                 Ok(Vec::new())
             }
         }

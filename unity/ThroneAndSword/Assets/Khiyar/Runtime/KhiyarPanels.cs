@@ -41,7 +41,9 @@ namespace Khiyar
         static readonly List<TextMeshProUGUI> MemberNameTexts = new List<TextMeshProUGUI>();
         static readonly List<TextMeshProUGUI> MemberRoleTexts = new List<TextMeshProUGUI>();
         static readonly List<TextMeshProUGUI> MemberPowerTexts = new List<TextMeshProUGUI>();
-        static TextMeshProUGUI _cmdTopName, _cmdTalentHeader, _allyName, _allyPower, _allyLeader, _allyMembers, _allyContrib;
+        static TextMeshProUGUI _cmdTopName, _cmdTalentHeader, _allyName, _allyPower, _allyLeader, _allyMembers, _allyContrib, _allyPactStatus;
+        public static int PactTargetAllianceId = 1;
+        public static readonly List<long> PactIds = new List<long>();
         static GameObject _commanderRoot, _allianceRoot;
         static readonly string[] CommanderKeys = { "ardeshir", "shapur", "farrokh", "kianoush", "mahin", "arash", "daryush" };
         static readonly string[] MemberKeys = { "cmd.ardeshir.name", "cmd.shapur.name", "cmd.farrokh.name", "cmd.kianoush.name", "cmd.mahin.name", "cmd.arash.name", "cmd.daryush.name" };
@@ -75,6 +77,8 @@ namespace Khiyar
             if (_allianceRoot != null) _allianceRoot.SetActive(kind == KhiyarHud.ScreenKind.Alliance);
             KhiyarCourtPanel.Show(kind == KhiyarHud.ScreenKind.Court);
             KhiyarChatPanel.Show(kind == KhiyarHud.ScreenKind.Chat);
+            KhiyarResearchPanel.Show(kind == KhiyarHud.ScreenKind.Research);
+            KhiyarHospitalPanel.Show(kind == KhiyarHud.ScreenKind.Hospital);
             KhiyarMarchPanel.Show(false);
         }
 
@@ -84,6 +88,8 @@ namespace Khiyar
             if (_allianceRoot != null) _allianceRoot.SetActive(false);
             KhiyarCourtPanel.Show(false);
             KhiyarChatPanel.Show(false);
+            KhiyarResearchPanel.Show(false);
+            KhiyarHospitalPanel.Show(false);
         }
 
         static void Send(string type, params object[] kv)
@@ -130,6 +136,13 @@ namespace Khiyar
         }
 
         /// <summary>Refresh the alliance stat rows from the server snapshot.</summary>
+        public static void RefreshDiplomacy(string status, List<long> pactIds)
+        {
+            if (_allyPactStatus != null) KhiyarUi.SetText(_allyPactStatus, string.IsNullOrEmpty(status) ? KhiyarLocale.T("diplo.none") : status);
+            PactIds.Clear();
+            if (pactIds != null) PactIds.AddRange(pactIds);
+        }
+
         public static void RefreshAlliance(string name, long power, string leader, int members, long contribution)
         {
             if (_allyName != null && !string.IsNullOrEmpty(name)) KhiyarUi.SetText(_allyName, name);
@@ -404,6 +417,21 @@ namespace Khiyar
                 KhiyarLocale.T("ally.leave"), 19f, BtnStyle.Panel, () => Send("leave_alliance"), _rtl, out _);
             KhiyarUi.Label(left.transform, "Hint", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 78f), new Vector2(360f, 44f),
                 KhiyarLocale.T("ally.hint"), 13f, KhiyarUi.TextMuted, TextAlignmentOptions.Center, _rtl, false, true);
+
+            // diplomacy block (propose / break real server pacts)
+            KhiyarUi.Label(left.transform, "DiploTitle", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -440f), new Vector2(360f, 26f),
+                KhiyarLocale.T("ally.diplomacy_title"), 19f, KhiyarUi.Gold, TextAlignmentOptions.Left, _rtl, true);
+            _allyPactStatus = KhiyarUi.Label(left.transform, "PactStatus", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -470f), new Vector2(360f, 54f),
+                KhiyarLocale.T("diplo.none"), 13f, KhiyarUi.TextDim, TextAlignmentOptions.TopLeft, _rtl, false, true);
+            KhiyarUi.Btn(left.transform, "PactTradeBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(16f, -530f), new Vector2(116f, 46f),
+                KhiyarLocale.T("diplo.short.trade"), 16f, BtnStyle.Panel,
+                () => Send("propose_pact", "alliance", PactTargetAllianceId, "kind", "trade"), _rtl, out _);
+            KhiyarUi.Btn(left.transform, "PactMilBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(140f, -530f), new Vector2(116f, 46f),
+                KhiyarLocale.T("diplo.short.military"), 16f, BtnStyle.Panel,
+                () => Send("propose_pact", "alliance", PactTargetAllianceId, "kind", "military"), _rtl, out _);
+            KhiyarUi.Btn(left.transform, "PactBreakBtn", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(264f, -530f), new Vector2(116f, 46f),
+                KhiyarLocale.T("diplo.break"), 16f, BtnStyle.Panel,
+                () => { if (PactIds.Count > 0) Send("break_pact", "pact", PactIds[0]); }, _rtl, out _);
 
             // centre: member list with rank and power
             var centre = KhiyarUi.PanelBox(rt, "AllianceMembers", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(460f, -170f), new Vector2(740f, 700f), _rtl,
