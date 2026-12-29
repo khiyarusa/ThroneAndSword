@@ -182,6 +182,44 @@ namespace Khiyar
 
         int _garrisonInfantry, _garrisonArcher, _garrisonCavalry, _garrisonSiege;
         readonly Dictionary<long, KhiyarMarchColumn> _serverMarches = new Dictionary<long, KhiyarMarchColumn>();
+        readonly Dictionary<long, KhiyarBattleMarker> _serverBattles = new Dictionary<long, KhiyarBattleMarker>();
+
+        /// <summary>Render snapshot.battles as live markers on the 3D map.</summary>
+        void SyncServerBattles(List<object> battleViews)
+        {
+            if (Map == null || Map.BattleRoot == null) return;
+            var seen = new HashSet<long>();
+            foreach (object o in battleViews)
+            {
+                var b = MiniJson.Obj(o);
+                long id = MiniJson.Long(b, "id");
+                if (id <= 0) continue;
+                seen.Add(id);
+                Vector3 world = Map.TileToWorld((float)MiniJson.Num(b, "x", 20), (float)MiniJson.Num(b, "y", 20));
+                world.y = Map.HeightAt(world.x, world.z);
+                int attacker = MiniJson.Int(b, "attacker_total", 0);
+                int defender = MiniJson.Int(b, "defender_total", 0);
+                int round = MiniJson.Int(b, "round", 1);
+                int maxRounds = MiniJson.Int(b, "max_rounds", 1);
+                if (_serverBattles.TryGetValue(id, out var existing) && existing != null)
+                {
+                    existing.SetState(attacker, defender, round, maxRounds);
+                }
+                else
+                {
+                    _serverBattles[id] = KhiyarBattleMarker.Create(Map.BattleRoot, id, world, attacker, defender, round, maxRounds);
+                }
+            }
+            var stale = new List<long>();
+            foreach (var kv in _serverBattles) if (!seen.Contains(kv.Key)) stale.Add(kv.Key);
+            foreach (long id in stale)
+            {
+                if (_serverBattles[id] != null) Destroy(_serverBattles[id].gameObject);
+                _serverBattles.Remove(id);
+            }
+            if (battleViews.Count > 0 && Hud != null)
+                Hud.SetStatus(KhiyarLocale.T("map.battle_active"));
+        }
 
         /// <summary>Render the player's live marches from snapshot.marches on the 3D map.</summary>
         void SyncServerMarches(List<object> marchViews)
@@ -371,6 +409,7 @@ namespace Khiyar
             }
 
             SyncServerMarches(MiniJson.Arr(snap.ContainsKey("marches") ? snap["marches"] : null));
+            SyncServerBattles(MiniJson.Arr(snap.ContainsKey("battles") ? snap["battles"] : null));
 
             var chats = MiniJson.Arr(snap.ContainsKey("chats") ? snap["chats"] : null);
             if (chats.Count > 0)

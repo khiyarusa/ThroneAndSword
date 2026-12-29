@@ -17,6 +17,7 @@ unity/ThroneAndSword/
     KhiyarCityStage.cs                real 3D city: terrain, walls+merlons, corner/wall towers, palace + turquoise dome, iwan, minarets, houses, plaza/fountain/market, river+bridge, trees, banners, particles, sun+shadows, camera
     KhiyarWorldMapStage.cs            real 3D map: heightfield terrain (mountains, river valley), water, roads, walled cities, alliance territory ground fill + glowing border, fields, forests, marches, tags
     KhiyarCityTags.cs                 world-space billboard nameplates (city name, alliance tag, level)
+    KhiyarBattleMarker.cs             live battle marker (facing formations, sigil, sparks, strength bars) from snapshot.battles
     KhiyarMarchColumn.cs              ordered march: commander in front, ranked infantry/archers/cavalry, siege at the tail, territory rule
     KhiyarCitizens.cs                 city life: plaza strollers, avenue walkers, market browsers, archers, rampart guards, mounted riders, birds
     KhiyarHud.cs                      HUD to LAYOUT-SPEC (portrait 96, 5 resource cells 180x44, minimap 220x160, 72px side columns sp 16, chat 640x56, 120x120 switch button)

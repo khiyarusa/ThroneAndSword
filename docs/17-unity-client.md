@@ -162,9 +162,14 @@ client talks to it).
   3D map — tile `from`/`to` converted with `TileToWorld`, position driven by
   `progress_milli`, troop blocks sized from the snapshot counts, stale columns
   removed when a march ends; the HUD march chip shows the first march's army.
+- Live battles: `KhiyarBoot.SyncServerBattles` places a `KhiyarBattleMarker` on
+  the map for every `snapshot.battles` entry — two facing formations (royal
+  guards facing east in turquoise rings, warband facing west in crimson rings),
+  a spinning crossed-swords sigil, clash sparks and strength bars scaled from
+  `attacker_total`/`defender_total`; markers update in place and are removed
+  when the battle ends.
 - Not yet wired on the Unity side: chat input, rally/trade, quest/event/ranking
-  panels, battle playback — server logic exists and stays in the Godot client
-  until Unity Pass 2.
+  panels — server logic exists and stays in the Godot client until Unity Pass 2.
 - Audio: `KhiyarAudio` plays the project's generated WAVs (`music_city`,
   `music_map`, `music_menu`, click/panel/skill/coin/bell/trumpet/victory).
 
@@ -188,8 +193,8 @@ client talks to it).
 |---|---|
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
-| C# compile of all 20 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 162 checks, assets 20.1 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
+| C# compile of all 21 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 166 checks, assets 20.1 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
 | fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{city,map,commander,alliance}.png`, 16-frame motion sequences per stage and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 

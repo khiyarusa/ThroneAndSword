@@ -189,6 +189,10 @@ def main() -> int:
     check("CreateServerMarch" in march and "SyncServerMarches" in boot and "ServerMarchRoot" in wm,
           "snapshot marches must render as server-driven columns on the 3D map")
     check("TileToWorld" in wm and "progress_milli" in boot, "server marches must map tile coordinates and progress")
+    battle = read(RUNTIME / "KhiyarBattleMarker.cs")
+    check("class KhiyarBattleMarker" in battle and "KhiyarBattleMarker.Create" in boot, "snapshot battles must render as live markers")
+    check("BattleRoot" in wm and "SyncServerBattles" in boot and "attacker_total" in boot, "battle sync must use snapshot battle totals")
+    check("KhiyarFigures.Person" in battle and "Khiyar/Border" not in battle, "battle marker must build facing formations in code")
     check('type == "response"' in boot and "needs.sync" not in boot, "boot must handle server intent responses")
     check("RefreshCommander()" in boot and "RefreshAlliance(" in boot, "snapshot must refresh the commander and alliance screens")
 

@@ -18,6 +18,7 @@ namespace Khiyar
         readonly List<KhiyarMarchColumn> _marches = new List<KhiyarMarchColumn>();
         public System.Action<KhiyarCityInfo> OnCitySelected;
         public Transform ServerMarchRoot { get; private set; }
+        public Transform BattleRoot { get; private set; }
         GameObject _selectionRing;
 
         /// <summary>Map-tile coordinates (40x40, as the server stores them) to world space.</summary>
@@ -48,6 +49,8 @@ namespace Khiyar
         {
             ServerMarchRoot = new GameObject("ServerMarches").transform;
             ServerMarchRoot.SetParent(StageRoot, false);
+            BattleRoot = new GameObject("ServerBattles").transform;
+            BattleRoot.SetParent(StageRoot, false);
             BuildTerrain();
             BuildWater();
             BuildRoads();
