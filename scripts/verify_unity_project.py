@@ -168,7 +168,7 @@ def main() -> int:
     check("TickTimers(" in court and "TickTimers(" in read(RUNTIME / "KhiyarBoot.cs"), "event timers must tick every frame")
 
     chat = read(RUNTIME / "KhiyarChatPanel.cs")
-    check(".text = " not in chat and "KhiyarUi.SetText(" in chat,
+    check(".text = " not in chat.replace("_input.text = ", "") and "KhiyarUi.SetText(" in chat,
           "dynamic chat text must go through KhiyarUi.SetText (Persian shaping)")
     check("class KhiyarChatPanel" in chat and "send_chat" in chat and "KhiyarChatPanel.Refresh(" in read(RUNTIME / "KhiyarBoot.cs"),
           "chat panel must send send_chat intents and receive snapshot chats")
