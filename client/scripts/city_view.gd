@@ -1419,7 +1419,7 @@ func _label_rect_free(rect: Rect2, placed: Array) -> bool:
 
 func _label_candidates(c: Vector2, w: float, y0: float) -> Array:
     var out: Array = []
-    for dy in [0.0, 14.0, 28.0, 42.0, 56.0]:
+    for dy in [0.0, 18.0, 36.0, 54.0, 72.0]:
         out.append(Vector2(0.0, y0 + dy))
         for nx in [0.52, 0.86, 1.22]:
             out.append(Vector2(w * nx + 8.0 * nx, y0 + dy))
@@ -1455,9 +1455,11 @@ func _layout_labels() -> void:
         base += Vector2(0.0, 10.0 * zoom)
         var label := _s("sim.building_" + str(kind))
         var lvl := int(building_states.get(str(kind), {}).get("level", 1))
-        var fs := 10
+        # Pass 15: RoK-style clean captions — bigger bold name on a compact
+        # framed plate with the gold level badge (old 10px captions were tiny).
+        var fs := 12 if not rtl else 12
         var tw := mf.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-        items.append({"kind": str(kind), "c": base, "label": label, "w": maxf(34.0, tw + 28.0), "fs": fs, "h": 13.0, "lvl": lvl, "y0": 14.0})
+        items.append({"kind": str(kind), "c": base, "label": label, "w": maxf(44.0, tw + 36.0), "fs": fs, "h": 16.0, "lvl": lvl, "y0": 16.0})
     items.sort_custom(func(a, b):
         if str(a["kind"]) == selected_kind:
             return true
@@ -1486,32 +1488,9 @@ func _layout_labels() -> void:
                     break
         placed.append(chosen)
         _label_layout[str(it["kind"])] = {"rect": chosen, "label": it["label"], "fs": int(it["fs"]), "w": w, "badge": true, "lvl": int(it["lvl"])}
-    # district labels: name only, smaller, placed clear of buildings and labels
-    for obj in objects:
-        if not bool(obj.get("district", false)):
-            continue
-        var dkind := str(obj["kind"])
-        var dlabel := _s("sim.building_" + dkind)
-        if dlabel == "" or dlabel == ("sim.building_" + dkind):
-            continue
-        var dbase := tile_to_screen(Vector2(float(obj["x"]), float(obj["y"]))) + Vector2(0.0, 10.0 * zoom)
-        var dw := maxf(28.0, mf.get_string_size(dlabel, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0)
-        var dchosen := Rect2(dbase.x - dw * 0.5, dbase.y + 12.0 - 11.0, dw, 13.0)
-        var dfound := false
-        for off in _label_candidates(dbase, dw, 12.0):
-            var drect := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 11.0, dw, 13.0)
-            if _label_rect_free(drect, placed) and not _label_blocks(drect, blocks):
-                dchosen = drect
-                dfound = true
-                break
-        if not dfound:
-            for off in _label_candidates(dbase, dw, 12.0):
-                var drect2 := Rect2(dbase.x + off.x - dw * 0.5, dbase.y + off.y - 11.0, dw, 13.0)
-                if _label_rect_free(drect2, placed):
-                    dchosen = drect2
-                    break
-        placed.append(dchosen)
-        _label_layout[dkind] = {"rect": dchosen, "label": dlabel, "fs": 9, "w": dw, "badge": false, "lvl": 1}
+    # Pass 15: district name-only captions are retired — RoK city screens only
+    # label the core buildings (level badge + clean plate), so the 12 district
+    # names no longer pile into an unreadable cluster of tiny 9px tags.
 
 
 func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
@@ -1536,25 +1515,30 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
         var reg_l := KhiyarAssets.region_exact("city_plate_tiny2", _khiyar_weak)
         if ctx_l != null and reg_l.size.x > 4.0:
             var src_l := Rect2(reg_l.position.x, reg_l.position.y + reg_l.size.y * 0.3086, reg_l.size.x * 0.6518, reg_l.size.y * 0.2692)
-            var pw_l := rect.size.x + 24.0
-            var ph_l := pw_l * (src_l.size.y / maxf(1.0, src_l.size.x))
+            var pw_l := rect.size.x + 16.0
+            var pratio := src_l.size.y / maxf(1.0, src_l.size.x)
+            var ph_l := pw_l * pratio
+            if ph_l < 23.0:
+                ph_l = 23.0
+                pw_l = ph_l / maxf(0.01, pratio)
             var pr_l := Rect2(rect.position.x + rect.size.x * 0.5 - pw_l * 0.5, rect.position.y + rect.size.y * 0.5 - ph_l * 0.5, pw_l, ph_l)
             draw_texture_rect_region(ctx_l, pr_l, src_l, Color(1.0, 0.99, 0.95, 0.97))
         else:
-            draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (17.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
+            draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (19.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
     elif _khiyar_mode and KhiyarAssets.has_atlas_sprite("city_name_plate_tiny", _khiyar_weak):
         var pns := KhiyarAssets.natural_size("city_name_plate_tiny", _khiyar_weak)
-        var pw := rect.size.x + 14.0
+        var pw := rect.size.x + 16.0
         var psz := pns * (pw / maxf(1.0, pns.x))
         KhiyarAssets.draw_sprite(self, "city_name_plate_tiny", Vector2(rect.position.x + rect.size.x * 0.5, rect.position.y + rect.size.y * 0.5), pw, _khiyar_weak, false, Color(1.0, 0.98, 0.94, 0.96), Vector2(0.5, 0.5))
     else:
-        draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (17.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
-    draw_string(f2, Vector2(rect.position.x + 3.0, rect.position.y + rect.size.y - 1.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, col)
+        draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (19.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
+    draw_string(f2, Vector2(rect.position.x + 4.0, rect.position.y + rect.size.y - 2.5), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs, col)
     if has_badge:
-        # compact circular level badge beside the name
-        var bc := Vector2(rect.end.x - 7.5, rect.position.y + rect.size.y * 0.5 + 0.5)
-        draw_circle(bc, 6.5, Color(0.96, 0.80, 0.34, 0.98))
-        draw_string(f2, Vector2(bc.x - 5.0, bc.y + 3.0), _fmt_small(int(lay.get("lvl", 1))), HORIZONTAL_ALIGNMENT_CENTER, 10.0, 8, Color(0.16, 0.09, 0.04, 1.0))
+        # compact circular gold level badge beside the name
+        var bc := Vector2(rect.end.x - 9.0, rect.position.y + rect.size.y * 0.5 + 0.5)
+        draw_circle(bc, 7.8, Color(0.96, 0.80, 0.34, 0.99))
+        draw_arc(bc, 7.8, 0.0, TAU, 20, Color(0.42, 0.26, 0.08, 0.95), 1.4)
+        draw_string(f2, Vector2(bc.x - 7.0, bc.y + 3.4), _fmt_small(int(lay.get("lvl", 1))), HORIZONTAL_ALIGNMENT_CENTER, 14.0, 9, Color(0.16, 0.09, 0.04, 1.0))
 
 
 func _fmt_small(v: int) -> String:

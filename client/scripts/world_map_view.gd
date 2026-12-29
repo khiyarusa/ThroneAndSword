@@ -1355,9 +1355,8 @@ func _draw_khiyar_ring_scenery(x: int, y: int, t: int, center: Vector2) -> int:
         spr = "caravan_camp"
         w = 188.0
         grounded = true
-    elif t == 4 and on_road and _hash01(x, y, 54) > 0.976:
-        spr = "road_segment"
-        w = 196.0
+    # Pass 15: road_segment stone slabs retired — they read as giant grey plates
+    # stamped over the map; roads now come from the ground texture alone.
     elif (t == 1 or t == 2) and _hash01(x, y, 55) > 0.984:
         spr = "great_bridge"
         w = 214.0
@@ -1436,6 +1435,10 @@ func _draw_feature(center: Vector2, kind: String, feat: Dictionary, full_detail:
             draw_rect(Rect2(center + Vector2(-1.5, -26.0 - pulse3 * 5.0) * zoom, Vector2(3.0, 10.0) * zoom), Color(1.0, 0.86, 0.42, 0.35 + (pulse3 - 0.55) * 0.9), true)
 
 func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
+    # Pass 15: RoK-style compact city tag — a small dark pill with the alliance
+    # colour pip + border, the city name in bold and a tiny "tag · Lv" second
+    # line. The oversized ornate crown plate is retired so tags never cover the
+    # map art or each other.
     var key := str(feat.get("name_key", ""))
     var text := str(strings.get(key, key))
     if text == "" or text == key:
@@ -1449,33 +1452,31 @@ func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
     if dash_i >= 0:
         name_part = text.substr(0, dash_i).strip_edges()
         tag_part = text.substr(dash_i + 1).strip_edges()
-    var acl := Color(1.0, 0.80, 0.36) if royal else _alliance_color(feat)
-    var zoom_f := clampf(zoom, 0.72, 1.25)
-    var fs_name := clampi(int(round((11.5 if royal else 10.5) * zoom_f)), 9, 15)
-    var fs_tag := clampi(int(round(8.0 * zoom_f)), 7, 10)
+    var acl := Color(0.96, 0.80, 0.38) if royal else _alliance_color(feat)
+    var zoom_f := clampf(zoom, 0.72, 1.20)
+    var fs_name := clampi(int(round((13.0 if royal else 12.0) * zoom_f)), 11, 15)
+    var fs_tag := clampi(int(round(9.5 * zoom_f)), 9, 11)
     var nsize := font.get_string_size(name_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name)
-    var tsize := font.get_string_size(tag_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag) if tag_part != "" else Vector2.ZERO
-    var crest_w := 10.0 * zoom_f
     var level_txt := ""
     if not royal:
         var lvl := int(feat.get("level", 1))
         level_txt = _s("map.level_short", "Lv %s") % str(lvl)
-    var lsize := font.get_string_size(level_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag) if level_txt != "" else Vector2.ZERO
-    var pw := crest_w + maxf(nsize.x, tsize.x) + (lsize.x + 8.0 * zoom_f if level_txt != "" else 0.0) + 12.0 * zoom_f
-    var ph := (float(fs_name) + float(fs_tag) + 8.0 * zoom_f) if tag_part != "" else (float(fs_name) + 8.0 * zoom_f)
-    # Pass 10: Khiyar's delivered crown plate frames the city name (the level is
-    # folded into the tag line so the small plate stays compact and readable).
-    var kplate := KhiyarAssets.has_atlas_sprite("city_plate_khiyar", true)
-    if kplate:
-        var sub_w := tsize.x
-        if level_txt != "":
-            sub_w = tsize.x + lsize.x + (8.0 * zoom_f if tag_part != "" else 0.0)
-        pw = maxf(nsize.x, sub_w) + 26.0 * zoom_f
-        ph = ((float(fs_name) + float(fs_tag) + 7.0 * zoom_f) if (tag_part != "" or level_txt != "") else (float(fs_name) + 9.0 * zoom_f))
+    var sub := tag_part
+    if level_txt != "":
+        sub = ("%s · %s" % [tag_part, level_txt]) if tag_part != "" else level_txt
+    var ssize := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag) if sub != "" else Vector2.ZERO
+    var pip_w := 7.0 * zoom_f
+    var pad_x := 7.0 * zoom_f
+    var pad_y := 4.0 * zoom_f
+    var inner_w := maxf(nsize.x, ssize.x) + pip_w + 4.0 * zoom_f
+    var pw := pad_x * 2.0 + inner_w
+    var ph := pad_y * 2.0 + float(fs_name)
+    if sub != "":
+        ph += float(fs_tag) + 1.5 * zoom_f
     return {
         "font": font, "name_part": name_part, "tag_part": tag_part, "acl": acl,
-        "zoom_f": zoom_f, "fs_name": fs_name, "fs_tag": fs_tag, "crest_w": crest_w,
-        "level_txt": level_txt, "lsize": lsize, "pw": pw, "ph": ph, "kplate": kplate,
+        "zoom_f": zoom_f, "fs_name": fs_name, "fs_tag": fs_tag, "crest_w": pip_w,
+        "level_txt": level_txt, "lsize": ssize, "sub": sub, "pw": pw, "ph": ph, "kplate": false,
         "px": pos.x - pw * 0.5, "py": pos.y - ph * 0.5,
     }
 
@@ -1483,43 +1484,22 @@ func _plate_metrics(pos: Vector2, feat: Dictionary, royal: bool) -> Dictionary:
 func _paint_plate_rects(m: Dictionary) -> void:
     var zoom_f: float = m["zoom_f"]
     var acl: Color = m["acl"]
-    var crest_w: float = m["crest_w"]
-    var level_txt: String = m["level_txt"]
-    var lsize: Vector2 = m["lsize"]
     var pw: float = m["pw"]
     var ph: float = m["ph"]
     var px: float = m["px"]
     var py: float = m["py"]
-    var fs_tag: int = m["fs_tag"]
     var royal: bool = bool(m.get("royal", false))
-    if bool(m.get("kplate", false)):
-        # Pass 10: Khiyar's delivered crown plate (city_name_plate_small split)
-        # replaces the flat rect plate; scaled so its navy body frames the text.
-        var reg := KhiyarAssets.region_exact("city_plate_khiyar", true)
-        var aspect := maxf(0.4, reg.size.x / maxf(1.0, reg.size.y))
-        var sw := (pw + 6.0 * zoom_f) / 0.80
-        var sh := sw / aspect
-        KhiyarAssets.draw_sprite(self, "city_plate_khiyar", Vector2(px + pw * 0.5, py + ph * 0.5 - 0.11 * sh), sw, true, false, Color(1.0, 1.0, 1.0, 0.98), Vector2(0.5, 0.5))
-        return
-    draw_rect(Rect2(px - 3.0 * zoom_f, py - 1.0 * zoom_f, pw + 6.0 * zoom_f, ph + 6.0 * zoom_f), Color(0.0, 0.0, 0.0, 0.35), true)
-    draw_rect(Rect2(px - 2.0 * zoom_f, py - 2.0 * zoom_f, pw + 4.0 * zoom_f, ph + 4.0 * zoom_f), Color(0.95, 0.78, 0.36, 0.98) if royal else Color(acl.r, acl.g, acl.b, 0.95), true)
-    draw_rect(Rect2(px - 0.8 * zoom_f, py - 0.8 * zoom_f, pw + 1.6 * zoom_f, ph + 1.6 * zoom_f), Color(0.30, 0.22, 0.10, 0.95), true)
-    draw_rect(Rect2(px, py, pw, ph), Color(0.045, 0.075, 0.145, 0.95), true)
-    draw_rect(Rect2(px, py, pw, ph * 0.44), Color(0.16, 0.24, 0.40, 0.45), true)
-    draw_rect(Rect2(px + 1.0, py + 1.0, pw - 2.0, 1.2), Color(1.0, 0.88, 0.52, 0.55), true)
-    var cx := px + 3.0 * zoom_f
-    var cy := py + 3.0 * zoom_f
-    var cw := crest_w - 4.0 * zoom_f
-    var ch := ph - 6.0 * zoom_f
-    draw_rect(Rect2(cx - 1.0 * zoom_f, cy - 1.0 * zoom_f, cw + 2.0 * zoom_f, ch + 2.0 * zoom_f), Color(0.92, 0.78, 0.40, 0.95), true)
-    draw_rect(Rect2(cx, cy, cw, ch), acl.darkened(0.18), true)
-    draw_rect(Rect2(cx + cw * 0.28, cy + ch * 0.24, cw * 0.44, ch * 0.46), Color(1.0, 0.95, 0.80, 0.88), true)
-    if level_txt != "":
-        var chip_w := lsize.x + 8.0 * zoom_f
-        var chip_x := px + pw - chip_w - 3.0 * zoom_f
-        var chip_y := py + 3.0 * zoom_f
-        draw_rect(Rect2(chip_x, chip_y, chip_w, float(fs_tag) + 4.0 * zoom_f), Color(0.92, 0.76, 0.34, 0.92), true)
-        draw_rect(Rect2(chip_x + 1.0 * zoom_f, chip_y + 1.0 * zoom_f, chip_w - 2.0 * zoom_f, float(fs_tag) + 2.0 * zoom_f), Color(0.10, 0.08, 0.06, 0.95), true)
+    # soft drop shadow
+    draw_rect(Rect2(px + 1.0, py + 2.0, pw, ph), Color(0.0, 0.0, 0.0, 0.42), true)
+    # alliance-coloured frame + dark translucent body (RoK map tag)
+    draw_rect(Rect2(px - 1.4, py - 1.4, pw + 2.8, ph + 2.8), Color(acl.r, acl.g, acl.b, 0.96), true)
+    draw_rect(Rect2(px - 0.4, py - 0.4, pw + 0.8, ph + 0.8), Color(0.10, 0.075, 0.04, 0.95), true)
+    draw_rect(Rect2(px, py, pw, ph), Color(0.050, 0.062, 0.092, 0.90), true)
+    # top gloss + bold left alliance pip
+    draw_rect(Rect2(px + 1.0, py + 1.0, pw - 2.0, ph * 0.40), Color(0.42, 0.48, 0.60, 0.16), true)
+    draw_rect(Rect2(px, py, 3.0 * zoom_f, ph), acl, true)
+    if royal:
+        draw_rect(Rect2(px + 3.0 * zoom_f, py + 1.0, 1.0, ph - 2.0), Color(1.0, 0.90, 0.60, 0.55), true)
 
 
 func _paint_plate_texts(m: Dictionary) -> void:
@@ -1527,37 +1507,29 @@ func _paint_plate_texts(m: Dictionary) -> void:
     var zoom_f: float = m["zoom_f"]
     var acl: Color = m["acl"]
     var name_part: String = m["name_part"]
-    var tag_part: String = m["tag_part"]
+    var sub: String = str(m.get("sub", ""))
     var fs_name: int = m["fs_name"]
     var fs_tag: int = m["fs_tag"]
     var crest_w: float = m["crest_w"]
-    var level_txt: String = m["level_txt"]
-    var lsize: Vector2 = m["lsize"]
     var pw: float = m["pw"]
     var ph: float = m["ph"]
     var px: float = m["px"]
     var py: float = m["py"]
     var royal: bool = bool(m.get("royal", false))
-    if bool(m.get("kplate", false)):
-        # centred name + alliance tag · level inside the crown plate
-        var inner_w: float = pw - 20.0 * zoom_f
-        var ccx := px + pw * 0.5
-        draw_string(font, Vector2(ccx - inner_w * 0.5, py + float(fs_name) + 0.5 * zoom_f), name_part, HORIZONTAL_ALIGNMENT_CENTER, inner_w, fs_name, Color(1.0, 0.95, 0.80) if royal else Color(0.99, 0.95, 0.86))
-        var sub := tag_part
-        if level_txt != "":
-            sub = ("%s · %s" % [tag_part, level_txt]) if tag_part != "" else level_txt
-        if sub != "":
-            draw_string(font, Vector2(ccx - inner_w * 0.5, py + ph - 3.0 * zoom_f), sub, HORIZONTAL_ALIGNMENT_CENTER, inner_w, fs_tag, Color(1.0, 0.88, 0.56) if royal else acl.lightened(0.42))
-        return
-    var tx := px + crest_w + 4.0 * zoom_f
-    draw_string(font, Vector2(tx, py + float(fs_name) + 2.5 * zoom_f), name_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_name, Color(1.0, 0.94, 0.74) if royal else Color(0.98, 0.94, 0.84))
-    if tag_part != "":
-        draw_string(font, Vector2(tx, py + ph - 4.0 * zoom_f), tag_part, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag, Color(acl.lightened(0.35) if not royal else Color(1.0, 0.88, 0.56)))
-    if level_txt != "":
-        var chip_w := lsize.x + 8.0 * zoom_f
-        var chip_x := px + pw - chip_w - 3.0 * zoom_f
-        var chip_y := py + 3.0 * zoom_f
-        draw_string(font, Vector2(chip_x + 4.0 * zoom_f, chip_y + float(fs_tag) + 1.5 * zoom_f), level_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_tag, Color(1.0, 0.88, 0.52))
+    var pad_x := 7.0 * zoom_f
+    var content_x := px + pad_x + crest_w + 4.0 * zoom_f
+    var content_w := pw - (pad_x * 2.0 + crest_w + 4.0 * zoom_f)
+    var ncol := Color(1.0, 0.93, 0.74) if royal else Color(0.99, 0.96, 0.88)
+    var nbase := py + 4.0 * zoom_f + float(fs_name) - 0.5 * zoom_f
+    # tiny pip dot before the name
+    var pip_c := Vector2(px + pad_x + crest_w * 0.5, py + ph * 0.5)
+    draw_rect(Rect2(px + pad_x, py + 4.0 * zoom_f, crest_w, ph - 8.0 * zoom_f), Color(acl.r, acl.g, acl.b, 0.92), true)
+    draw_string(font, Vector2(content_x + 1.0, nbase + 1.0), name_part, HORIZONTAL_ALIGNMENT_CENTER, content_w, fs_name, Color(0, 0, 0, 0.55))
+    draw_string(font, Vector2(content_x, nbase), name_part, HORIZONTAL_ALIGNMENT_CENTER, content_w, fs_name, ncol)
+    if sub != "":
+        var scol := Color(1.0, 0.88, 0.56) if royal else acl.lightened(0.45)
+        var sbase := py + ph - 4.0 * zoom_f
+        draw_string(font, Vector2(content_x, sbase), sub, HORIZONTAL_ALIGNMENT_CENTER, content_w, fs_tag, scol)
 
 
 func _dictionary_localize_name(name: String) -> String:
@@ -3182,6 +3154,27 @@ func _draw_water_life(vp: Vector2, lod: int) -> int:
         draw_line(s - Vector2(r, 0), s + Vector2(r, 0), Color(0.88, 0.96, 0.98, 0.55 * a), 1.5)
         draw_circle(s, maxf(1.0, r * 0.28), Color(1.0, 0.94, 0.72, 0.55 * a))
         drawn += 1
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("river_boat_waves", _khiyar_weak):
+        # Pass 15: animated Khiyar water shimmer — drifting wave sprites so the
+        # flat teal sea reads as a living map instead of a still texture.
+        var wdrawn := 0
+        var wlimit := 8 if lod == 0 else 4
+        for g in _glints:
+            if wdrawn >= wlimit:
+                break
+            var p: Vector2 = g["tile"]
+            var iso := Vector2((p.x - p.y) * TILE_W * 0.5, (p.x + p.y) * TILE_H * 0.5)
+            var s := iso_to_screen(iso)
+            if s.x < -40.0 or s.y < -40.0 or s.x > vp.x + 40.0 or s.y > vp.y + 40.0:
+                continue
+            if _under_cover(s):
+                continue
+            var tw := 0.5 + 0.5 * sin(elapsed * 1.9 + float(g["phase"]))
+            var wsize := (76.0 + float(g["size"]) * 620.0) * zoom
+            var driftx := sin(elapsed * 0.8 + float(g["phase"])) * 6.0 * zoom
+            KhiyarAssets.draw_sprite(self, "river_boat_waves", s + Vector2(driftx, 2.0 * zoom), wsize, _khiyar_weak, false, Color(0.92, 0.97, 1.0, 0.16 + 0.28 * tw), Vector2(0.5, 0.5))
+            wdrawn += 1
+        drawn += wdrawn
     return drawn
 
 

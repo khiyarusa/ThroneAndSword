@@ -213,11 +213,18 @@ def main():
     deep_col = mix(deep_col, deep_hi, np.clip((wave - 0.72) * 1.2, 0, 0.12))
     shallow_col = mix(shallow, foam, np.clip((wave - 0.88) * 1.2, 0, 0.06))
     water_col = mix(deep_col, shallow_col, np.clip(masks[1] * 1.4 + masks[2] * 0.9, 0, 1))
-    # Pass 10: Khiyar seamless water detail (shallow ripples / deep current)
+    # Pass 15: real depth gradient — deep navy-teal core fading to turquoise
+    # shallows near every bank (replaces the flat teal with hatch lines).
+    wbin = (np.clip(masks[0] + masks[1] + masks[2], 0, 1) > 0.45).astype(np.float32)
+    wcore_img = Image.fromarray(np.clip(wbin * 255.0, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(15))
+    wcore = np.clip((np.asarray(wcore_img, dtype=np.float32) / 255.0 - 0.50) * 2.4, 0, 1)
+    depth_t = np.clip(0.14 + 0.80 * (1.0 - wcore) + (n_mid - 0.5) * 0.20, 0, 1)
+    water_col = water_col * 0.26 + mix(deep_col, shallow_col, depth_t) * 0.74
+    # Pass 10/15: Khiyar seamless water detail kept subtle so no hatch shows
     water_col = khiyar_blend(water_col, np.clip(masks[1] + masks[2], 0, 1),
-                             khiyar_sample("seamless_shallow_water", iso_x, iso_y, 2.8, 0.21, 0.63), 0.42)
+                             khiyar_sample("seamless_shallow_water", iso_x, iso_y, 2.8, 0.21, 0.63), 0.08)
     water_col = khiyar_blend(water_col, np.clip(masks[0], 0, 1),
-                             khiyar_sample("seamless_deep_water", iso_x, iso_y, 3.2, 0.47, 0.11), 0.46)
+                             khiyar_sample("seamless_deep_water", iso_x, iso_y, 3.2, 0.47, 0.11), 0.09)
 
     # --- land base: grass / sand / rock blended continuously ---
     veg = 0.5 * n_low + 0.55 * n_mid + 0.28 * n_med + 0.10 * n_hi
@@ -353,24 +360,29 @@ def main():
     foam_band = np.exp(-((shore_t - 0.515) ** 2) / 0.00009)
     broken = np.clip(0.35 + 0.65 * np.sin(iso_x * 0.075 + iso_y * 0.125 + n_mid * 8.0) + (n_hi - 0.5) * 1.4, 0, 1)
     col = mix(col, foam, foam_band * broken * 0.55)
-    # river current streaks (soft)
+    # river current streaks: broad soft flow bands + tiny sun glints (no hatch)
     river_w = np.clip(masks[2] * 1.5, 0, 1)
-    streak = 0.5 + 0.5 * np.sin(iso_x * 0.085 - iso_y * 0.16 + n_mid * 7.0)
-    col = mix(col, foam, river_w * np.clip((streak - 0.86) * 1.6, 0, 0.20))
+    streak = 0.5 + 0.5 * np.sin(iso_x * 0.030 - iso_y * 0.052 + n_low * 8.0 + n_mid * 4.0)
+    col = mix(col, shallow * 1.30, river_w * np.clip((streak - 0.78) * 1.0, 0, 0.12))
+    glint = np.clip((np.sin(iso_x * 0.11 + iso_y * 0.085 + n_mid * 10.0) - 0.90) * 4.0, 0, 1) * water_w
+    col = mix(col, foam * 0.92, glint * 0.16)
     # deeper water shadow near banks
     col = col * (1.0 - 0.12 * np.exp(-((shore_t) ** 2) / 0.008) * water_w)[..., None]
 
-    # --- roads: narrow worn track with soft edges, pebble flecks ---
-    road_f = bilinear_field(road, X + jx * 0.25, Y + jy * 0.25)
-    road_img = Image.fromarray(np.clip(road_f * 255.0, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(7))
+    # --- roads: narrow winding dirt tracks (strong organic domain warp so the
+    # straight tile runs meander like real caravan trails; no slab bars) ---
+    rwx = (smooth_noise(141, shape, (9, 15)) - 0.5) * 2.10 + (smooth_noise(142, shape, (24, 40)) - 0.5) * 0.62 + (smooth_noise(145, shape, (58, 92)) - 0.5) * 0.18
+    rwy = (smooth_noise(143, shape, (9, 15)) - 0.5) * 2.10 + (smooth_noise(144, shape, (24, 40)) - 0.5) * 0.62 + (smooth_noise(146, shape, (58, 92)) - 0.5) * 0.18
+    road_f = bilinear_field(road, X + rwx, Y + rwy)
+    road_img = Image.fromarray(np.clip(road_f * 255.0, 0, 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(4))
     road_f = np.asarray(road_img, dtype=np.float32) / 255.0
-    road_n = (n_mid - 0.5) * 0.10 + (n_hi - 0.5) * 0.05
-    road_alpha = np.clip((road_f + road_n - 0.42) * 3.4, 0, 0.92)
-    road_color = mix(road_a, road_b, np.clip(0.32 + n_mid * 0.7 + (brush - 0.5) * 0.35, 0, 1))
-    edge = np.clip(road_alpha * (1.0 - road_alpha) * 4.5, 0, 1)
-    road_color = road_color * (1.0 - 0.38 * edge)[..., None]
+    road_n = (n_mid - 0.5) * 0.12 + (n_hi - 0.5) * 0.06
+    road_alpha = np.clip((road_f + road_n - 0.54) * 3.8, 0, 0.82)
+    road_color = mix(road_a, road_b, np.clip(0.30 + n_mid * 0.62 + (brush - 0.5) * 0.30, 0, 1))
+    edge = np.clip(road_alpha * (1.0 - road_alpha) * 4.0, 0, 1)
+    road_color = road_color * (1.0 - 0.34 * edge)[..., None]
     # Natural worn dirt track: soft mottled tone (no paving hatch / plank stripes).
-    mottle = 0.94 + 0.10 * n_mid + 0.05 * (n_low - 0.5)
+    mottle = 0.92 + 0.12 * n_mid + 0.06 * (n_low - 0.5)
     road_color = road_color * mottle[..., None]
     peb = (speck > 0.988).astype(np.float32)
     road_color = mix(road_color, road_b * 1.12, peb * 0.35)

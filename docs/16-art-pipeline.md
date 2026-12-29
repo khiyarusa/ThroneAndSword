@@ -995,3 +995,58 @@ is a zero-draw hit `Button` (StyleBoxEmpty) and every text/icon is still driven 
 Measured weak perf after the consolidation: shell 93, chronicle 75, gate 93, map 103, city
 113-114, commanders 148, march 102, battle 126, alliance 91 draw calls; RAM 81.3-83.5 MB;
 texture memory 245.6-246.7 MB; 10 motion GIFs + 22 goldens (`mean_diff 0.000`) refreshed.
+
+## Pass 15 — last Godot/sprite pass (AGENT-SIGNAL v19: Mozaffar's defect list)
+
+Scope: fix the six visual defects from the Pass 14 review (text clipping, commander,
+alliance, world map, city, fa/en HUD mirroring) using only the delivered 406-PNG Khiyar
+pack and code-drawn chrome; no server/Rust changes, no new art, gate stays CLOSED, stage
+10+ frozen.
+
+1. **Text clipping** — `BigActionBtn` (one canvas item: delivered icon + caption shrunk to
+   `size.x - 14`) replaces the plain Button on commander Train/Star/Active and the four
+   alliance big actions; `_compact_button_style` pads 5 px so labels sit inside the red
+   field; `_compact_panel_style(border, pad_h)` takes a horizontal pad (alliance member /
+   tech / help rows pass 18-20 px, clearing the 24 px 9-slice frame that clipped the power
+   digits in fa and en); `HudPaint._fit_text` (cached per string/width/size) ellipsizes
+   painted HUD text wider than its plate (map chat rows); the map march/selection panel
+   moved from y 618-710 to y 484-576 so it no longer covers the chat panel, the bottom-right
+   round buttons or the close X; commander talent descriptions are a `RichTextLabel`
+   (11 px fa / 12 px en, RTL direction, word-smart wrap, height 34) that fits inside the
+   card; roster names / level chips shrink to fit; alliance treasury panel margins 16-18 px;
+   equip slot boxes 44 px (icon 30), forge buttons 200x24, `ally_send` 86x34.
+2. **Commander** — XP bar (420x20 `HudBarArt`) visible under the name plate; level badge is
+   the round gold-ring medallion (`Lv 8` / `سطح ۸`); equipment slots show bright delivered
+   icons; roster earned stars are bright gold star medallions and unearned ones dark
+   silhouettes; `CmdHeroInfoArt` draws the five centred hero lines (title, role, talent
+   points, power, XP). Draw budget: dropping the xp gem, talent header icon and 3 redundant
+   equip-row icons and hiding `cmd_particles` in Khiyar mode brings commanders from 154 to
+   148 draws (<=150 gate).
+3. **Alliance** — member rows: 46 px framed portrait chip (`_portrait_tex` over
+   `_hud_circle_style`), name 15 / role 13 / power 13 line and a second gold `HudBarArt`
+   power bar (10 px); self row gold. The raw `ally_fa` literal seen in pass 14 was the
+   capture harness's governor name (`--gate-user=ally_fa`); `capture_screenshots.sh` now
+   uses Darian (en) / Ardeshir (fa) and a fresh authoritative server per language. Chat bar
+   preview lines 12 px, ellipsized, clear of the four big action buttons.
+4. **World map** — `scripts/gen_territory_overlay.py` rewritten: frontier runs stamp the
+   hi-res `border_red_thin.png` / `border_blue_thin.png` sheared along the iso edge, upright
+   `alliance_plaque_small` flags (x5), thin corners (6), stone/torch posts (51) and three
+   gold-bead loops (`border_gold_dotted_thin`); owned 477 tiles; fills `sample*tint*0.78 +
+   alliance colour*0.22` at alpha 0.16 + 0.05 grain. `world_map_view.gd` city nameplates are
+   compact RoK tags (0.90 dark body, alliance-colour frame + left pip, gold for royal, name
+   11-15 px + `tag · level`); `road_segment` slab stamping removed; `_draw_water_life` adds
+   living `river_boat_waves` shimmer (<=8 lod0 / 4 otherwise) with pulse, drift and fade.
+   `scripts/gen_world_ground.py` regenerates the 3072x1574 ground: calmer tile variation
+   (no patchwork quilt), organic meandering thin roads, depth-graded water.
+5. **City** — `city_view.gd`: compact 16 px label plates at 12 px text, gold level badge
+   circle r 7.8, anti-overlap stacking (dy 0/18/36/54/72), district captions retired;
+   `main_menu.gd` city HUD right column moved to y 176 (below the minimap expand button at
+   y 132-164) and big-button captions placed at 0.56 radius on a caption pill.
+6. **Mirroring** — one RTL rule (`_is_rtl()`): portrait/minimap/cells right, chat right,
+   round columns and big buttons left in fa; checked at 1280x720 in both languages.
+
+Measured weak perf after pass 15 (`docs/perf/stage-09-slice-weak.md`): draws 75-148
+(shell 93, chronicle 75, gate 93, map 117, city 96, live 96, commanders 148, march 117,
+battle 126, alliance 93; gate <=150), RAM 81.3-83.7 MB (<=800), texture 245.6-246.7 MB
+(<=256), assets 118.60 MB (<=500); 568 locale keys; 22/22 goldens `mean_diff 0.000`;
+10 motion GIFs regenerated; review pack `screenshots/khiyar-pass-15/` (26 PNGs + 10 GIFs).

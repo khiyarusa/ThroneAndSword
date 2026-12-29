@@ -459,11 +459,11 @@ def main():
         sample = tile[py_s[:, None], px_s[None, :]]
         tint = np.array(ALLIANCE_TINT.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
         acol = np.array(ALLIANCE_COLORS.get(aname, (1.0, 1.0, 1.0)), dtype=np.float32)
-        fill_rgb[mask] = sample[mask] * tint * 0.86 + acol * 0.14
-        # heraldic fill: the delivered damask tiled inside the territory, kept
-        # to a faint wash (pass 09: ~0.10 alpha) so the living terrain reads
-        # clearly through the realm tint.
-        fill_a[mask] = (0.10 + 0.03 * grain[mask])
+        fill_rgb[mask] = sample[mask] * tint * 0.78 + acol * 0.22
+        # heraldic fill: the delivered damask tiled inside the territory, a
+        # clear realm wash (pass 15: ~0.18 alpha) so alliance territory reads
+        # at a glance RoK-style while the living terrain still shows through.
+        fill_a[mask] = (0.16 + 0.05 * grain[mask])
     # inward fade over the 6 tiles nearest the frontier
     pad_own = np.pad(owner_tile, 1, mode="constant", constant_values=-1)
     edge_t = np.zeros((out_h, out_w), dtype=np.float32)
@@ -475,9 +475,9 @@ def main():
         nb[:, r:] |= owner_tile[:, :-r] != owner_tile[:, r:]
         bt = nb[ty_px, tx_px]
         edge_t = np.maximum(edge_t, np.where(bt, float(7 - r) / 7.0, 0.0))
-    fill_a *= (0.55 + 0.45 * edge_t)
+    fill_a *= (0.68 + 0.32 * edge_t)
     # keep the delivered heraldic hues true (crimson reads crimson, turquoise reads teal)
-    fill_rgb = np.clip(fill_rgb * 1.04, 0.0, 1.0)
+    fill_rgb = np.clip(fill_rgb * 1.06, 0.0, 1.0)
     rgba[..., :3] = fill_rgb
     rgba[..., 3] = fill_a
 
@@ -598,32 +598,25 @@ def main():
                 t += spacing
             acc = t - seg
 
-    # Pass 13: the giant pass-12 walls are retired. Khiyar's thin ground-level
-    # border strips are baked ONTO the ground overlay (sheared to the 2:1 iso
-    # slope so the flag poles stay upright) — a flat Rise-of-Kingdoms style
-    # territory line lying on the terrain, never a wall. Red line = Lions,
-    # blue line = Eagles, gold dotted line = the three smaller realms.
+    # Pass 15: the giant pass-12 walls stay retired. Khiyar's delivered thin
+    # ground-level border strips are baked ONTO the terrain overlay (zero
+    # runtime draw cost): every frontier run gets ONE continuous sheared band
+    # tiled from the delivered strip (never chunked — no gaps), the delivered
+    # flag motif of the same sprite stands upright along the line at intervals,
+    # and the three smaller realms get the delivered gold bead line tiled the
+    # same continuous way. Red band = Lions, blue band = Eagles, gold beads =
+    # Sun Shield / Crown / Star.
     base_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
+    thin_layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    TL = 128.0 * SCALE            # overlay px per iso tile
+    STRIP_TILES = 2.4             # delivered thin strip spans ~2.4 tiles
+    FLAG_TILES = 2.6              # one delivered flag every ~2.6 tiles
     thin_for = {"Lions": "border_red_thin", "Eagles": "border_blue_thin"}
-    THIN_CHUNK = 2.4  # tiles per delivered thin strip
-    thin_imgs: dict = {}
-    thin_fracs: dict = {}
+    raw: dict = {}
     for nm in ("border_red_thin", "border_blue_thin", "border_gold_dotted_thin"):
         fp = KHIYAR / f"{nm}.png"
-        if not fp.exists():
-            continue
-        im = Image.open(fp).convert("RGBA")
-        thin_imgs[nm] = im
-        arr = np.asarray(im, dtype=np.float32) / 255.0
-        cov = arr[..., 3].mean(axis=1)
-        lo = len(cov) // 3
-        band = cov[lo:]
-        if band.size and band.max() > 0.02:
-            rows = np.where(band >= 0.3 * band.max())[0] + lo
-            thin_fracs[nm] = float(rows.mean()) / float(im.height)
-        else:
-            thin_fracs[nm] = 0.8
-    thin_layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+        if fp.exists():
+            raw[nm] = Image.open(fp).convert("RGBA")
 
     def paste_alpha(dst: Image.Image, src: Image.Image, x: int, y: int) -> None:
         x0 = max(0, x)
@@ -636,37 +629,137 @@ def main():
         piece = src.crop((x0 - x, y0 - y, x1 - x, y1 - y))
         dst.paste(Image.alpha_composite(sub, piece), (x0, y0))
 
+    def prep_band(nm: str):
+        """Scaled base band strip + core-centre row + upright flag motif."""
+        spr = raw[nm]
+        arr = np.asarray(spr, dtype=np.float32) / 255.0
+        a = arr[..., 3]
+        ih, iw = a.shape
+        full = (a > 0.18).mean(axis=1)
+        core = [y for y in range(ih // 2, ih) if full[y] >= 0.90]
+        if not core:
+            return None
+        ct, cb = min(core), max(core)
+        y0 = max(0, ct - 14)
+        y1 = min(ih, cb + 15)
+        band = spr.crop((0, y0, iw, y1))
+        sc = (STRIP_TILES * TL) / float(iw)
+        bw = max(8, int(round(iw * sc)))
+        bh = max(4, int(round((y1 - y0) * sc)))
+        band_s = band.resize((bw, bh), Image.LANCZOS)
+        bc = ((ct + cb) * 0.5 - y0) * sc
+        colcov = (a[:max(1, ct - 16)] > 0.18).mean(axis=0)
+        cols = np.where(colcov > 0.02)[0]
+        segs = []
+        if cols.size:
+            s0 = int(cols[0])
+            p0 = s0
+            for xv in cols[1:]:
+                xv = int(xv)
+                if xv != p0 + 1:
+                    segs.append((s0, p0))
+                    s0 = xv
+                p0 = xv
+            segs.append((s0, p0))
+        flag_s = None
+        if segs:
+            fx0, fx1 = segs[0]
+            pad = 10
+            fx0 = max(0, fx0 - pad)
+            fx1 = min(iw, fx1 + pad)
+            fc = spr.crop((fx0, 0, fx1, min(ih, ct + 2)))
+            fsc = sc * 1.30
+            fw = max(4, int(round(fc.width * fsc)))
+            fh = max(4, int(round(fc.height * fsc)))
+            flag_s = fc.resize((fw, fh), Image.LANCZOS)
+        return band_s, bc, flag_s
+
+    def prep_gold():
+        spr = raw["border_gold_dotted_thin"]
+        arr = np.asarray(spr, dtype=np.float32) / 255.0
+        a = arr[..., 3]
+        ys, xs = np.nonzero(a > 0.3)
+        if xs.size == 0:
+            return None
+        kx, _bx = np.polyfit(xs.astype(np.float32), ys.astype(np.float32), 1)
+        ang = math.degrees(math.atan(float(kx)))
+        rot = spr.rotate(ang, resample=Image.BICUBIC, expand=True)
+        ra = np.asarray(rot, dtype=np.float32)[..., 3] / 255.0
+        rows = np.where((ra > 0.25).sum(axis=1) > 4)[0]
+        cols = np.where((ra > 0.25).sum(axis=0) > 2)[0]
+        if rows.size == 0 or cols.size == 0:
+            return None
+        ry0, ry1 = max(0, int(rows.min()) - 4), min(rot.height, int(rows.max()) + 5)
+        cx0, cx1 = max(0, int(cols.min()) - 4), min(rot.width, int(cols.max()) + 5)
+        band = rot.crop((cx0, ry0, cx1, ry1))
+        gold_tiles = 2.8
+        sc = (gold_tiles * TL) / float(band.width)
+        bw = max(8, int(round(band.width * sc)))
+        bh = max(4, int(round(band.height * sc)))
+        return band.resize((bw, bh), Image.LANCZOS)
+
+    bands: dict = {}
+    for nm in ("border_red_thin", "border_blue_thin"):
+        if nm in raw:
+            pr = prep_band(nm)
+            if pr is not None:
+                bands[nm] = pr
+    gold_band = prep_gold() if "border_gold_dotted_thin" in raw else None
+
+    def run_points(axis, a0, a1, line):
+        ga = (a0, float(line)) if axis == 0 else (float(line), a0)
+        gb = (a1, float(line)) if axis == 0 else (float(line), a1)
+        return tile_to_overlay(*ga), tile_to_overlay(*gb)
+
+    def shear_stamp(dst: Image.Image, strip: Image.Image, bc: float, pa, pb) -> None:
+        """Tile `strip` along pa->pb (pa left of pb), sheared onto the iso slope,
+        with the strip row `bc` lying exactly on the line."""
+        if pb[0] < pa[0]:
+            pa, pb = pb, pa
+        dx = pb[0] - pa[0]
+        if dx < 2.0:
+            return
+        s = (pb[1] - pa[1]) / dx
+        w_px = int(math.ceil(dx)) + 1
+        tiled = Image.new("RGBA", (w_px, strip.height), (0, 0, 0, 0))
+        x = 0
+        while x < w_px:
+            tiled.paste(strip, (x, 0))
+            x += strip.width
+        canvas_h = int(math.ceil(strip.height + abs(s) * w_px)) + 2
+        shift = abs(s) * w_px if s < 0.0 else 0.0
+        she = tiled.transform((w_px, canvas_h), Image.AFFINE,
+                              (1.0, 0.0, 0.0, -s, 1.0, -shift), resample=Image.BICUBIC)
+        py = pa[1] - bc - shift
+        paste_alpha(dst, she, int(round(pa[0])), int(round(py)))
+
     for axis, aid, a0, a1, line in runs:
         length = float(a1 - a0)
         if length < 0.45:
             continue
         aname = alliance_names[aid]
-        nm = thin_for.get(aname, "border_gold_dotted_thin")
-        if nm not in thin_imgs:
-            nm = "border_gold_dotted_thin"
-        if nm not in thin_imgs:
-            continue
-        sprite = thin_imgs[nm]
-        n = max(1, int(round(length / THIN_CHUNK)))
-        step = length / float(n)
-        for ci in range(n):
-            t0 = a0 + ci * step
-            t1 = t0 + step
-            ga = (t0, float(line)) if axis == 0 else (float(line), t0)
-            gb = (t1, float(line)) if axis == 0 else (float(line), t1)
-            pa = tile_to_overlay(*ga)
-            pb = tile_to_overlay(*gb)
-            slope = 0.5 if axis == 0 else -0.5
-            px_left = min(pa[0], pb[0])
-            py_left = pa[1] if pa[0] <= pb[0] else pb[1]
-            w_px = max(4, int(round(abs(pb[0] - pa[0]) + 1.0)))
-            h_px = max(2, int(round(sprite.height * (w_px / float(sprite.width)))))
-            scaled = sprite.resize((w_px, h_px), Image.LANCZOS)
-            strip_h = h_px + int(math.ceil(abs(slope) * w_px)) + 1
-            sheared = scaled.transform((w_px, strip_h), Image.AFFINE,
-                                       (1.0, 0.0, 0.0, -slope, 1.0, 0.0), resample=Image.BICUBIC)
-            py = int(round(py_left - thin_fracs[nm] * h_px))
-            paste_alpha(thin_layer, sheared, int(round(px_left)), py)
+        p_a0, p_a1 = run_points(axis, a0, a1, line)
+        pa, pb = (p_a0, p_a1) if p_a0[0] <= p_a1[0] else (p_a1, p_a0)
+        nm = thin_for.get(aname, "")
+        if nm in bands:
+            strip, bc, flag_s = bands[nm]
+            shear_stamp(thin_layer, strip, bc, pa, pb)
+            if flag_s is not None and length >= 1.6 and pb[0] - pa[0] > 4.0:
+                nfl = max(1, int(round(length / FLAG_TILES)))
+                dx_line = pb[0] - pa[0]
+                for fi in range(nfl):
+                    ft = a0 + (fi + 0.5) * (length / float(nfl))
+                    fx = p_a0[0] + ((ft - a0) / max(1e-4, length)) * (p_a1[0] - p_a0[0])
+                    fy = pa[1] + ((fx - pa[0]) / max(1e-4, dx_line)) * (pb[1] - pa[1])
+                    paste_alpha(thin_layer, flag_s, int(round(fx - flag_s.width * 0.5)),
+                                int(round(fy - flag_s.height * 0.90)))
+        elif gold_band is not None:
+            # subtle dark seam under the gold beads so the minor frontier reads
+            # on bright grass, then the delivered bead line tiled continuously.
+            from PIL import ImageDraw
+            drw = ImageDraw.Draw(thin_layer)
+            drw.line([tuple(pa), tuple(pb)], fill=(24, 16, 8, 150), width=2)
+            shear_stamp(thin_layer, gold_band, gold_band.height * 0.5, pa, pb)
     out_img = Image.alpha_composite(base_img, thin_layer)
 
     # Capital plaque: one small alliance_plaque_small per realm at its strongest

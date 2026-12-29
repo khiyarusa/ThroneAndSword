@@ -50,7 +50,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=gate --gate-user=royal_motion --gate-pass=sword-of-royal --gate-order)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=gate --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-order)
     ;;
   alliancelive)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
@@ -64,7 +64,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=alliance --gate-user=royal_ally --gate-pass=sword-of-royal --gate-action=register --ally-demo --ally-cycle)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=alliance --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-action=register --ally-demo --ally-cycle)
     ;;
   battle)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
@@ -78,7 +78,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=royal_battle --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-wait-battle --motion-warmup=1)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-wait-battle --motion-warmup=1)
     ;;
   march)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
@@ -92,7 +92,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=royal_march --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-active=mahin --map-focus=mid --map-wait=0.8 --motion-warmup=1)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=map --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-action=register --map-march=camp --map-active=mahin --map-focus=mid --map-wait=0.8 --motion-warmup=1)
     ;;
   commanderslive)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
@@ -108,7 +108,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=commanders --gate-user=royal_cmd --gate-pass=sword-of-royal --gate-action=register --cmd-commander=ardeshir --cmd-cycle)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=commanders --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-action=register --cmd-commander=ardeshir --cmd-cycle)
     ;;
   citylive)
     SERVER_BIN="${TNS_SERVER_BIN:-$ROOT/target/debug/tns-server}"
@@ -124,7 +124,7 @@ case "$MODE" in
       sleep 0.1
     done
     grep -q "TNS_SERVER_READY" /tmp/tns_motion_server.log || { echo "server failed to start" >&2; exit 1; }
-    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=city --gate-user=royal_econ --gate-pass=sword-of-royal --gate-action=register --city-upgrade=farm)
+    EXTRA_ARGS+=(--server="127.0.0.1:$PORT" --screen=city --gate-user=Ardeshir --gate-pass=sword-of-royal --gate-action=register --city-upgrade=farm)
     ;;
   shell|"") ;;
   *) echo "unknown mode: $MODE" >&2; exit 2 ;;
