@@ -548,7 +548,8 @@ namespace Khiyar
             var forest = new MeshBank();
             var rng = new System.Random(424242);
             int placed = 0;
-            for (int i = 0; i < 260 && placed < 96; i++)
+            int forestTarget = KhiyarBoot.WeakProfile ? 54 : 96;
+            for (int i = 0; i < 260 && placed < forestTarget; i++)
             {
                 float x = ((float)rng.NextDouble() - 0.5f) * 286f;
                 float z = ((float)rng.NextDouble() - 0.5f) * 286f;

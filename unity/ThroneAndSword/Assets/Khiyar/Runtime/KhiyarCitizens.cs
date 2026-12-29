@@ -149,22 +149,32 @@ namespace Khiyar
             var life = new GameObject("CityLife");
             life.transform.SetParent(parent, false);
 
+            // Weak-phone profile spawns a lighter crowd (same routes, fewer agents).
+            bool weak = KhiyarBoot.WeakProfile;
+            int strollers = weak ? 6 : 12;
+            int walkers = weak ? 6 : 12;
+            int crossers = weak ? 4 : 8;
+            int browsers = weak ? 4 : 6;
+            int archers = weak ? 2 : 4;
+            int guards = weak ? 4 : 6;
+            int birds = weak ? 5 : 9;
+
             // ---- plaza strollers (two directions) --------------------------
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < strollers; i++)
             {
                 bool rev = i % 2 == 1;
                 var route = CircleRoute(0f, -8f, 8.4f + (i % 3) * 0.9f, 20, 0.03f, i * 31f, rev);
                 AddPerson(life.transform, route, 0.85f + (i % 4) * 0.12f, i, false, false, 0.94f + (i % 3) * 0.05f, i * 0.083f);
             }
             // ---- gate avenue walkers (both directions) ---------------------
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < walkers; i++)
             {
                 float jitter = (i % 2 == 0 ? -1f : 1f) * (1.1f + (i % 3) * 0.9f);
                 var route = LineRoute(new Vector3(0f, 0.05f, -29f), new Vector3(0f, 0.05f, -11f), jitter, 0.05f);
                 AddPerson(life.transform, route, 0.9f + (i % 5) * 0.1f, i + 3, false, false, 0.92f + (i % 4) * 0.05f, (i * 0.137f) + 0.1f);
             }
             // ---- cross-street walkers --------------------------------------
-            for (int i = 0; i < 8; i++)
+            for (int i = 0; i < crossers; i++)
             {
                 bool east = i % 2 == 0;
                 float jitter = (i % 3 - 1) * 1.0f;
@@ -172,7 +182,7 @@ namespace Khiyar
                 AddPerson(life.transform, route, 0.8f + (i % 3) * 0.12f, i + 11, false, false, 0.9f + (i % 3) * 0.06f, i * 0.16f);
             }
             // ---- market browsers around the stalls --------------------------
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < browsers; i++)
             {
                 float baseA = (20f + i * 55f) * Mathf.Deg2Rad;
                 float cx = Mathf.Cos(baseA) * 10.8f, cz = -8f + Mathf.Sin(baseA) * 10.8f;
@@ -180,7 +190,7 @@ namespace Khiyar
                 AddPerson(life.transform, route, 0.55f + (i % 2) * 0.15f, i + 21, false, false, 0.9f, i * 0.2f);
             }
             // ---- archers practising in the yard by the west gate -------------
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < archers; i++)
             {
                 var route = CircleRoute(-27f, 5f, 3.0f, 8, 0.04f, i * 70f, i % 2 == 0);
                 AddPerson(life.transform, route, 0.35f, i + 30, false, true, 1.0f, i * 0.25f);
@@ -190,8 +200,8 @@ namespace Khiyar
                 new Vector3(-33f, 8.05f, -27.2f), new Vector3(33f, 8.05f, -27.2f),
                 new Vector3(33f, 8.05f, 27.2f), new Vector3(-33f, 8.05f, 27.2f),
                 new Vector3(-33f, 8.05f, -27.2f));
-            for (int i = 0; i < 6; i++)
-                AddPerson(life.transform, wallLoop, 1.15f, i + 40, true, false, 1.02f, i / 6f, false);
+            for (int i = 0; i < guards; i++)
+                AddPerson(life.transform, wallLoop, 1.15f, i + 40, true, false, 1.02f, i / (float)guards, false);
             // pair of gate sentries pacing in front of the gate arch
             var gatePace = LineRoute(new Vector3(-3.4f, 0.05f, -32.4f), new Vector3(3.4f, 0.05f, -32.4f), 0f, 0.05f);
             AddPerson(life.transform, gatePace, 0.5f, 46, true, false, 1.05f, 0.0f);
@@ -207,7 +217,7 @@ namespace Khiyar
             AddRider(life.transform, ride, 2.0f, 4, false, 0.55f);
 
             // ---- birds circling the great dome -------------------------------
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < birds; i++)
                 AddBird(life.transform, 0f, 16f, 16f + (i % 3) * 6f, 34f + (i % 4) * 3.4f, 0.22f + (i % 3) * 0.05f, i * 0.7f);
 
             // ---- a pair of camels / carts parked near the market ------------

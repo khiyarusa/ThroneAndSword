@@ -244,6 +244,9 @@ def main() -> int:
     check("bank.Flush(life.transform, \"Cities\")" in wm, "map cities must share one mesh bank")
     check("enableInstancing = true" in read(RUNTIME / "KhiyarMaterials.cs"), "vertex-colour materials must enable GPU instancing")
     check("KhiyarBoot.WeakProfile" in citizens and "parity" in citizens, "weak profile must throttle city life updates")
+    check("int strollers = weak ?" in citizens and "int birds = weak ?" in citizens, "weak profile must spawn a lighter crowd")
+    check("KhiyarBoot.WeakProfile ? rate * 0.5f : rate" in city, "weak profile must halve particle emission")
+    check("forestTarget = KhiyarBoot.WeakProfile" in wm, "weak profile must thin the map forest")
     check("SetVisible(" in read(RUNTIME / "KhiyarCityTags.cs") and "_lifeHost.SetActive(near)" in city,
           "distance culling must drop nameplates / city life when zoomed out")
     for banned in ("OnRenderImage", "PostProcessLayer", "Bloom", "DepthOfField", "MotionBlur"):

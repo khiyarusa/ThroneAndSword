@@ -702,7 +702,7 @@ namespace Khiyar
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             var em = ps.emission;
             em.enabled = true;
-            em.rateOverTime = rate;
+            em.rateOverTime = KhiyarBoot.WeakProfile ? rate * 0.5f : rate;
             var shape = ps.shape;
             shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Cone;
