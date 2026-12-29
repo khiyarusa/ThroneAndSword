@@ -307,6 +307,7 @@ var ally_close_button: Button
 var ally_crest: Control
 var ally_crest_art = null
 var ally_hall_art: TextureRect
+var ally_chat_art = null
 var ally_diplo_title: Label
 var ally_diplo_label: Label
 var ally_members_scroll: ScrollContainer
@@ -1247,6 +1248,63 @@ func _khiyar_icon(name: String, px: float) -> TextureRect:
     return tr
 
 
+func _khiyar_region_style(sprite: String, cl: float, cr: float, ct: float, cb: float, ml: int, mr: int, mt: int, mb: int, pad_h: int, pad_v: int) -> StyleBoxTexture:
+    # Pass 13: 9-slice StyleBoxTexture built from a cropped region of a Khiyar
+    # atlas sprite (used for the delivered menu_button_simple).
+    if not _khiyar_mode:
+        return null
+    var weak := KhiyarAssets.weak_for_tier(quality_tier)
+    if not KhiyarAssets.has_atlas_sprite(sprite, weak):
+        return null
+    var reg := KhiyarAssets.region_exact(sprite, weak)
+    if reg.size.x <= 0.0 or reg.size.y <= 0.0:
+        return null
+    var src := Rect2(reg.position.x + reg.size.x * cl, reg.position.y + reg.size.y * ct,
+        reg.size.x * (cr - cl), reg.size.y * (cb - ct))
+    var sb := StyleBoxTexture.new()
+    sb.texture = KhiyarAssets.atlas_tex(weak)
+    sb.region_rect = src
+    sb.texture_margin_left = ml
+    sb.texture_margin_right = mr
+    sb.texture_margin_top = mt
+    sb.texture_margin_bottom = mb
+    sb.content_margin_left = pad_h
+    sb.content_margin_right = pad_h
+    sb.content_margin_top = pad_v
+    sb.content_margin_bottom = pad_v
+    sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+    sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+    return sb
+
+
+func _make_ally_panel(bright: bool, sprite: String, cl: float, cr: float, alpha: float) -> PanelContainer:
+    # Pass 13: alliance panels get Khiyar's bright delivered plate painted
+    # behind their content (see BrightPanel._draw).
+    if bright:
+        var bp := BrightPanel.new()
+        bp.sprite = sprite
+        bp.weak = KhiyarAssets.weak_for_tier(quality_tier)
+        bp.crop_l = cl
+        bp.crop_r = cr
+        bp.art_tint = Color(1.0, 0.97, 0.90, alpha)
+        var sb := StyleBoxFlat.new()
+        sb.bg_color = Color(0.09, 0.075, 0.045, 0.70)
+        sb.border_color = _color("gold_500")
+        sb.set_border_width_all(2)
+        sb.set_corner_radius_all(8)
+        sb.shadow_color = Color(0, 0, 0, 0.55)
+        sb.shadow_size = 12
+        sb.content_margin_left = 14
+        sb.content_margin_right = 14
+        sb.content_margin_top = 12
+        sb.content_margin_bottom = 12
+        bp.add_theme_stylebox_override("panel", sb)
+        return bp
+    var p := PanelContainer.new()
+    p.add_theme_stylebox_override("panel", _map_hud_style())
+    return p
+
+
 func _icon_tex(icon_name: String) -> Texture2D:
     if _icon_cache.has(icon_name):
         return _icon_cache[icon_name]
@@ -1590,6 +1648,13 @@ func _build_ui() -> void:
     torch_right.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     torch_right.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(torch_right)
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("menu_bg_no_fire", KhiyarAssets.weak_for_tier(quality_tier)):
+        # Pass 13: the calm delivered menu plate replaces the corner flames —
+        # hide the fire torches so nothing burns in the corners of the menu.
+        torch_left.texture = null
+        torch_right.texture = null
+        torch_left.visible = false
+        torch_right.visible = false
 
     # Marching royal column along the river road (loop, background layer)
     caravan_a = TextureRect.new()
@@ -1803,9 +1868,10 @@ func _build_ui() -> void:
     gap.custom_minimum_size = Vector2(0, 8 if _title_lockup_mode else 14)
     column.add_child(gap)
 
+    var use_simple_btn := _khiyar_mode and KhiyarAssets.has_atlas_sprite("menu_button_simple", KhiyarAssets.weak_for_tier(quality_tier))
     var enter_holder := Control.new()
     enter_holder.name = "EnterHolder"
-    enter_holder.custom_minimum_size = Vector2(470, 76)
+    enter_holder.custom_minimum_size = Vector2(470, 94 if use_simple_btn else 76)
     enter_holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     enter_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_child(enter_holder)
@@ -1827,12 +1893,12 @@ func _build_ui() -> void:
     enter_holder.add_child(menu_glow_rect)
     enter_button = Button.new()
     enter_button.name = "EnterButton"
-    enter_button.custom_minimum_size = Vector2(340, 58)
+    enter_button.custom_minimum_size = Vector2(400, 78) if use_simple_btn else Vector2(340, 58)
     enter_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     enter_button.focus_mode = Control.FOCUS_NONE
     enter_button.pressed.connect(_on_enter_pressed)
-    enter_button.position = Vector2(65, 9)
-    enter_button.size = Vector2(340, 58)
+    enter_button.position = Vector2(35, 8) if use_simple_btn else Vector2(65, 9)
+    enter_button.size = Vector2(400, 78) if use_simple_btn else Vector2(340, 58)
     enter_holder.add_child(enter_button)
 
     enter_note = Label.new()
@@ -2315,8 +2381,12 @@ func _animate_motion(_delta: float) -> void:
         if ally_crest_art != null:
             ally_crest_art.t_ms = t
             ally_crest_art.queue_redraw()
-        if ally_hall_art != null:
+        if ally_hall_art != null and is_instance_valid(ally_hall_art):
             ally_hall_art.modulate.a = 0.26 + 0.08 * sin(t * 1.3)
+        if ally_chat_art != null and is_instance_valid(ally_chat_art):
+            ally_chat_art.t_ms = t
+            ally_chat_art.pulse_amp = 0.14
+            ally_chat_art.queue_redraw()
     if commanders_overlay != null and commanders_overlay.visible:
         if cmd_portrait_glow != null:
             cmd_portrait_glow.modulate.a = 0.20 + 0.10 * sin(t * 1.8)
@@ -2535,10 +2605,10 @@ class CmdRosterCard extends Control:
         if font != null:
             var nx := card.position.x + 0.505 * cw
             var nw := 0.475 * cw
-            var fs_name := clampi(int(round(cw * 0.098)), 11, 17)
+            var fs_name := clampi(int(round(cw * 0.105)), 12, 19)
             draw_string(font, Vector2(nx, card.position.y + 0.225 * ch), name_text, HORIZONTAL_ALIGNMENT_CENTER, nw, fs_name, Color(1.0, 0.93, 0.66, 1.0) if selected else Color(0.98, 0.93, 0.82, 1.0))
             if level_text != "":
-                var fs_lv := clampi(int(round(cw * 0.068)), 8, 12)
+                var fs_lv := clampi(int(round(cw * 0.075)), 10, 14)
                 draw_string(font, Vector2(nx, card.position.y + 0.400 * ch), level_text, HORIZONTAL_ALIGNMENT_CENTER, nw, fs_lv, Color(1.0, 0.88, 0.60, 1.0))
         var star_reg := KhiyarAssets.region_exact("commander_star", weak)
         if star_reg.size.x > 0.0:
@@ -2565,10 +2635,97 @@ class CmdEquipRowArt extends Control:
         draw_texture_rect_region(tex, Rect2(0.0, (size.y - h) * 0.5, size.x, h), reg, Color(1.04, 1.02, 0.98, 1.0))
 
 
+class CropSprite extends Control:
+    ## Pass 13: draws one cropped region of a Khiyar atlas sprite filling this
+    ## control (uniform cover-crop, centre anchored). Used for the bright
+    ## alliance chat backdrop. One canvas item, atlas-batched lookups.
+
+    var sprite: String = ""
+    var weak: bool = true
+    var crop_l: float = 0.0
+    var crop_t: float = 0.0
+    var crop_r: float = 1.0
+    var crop_b: float = 1.0
+    var tint: Color = Color(1.0, 1.0, 1.0, 1.0)
+    var t_ms: float = 0.0
+    var pulse_amp: float = 0.0
+    var pulse_speed: float = 1.3
+
+    func _draw() -> void:
+        var tex := KhiyarAssets.atlas_tex(weak)
+        if tex == null or sprite == "":
+            return
+        var reg := KhiyarAssets.region_exact(sprite, weak)
+        if reg.size.x <= 0.0 or reg.size.y <= 0.0:
+            return
+        var src := Rect2(reg.position.x + reg.size.x * crop_l, reg.position.y + reg.size.y * crop_t,
+            reg.size.x * (crop_r - crop_l), reg.size.y * (crop_b - crop_t))
+        var w := size.x
+        var h := size.y
+        if w <= 4.0 or h <= 4.0 or src.size.x <= 0.0 or src.size.y <= 0.0:
+            return
+        var tr := w / h
+        var sr := src.size.x / src.size.y
+        if sr < tr:
+            var keep_h := src.size.x / tr
+            src.position.y += (src.size.y - keep_h) * 0.5
+            src.size.y = keep_h
+        else:
+            var keep_w := src.size.y * tr
+            src.position.x += (src.size.x - keep_w) * 0.5
+            src.size.x = keep_w
+        var c := tint
+        if pulse_amp > 0.0:
+            c.a *= 1.0 - pulse_amp * 0.5 + pulse_amp * 0.5 * sin(t_ms * pulse_speed)
+        draw_texture_rect_region(tex, Rect2(0, 0, w, h), src, c)
+
+
+class BrightPanel extends PanelContainer:
+    ## Pass 13: alliance panel with Khiyar's bright delivered plate painted on
+    ## the panel interior behind the content (crop + cover, no distortion).
+
+    var sprite: String = ""
+    var weak: bool = true
+    var crop_l: float = 0.0
+    var crop_t: float = 0.0
+    var crop_r: float = 1.0
+    var crop_b: float = 1.0
+    var art_tint: Color = Color(1.0, 0.97, 0.90, 0.58)
+    var inset: float = 3.0
+
+    func _draw() -> void:
+        var tex := KhiyarAssets.atlas_tex(weak)
+        if tex == null or sprite == "":
+            return
+        var reg := KhiyarAssets.region_exact(sprite, weak)
+        if reg.size.x <= 0.0 or reg.size.y <= 0.0:
+            return
+        var src := Rect2(reg.position.x + reg.size.x * crop_l, reg.position.y + reg.size.y * crop_t,
+            reg.size.x * (crop_r - crop_l), reg.size.y * (crop_b - crop_t))
+        var w := size.x - inset * 2.0
+        var h := size.y - inset * 2.0
+        if w <= 4.0 or h <= 4.0 or src.size.x <= 0.0 or src.size.y <= 0.0:
+            return
+        var tr := w / h
+        var sr := src.size.x / src.size.y
+        if sr < tr:
+            var keep_h := src.size.x / tr
+            src.position.y += (src.size.y - keep_h) * 0.5
+            src.size.y = keep_h
+        else:
+            var keep_w := src.size.y * tr
+            src.position.x += (src.size.x - keep_w) * 0.5
+            src.size.x = keep_w
+        draw_texture_rect_region(tex, Rect2(inset, inset, w, h), src, art_tint)
+
+
 class MenuCalmArt extends Control:
     ## Pass 12: calm royal menu plate — Khiyar's delivered `menu_bg_calm` frame
     ## behind the centre composition with the `menu_corner_gold` ornaments on
     ## its four corners. Slow breathing keeps the background alive.
+    ## Pass 13: prefers the delivered `menu_bg_no_fire` calm plate (no corner
+    ## flames) with a soft dark backing so the gold copy stays legible while
+    ## the city keeps showing through.
 
     var weak: bool = true
     var t_ms: float = 0.0
@@ -2588,20 +2745,24 @@ class MenuCalmArt extends Control:
         var tex := KhiyarAssets.atlas_tex(weak)
         if tex == null:
             return
-        var bg_full := KhiyarAssets.region_exact("menu_bg_calm", weak)
-        if bg_full.size.x <= 0.0 or bg_full.size.y <= 0.0:
-            return
-        # The delivered sheet carries the painted plate in its middle band
-        # (rows 21.7%..97.5%); the margins above and below are empty.
-        var bg := Rect2(bg_full.position.x, bg_full.position.y + bg_full.size.y * 0.217, bg_full.size.x, bg_full.size.y * 0.758)
         var w := size.x
         var h := size.y
         if w <= 8.0 or h <= 8.0:
             return
-        var panel_w := minf(w * 0.46, 620.0)
+        var nf := KhiyarAssets.region_exact("menu_bg_no_fire", weak)
+        var use_no_fire := nf.size.x > 0.0 and nf.size.y > 0.0
+        var bg_full := nf if use_no_fire else KhiyarAssets.region_exact("menu_bg_calm", weak)
+        if bg_full.size.x <= 0.0 or bg_full.size.y <= 0.0:
+            return
+        # Delivered sheets carry the painted plate in a middle band; the
+        # margins (and menu_bg_no_fire's top arch ornament) are outside it.
+        var top_frac := 0.252 if use_no_fire else 0.217
+        var height_frac := 0.730 if use_no_fire else 0.758
+        var bg := Rect2(bg_full.position.x, bg_full.position.y + bg_full.size.y * top_frac, bg_full.size.x, bg_full.size.y * height_frac)
+        var panel_w := minf(w * (0.54 if use_no_fire else 0.46), 690.0 if use_no_fire else 620.0)
         var panel_h := panel_w * (bg.size.y / bg.size.x)
-        if panel_h > h - 120.0:
-            panel_h = h - 120.0
+        if panel_h > h - 150.0:
+            panel_h = h - 150.0
             panel_w = panel_h * (bg.size.x / bg.size.y)
         var px := (w - panel_w) * 0.5
         var py := maxf((h - panel_h) * 0.5 + 16.0, 118.0)
@@ -2613,14 +2774,20 @@ class MenuCalmArt extends Control:
             panel_w = gr.size.x
             panel_h = gr.size.y
         elif draw_plate:
-            var breathe := 0.86 + 0.05 * sin(t_ms * 0.9)
-            draw_texture_rect_region(tex, Rect2(px, py, panel_w, panel_h), bg, Color(1.0, 0.98, 0.94, breathe))
+            if use_no_fire:
+                draw_rect(Rect2(px + panel_w * 0.035, py + panel_h * 0.05, panel_w * 0.93, panel_h * 0.90), Color(0.035, 0.05, 0.075, 0.42))
+            var breathe := 0.86 + 0.06 * sin(t_ms * 0.9)
+            var ptint := Color(1.0, 0.94, 0.83, breathe) if use_no_fire else Color(1.0, 0.98, 0.94, breathe)
+            draw_texture_rect_region(tex, Rect2(px, py, panel_w, panel_h), bg, ptint)
         else:
             # corners only, on the four corners of this control (settings frame)
             px = 0.0
             py = 0.0
             panel_w = w
             panel_h = h
+        if use_no_fire and draw_plate and corner_target == null:
+            # the delivered calm plate already carries its own filigree corners
+            return
         var cg := KhiyarAssets.region_exact("menu_corner_gold", weak)
         if cg.size.x > 0.0 and cg.size.y > 0.0:
             # the delivered sheet carries a spare left strip; the corner ornament
@@ -2742,20 +2909,28 @@ class CmdHeroArt extends Control:
         # framed foot). The delivered file also carries a spare side strip on
         # its right, so only the card body (left 74.1% of the sprite) is drawn.
         var card_drawn := false
-        if KhiyarAssets.has_atlas_sprite("commander_card_full", weak):
+        # Pass 13: `commander_card_clean` (clean gold-framed card, body = left
+        # 81.6% of its sheet) replaces the busy pass-12 card; the old card stays
+        # the fallback.
+        if KhiyarAssets.has_atlas_sprite("commander_card_clean", weak) or KhiyarAssets.has_atlas_sprite("commander_card_full", weak):
             var ctx_a := _atlas()
-            var creg := KhiyarAssets.region_exact("commander_card_full", weak)
+            var cname := "commander_card_clean" if KhiyarAssets.has_atlas_sprite("commander_card_clean", weak) else "commander_card_full"
+            var creg := KhiyarAssets.region_exact(cname, weak)
             if ctx_a != null and creg.size.x > 4.0 and creg.size.y > 4.0 and cw > 8.0:
-                var src := Rect2(creg.position.x, creg.position.y, creg.size.x * 0.741, creg.size.y)
+                var body_f := 0.816 if cname == "commander_card_clean" else 0.741
+                var src := Rect2(creg.position.x, creg.position.y, creg.size.x * body_f, creg.size.y)
                 var card_aspect := src.size.x / src.size.y
-                var card_h := col.size.y - 2.0
-                var card_w := card_h * card_aspect
-                if card_w > cw - 2.0:
-                    card_w = cw - 2.0
-                    card_h = card_w / card_aspect
-                var cr := Rect2(org.x + (cw - card_w) * 0.5, org.y + (col.size.y - card_h) * 0.5, card_w, card_h)
-                var br := 0.94 + 0.06 * sin(t_ms * 1.3)
-                draw_texture_rect_region(ctx_a, cr, src, Color(br, br, 1.0, 0.98))
+                var card_w := cw - 2.0
+                var card_h := card_w / card_aspect
+                if cname == "commander_card_full":
+                    card_h = col.size.y - 2.0
+                    card_w = card_h * card_aspect
+                    if card_w > cw - 2.0:
+                        card_w = cw - 2.0
+                        card_h = card_w / card_aspect
+                var cr := Rect2(org.x + (cw - card_w) * 0.5, org.y + (col.size.y - card_h) * 0.5 if cname == "commander_card_full" else org.y + 1.0, card_w, card_h)
+                var br := 0.95 + 0.05 * sin(t_ms * 1.3)
+                draw_texture_rect_region(ctx_a, cr, src, Color(br, br * 0.94, br * 0.84, 0.97))
                 card_drawn = true
         # 1. Info backdrop: Khiyar's commander_panel_bg dark damask field fills
         # the whole block under the portrait so no dark void remains (pass 09).
@@ -2770,7 +2945,26 @@ class CmdHeroArt extends Control:
         if xp_node != null and is_instance_valid(xp_node):
             var xpos := org + (xp_parent.position if xp_parent != null and is_instance_valid(xp_parent) else Vector2.ZERO) + xp_node.position
             var xr := Rect2(xpos, xp_node.size)
-            if xr.size.x > 20.0 and xr.size.y > 8.0:
+            if xr.size.x > 20.0 and xr.size.y > 8.0 and KhiyarAssets.has_atlas_sprite("progress_bar_thin", weak):
+                # Pass 13: delivered thin progress bar (440x69) with the
+                # authoritative XP fraction shown by masking the missing part.
+                var bh := minf(xr.size.y, xr.size.x * 69.0 / 440.0)
+                var bw := minf(xr.size.x, bh * 440.0 / 69.0)
+                var bx := xr.position.x + (xr.size.x - bw) * 0.5
+                var by := xr.position.y + (xr.size.y - bh) * 0.5
+                var xf := clampf(xp_frac, 0.0, 1.0)
+                if xf <= 0.004:
+                    # Empty bar: one dimmed draw of the delivered bar (the dark
+                    # mask would be a second draw for no visual gain at 0 XP).
+                    _sub_spr("progress_bar_thin", Rect2(0.0, 0.0, 1.0, 1.0), Rect2(bx, by, bw, bh), Color(0.62, 0.58, 0.52, 1.0))
+                else:
+                    _sub_spr("progress_bar_thin", Rect2(0.0, 0.0, 1.0, 1.0), Rect2(bx, by, bw, bh))
+                    if xf < 0.995:
+                        var ix0 := bx + bw * 0.012
+                        var ix1 := bx + bw * 0.862
+                        var cut := ix0 + (ix1 - ix0) * xf
+                        draw_rect(Rect2(cut, by + bh * 0.16, ix1 - cut, bh * 0.66), Color(0.035, 0.04, 0.05, 0.84), true)
+            elif xr.size.x > 20.0 and xr.size.y > 8.0:
                 # groove (src x 212..350, y 36..152) and gold bricks (src x 68..204)
                 var left_w := xr.size.x * 62.0 / 448.0
                 var right_w := xr.size.x * 86.0 / 448.0
@@ -2852,9 +3046,17 @@ class CmdHeroArt extends Control:
         # portrait holder sits inside the frame's opening.
         if frame_node != null and is_instance_valid(frame_node) and frame_node.size.x > 20.0:
             var fr := Rect2(org + frame_node.position, frame_node.size)
-            var freg := KhiyarAssets.region_exact("portrait_frame_gold", weak)
-            if freg.size.x > 0.0:
-                draw_texture_rect_region(_atlas(), fr, freg, Color(1.05, 1.03, 1.0, 1.0))
+            if KhiyarAssets.has_atlas_sprite("portrait_frame_clean", weak):
+                # Pass 13: clean gold frame (body = left 80.4% of its sheet; its
+                # interior is translucent so the portrait shows through).
+                var freg2 := KhiyarAssets.region_exact("portrait_frame_clean", weak)
+                if freg2.size.x > 0.0:
+                    var fsrc := Rect2(freg2.position.x, freg2.position.y, freg2.size.x * 0.804, freg2.size.y)
+                    draw_texture_rect_region(_atlas(), fr, fsrc, Color(1.04, 1.02, 0.98, 1.0))
+            else:
+                var freg := KhiyarAssets.region_exact("portrait_frame_gold", weak)
+                if freg.size.x > 0.0:
+                    draw_texture_rect_region(_atlas(), fr, freg, Color(1.05, 1.03, 1.0, 1.0))
 
 
 func _wire_button_motion(node: Node) -> void:
@@ -3183,7 +3385,7 @@ func _cmd_detail_style() -> StyleBox:
     # content padding so the attribute, skill, talent and equipment bands all
     # fit the 720p detail column without scrolling.
     if _menu_ui9_ok("panel_big"):
-        return KhiyarAssets.ui9_style("panel_big", 44, 44, 20, 20, 12, 7)
+        return KhiyarAssets.ui9_style("panel_big", 44, 44, 20, 20, 12, 2)
     return _cmd_panel_style()
 
 
@@ -3203,7 +3405,7 @@ func _compact_button_style(btn: Button) -> void:
 func _compact_panel_style(border: Color) -> StyleBox:
     if _menu_ui9_ok("panel_card"):
         # Tighter padding than _small_panel_style so commander grids fit 720p.
-        var sb := KhiyarAssets.ui9_style("panel_card", 24, 24, 16, 16, 9, 3)
+        var sb := KhiyarAssets.ui9_style("panel_card", 24, 24, 16, 16, 8, 1)
         sb.modulate_color = Color(1.08, 1.03, 0.95) if border == _color("gold_400") else Color(0.84, 0.84, 0.86)
         return sb
     var box := StyleBoxFlat.new()
@@ -4100,6 +4302,12 @@ func _map_capture_frame_march(m: Dictionary, want_zoom: float) -> void:
     if int(troops.get("siege", 0)) > 0:
         n_rows += 1 + int(int(troops.get("siege", 0)) >= 30)
     var rear := 96.0 + float(maxi(0, n_rows - 1)) * 80.0
+    # Pass 13: the ordered march column (commander_front_column + march_column_ordered
+    # + per-arm blocks) reports its own length so the camera frames all of it.
+    if map_view != null and map_view.has_method("khiyar_march_rear"):
+        var r13: float = map_view.khiyar_march_rear(troops)
+        if r13 > 0.0:
+            rear = r13
     var iso_head := Vector2((pf.x - pf.y) * 64.0, (pf.x + pf.y + 1.0) * 32.0)
     var dx_t := float(tdm.get("x", 0)) - float(fdm.get("x", 0))
     var dy_t := float(tdm.get("y", 0)) - float(fdm.get("y", 0))
@@ -4935,13 +5143,13 @@ func _build_commanders_overlay() -> void:
     title_col.add_child(cmd_title)
     cmd_subtitle = Label.new()
     cmd_subtitle.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_subtitle.add_theme_font_size_override("font_size", 12)
+    cmd_subtitle.add_theme_font_size_override("font_size", 13)
     title_col.add_child(cmd_subtitle)
     # Live authoritative-session status sits in the header so the detail panel
     # keeps its full height for the commander bands.
     cmd_status_label = Label.new()
     cmd_status_label.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_status_label.add_theme_font_size_override("font_size", 12)
+    cmd_status_label.add_theme_font_size_override("font_size", 13)
     cmd_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     cmd_status_label.clip_text = true
@@ -4983,7 +5191,7 @@ func _build_commanders_overlay() -> void:
     roster_panel.add_child(roster_col)
     cmd_roster_title = Label.new()
     cmd_roster_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_roster_title.add_theme_font_size_override("font_size", 18)
+    cmd_roster_title.add_theme_font_size_override("font_size", 20)
     roster_col.add_child(cmd_roster_title)
     # Roster stage: the eight royal commanders scroll inside the column as a
     # two-column card grid.
@@ -5024,20 +5232,26 @@ func _build_commanders_overlay() -> void:
     # portrait_frame_gold (264x290, same 0.908 aspect as the sprite); the
     # portrait holder is seated in the frame opening (0.24..0.841 x,
     # 0.147..0.788 y), a dark matte panel behind it so no gap shows.
+    # Pass 13: `portrait_frame_clean` (clean gold frame, body = left 80.4% of
+    # its sheet, translucent green interior) frames the hero portrait; the
+    # pass-10 frame stays the fallback with its own opening.
+    var clean_frame := _khiyar_mode and KhiyarAssets.has_atlas_sprite("portrait_frame_clean", KhiyarAssets.weak_for_tier(quality_tier))
+    var frame_sz := Vector2(236, 302) if clean_frame else Vector2(264, 290)
+    var open_fr := Rect2(0.125, 0.195, 0.741, 0.639) if clean_frame else Rect2(0.2386, 0.1483, 0.6023, 0.6414)
     var frame := Control.new()
     frame.name = "CmdPortraitFrame"
-    frame.custom_minimum_size = Vector2(264, 290)
+    frame.custom_minimum_size = frame_sz
     frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     hero_col.add_child(frame)
     var frame_mat := ColorRect.new()
     frame_mat.color = Color(0.022, 0.026, 0.038, 1.0)
-    frame_mat.position = Vector2(63, 43)
-    frame_mat.size = Vector2(159, 186)
+    frame_mat.position = Vector2(frame_sz.x * open_fr.position.x, frame_sz.y * open_fr.position.y)
+    frame_mat.size = Vector2(frame_sz.x * open_fr.size.x, frame_sz.y * open_fr.size.y)
     frame_mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
     frame.add_child(frame_mat)
     var portrait_holder := Control.new()
-    portrait_holder.position = Vector2(63, 43)
-    portrait_holder.size = Vector2(159, 186)
+    portrait_holder.position = frame_mat.position
+    portrait_holder.size = frame_mat.size
     portrait_holder.clip_contents = true
     frame.add_child(portrait_holder)
     cmd_portrait_glow = TextureRect.new()
@@ -5102,7 +5316,7 @@ func _build_commanders_overlay() -> void:
     name_row.add_child(cmd_meta_label)
     cmd_title_label = Label.new()
     cmd_title_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    cmd_title_label.add_theme_font_size_override("font_size", 14)
+    cmd_title_label.add_theme_font_size_override("font_size", 15)
     cmd_title_label.clip_text = true
     cmd_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     hero_col.add_child(cmd_title_label)
@@ -5135,13 +5349,14 @@ func _build_commanders_overlay() -> void:
     # Painted XP bar spacer: CmdHeroArt draws the delivered xp_bar art in this
     # slot; the ProgressBar node stays for the value/tests but is hidden.
     cmd_xp_spacer = Control.new()
-    cmd_xp_spacer.custom_minimum_size = Vector2(196, 34)
+    cmd_xp_spacer.custom_minimum_size = Vector2(120, 34)
+    cmd_xp_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     cmd_xp_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     xp_row.add_child(cmd_xp_spacer)
     cmd_xp_bar.visible = not _khiyar_mode
     cmd_xp_label = Label.new()
     cmd_xp_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    cmd_xp_label.add_theme_font_size_override("font_size", 13)
+    cmd_xp_label.add_theme_font_size_override("font_size", 15)
     cmd_xp_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     xp_row.add_child(cmd_xp_label)
     # Pass 07 pack (v5): level / power / talent points share one royal line, and
@@ -5227,7 +5442,7 @@ func _build_commanders_overlay() -> void:
         cell.autowrap_mode = TextServer.AUTOWRAP_OFF
         cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        cell.add_theme_font_size_override("normal_font_size", 13)
+        cell.add_theme_font_size_override("normal_font_size", 15)
         cell.layout_direction = _layout_dir()
         stats_grid.add_child(cell)
         cmd_stat_value[stat_key] = cell
@@ -5274,7 +5489,7 @@ func _build_commanders_overlay() -> void:
     train_col.add_child(cmd_train_button)
     cmd_train_cost_label = Label.new()
     cmd_train_cost_label.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_train_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_train_cost_label.add_theme_font_size_override("font_size", 12)
     cmd_train_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     train_col.add_child(cmd_train_cost_label)
     var star_col := VBoxContainer.new()
@@ -5292,7 +5507,7 @@ func _build_commanders_overlay() -> void:
     star_col.add_child(cmd_star_button)
     cmd_star_cost_label = Label.new()
     cmd_star_cost_label.add_theme_color_override("font_color", _color("text_muted"))
-    cmd_star_cost_label.add_theme_font_size_override("font_size", 10)
+    cmd_star_cost_label.add_theme_font_size_override("font_size", 12)
     cmd_star_cost_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     star_col.add_child(cmd_star_cost_label)
     cmd_active_button = Button.new()
@@ -5314,7 +5529,7 @@ func _build_commanders_overlay() -> void:
         skills_head.add_child(skills_icon)
     cmd_skills_title = Label.new()
     cmd_skills_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_skills_title.add_theme_font_size_override("font_size", 18)
+    cmd_skills_title.add_theme_font_size_override("font_size", 16)
     skills_head.add_child(cmd_skills_title)
     cmd_skills_box = GridContainer.new()
     cmd_skills_box.columns = 2
@@ -5326,7 +5541,7 @@ func _build_commanders_overlay() -> void:
     # Band 3: the four talent cards in one row.
     cmd_talents_title = Label.new()
     cmd_talents_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_talents_title.add_theme_font_size_override("font_size", 18)
+    cmd_talents_title.add_theme_font_size_override("font_size", 16)
     cmd_detail_col.add_child(cmd_talents_title)
     cmd_talents_grid = GridContainer.new()
     cmd_talents_grid.columns = 4
@@ -5345,7 +5560,7 @@ func _build_commanders_overlay() -> void:
     # enough that their cost text is never cut ("equipment complete and unclipped").
     cmd_equip_title = Label.new()
     cmd_equip_title.add_theme_color_override("font_color", _color("gold_500"))
-    cmd_equip_title.add_theme_font_size_override("font_size", 18)
+    cmd_equip_title.add_theme_font_size_override("font_size", 16)
     cmd_detail_col.add_child(cmd_equip_title)
     cmd_equip_box = HBoxContainer.new()
     cmd_equip_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5353,13 +5568,13 @@ func _build_commanders_overlay() -> void:
     cmd_detail_col.add_child(cmd_equip_box)
     var equip_art := CmdEquipRowArt.new()
     equip_art.weak = KhiyarAssets.weak_for_tier(quality_tier)
-    equip_art.custom_minimum_size = Vector2(150, 80)
+    equip_art.custom_minimum_size = Vector2(140, 66)
     equip_art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     equip_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
     cmd_equip_box.add_child(equip_art)
     var equip_rows := VBoxContainer.new()
     equip_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    equip_rows.add_theme_constant_override("separation", 4)
+    equip_rows.add_theme_constant_override("separation", 2)
     cmd_equip_box.add_child(equip_rows)
     var equip_icon_names: Array = ["equip_gloves", "equip_necklace", "equip_ring"]
     for slot in 3:
@@ -5367,20 +5582,20 @@ func _build_commanders_overlay() -> void:
         tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         tile.add_theme_constant_override("separation", 6)
         equip_rows.add_child(tile)
-        var eicon := _khiyar_icon(str(equip_icon_names[slot]), 26.0)
+        var eicon := _khiyar_icon(str(equip_icon_names[slot]), 22.0)
         if eicon != null:
             tile.add_child(eicon)
         var elbl := Label.new()
         elbl.add_theme_color_override("font_color", _color("parchment_200"))
-        elbl.add_theme_font_size_override("font_size", 14)
+        elbl.add_theme_font_size_override("font_size", 15)
         elbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         elbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
         tile.add_child(elbl)
         var ebtn := Button.new()
-        ebtn.custom_minimum_size = Vector2(206, 24)
+        ebtn.custom_minimum_size = Vector2(206, 22)
         ebtn.focus_mode = Control.FOCUS_NONE
         ebtn.focus_mode = Control.FOCUS_NONE
-        ebtn.add_theme_font_size_override("font_size", 13)
+        ebtn.add_theme_font_size_override("font_size", 14)
         _compact_button_style(ebtn)
         ebtn.pressed.connect(_on_cmd_equip_pressed.bind(slot))
         tile.add_child(ebtn)
@@ -5574,7 +5789,7 @@ func _refresh_commanders_ui() -> void:
         var nm := Label.new()
         nm.text = t("cmd.skill.%s.%d.name" % [template_sel, idx])
         nm.add_theme_color_override("font_color", _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 15)
+        nm.add_theme_font_size_override("font_size", 17)
         nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         nm.clip_text = true
         nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -5582,7 +5797,7 @@ func _refresh_commanders_ui() -> void:
         var lv_lbl := Label.new()
         lv_lbl.text = "%s %s/%s" % [t("cmd.level_short"), _fmt_int(lvl), _fmt_int(int(cur.get("skill_max_level", 5)))]
         lv_lbl.add_theme_color_override("font_color", _color("gold_400"))
-        lv_lbl.add_theme_font_size_override("font_size", 13)
+        lv_lbl.add_theme_font_size_override("font_size", 14)
         lv_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
         head.add_child(lv_lbl)
         # pass 10: filled level pips (lit = earned skill levels) sit in the
@@ -5598,16 +5813,16 @@ func _refresh_commanders_ui() -> void:
         var desc := Label.new()
         desc.text = t("cmd.skill.%s.%d.desc" % [template_sel, idx])
         desc.add_theme_color_override("font_color", _color("text_muted"))
-        desc.add_theme_font_size_override("font_size", 12)
+        desc.add_theme_font_size_override("font_size", 13)
         desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         info.add_child(desc)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(0, 24)
+        btn.custom_minimum_size = Vector2(0, 22)
         btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
-        btn.add_theme_font_size_override("font_size", 13)
+        btn.add_theme_font_size_override("font_size", 14)
         _compact_button_style(btn)
         btn.pressed.connect(_on_cmd_skill_pressed.bind(idx))
         if lvl >= int(cur.get("skill_max_level", 5)):
@@ -5639,8 +5854,8 @@ func _refresh_commanders_ui() -> void:
             (card_style as StyleBoxFlat).bg_color = Color(0.11, 0.10, 0.055, 0.88) if unlocked else Color(0.05, 0.09, 0.14, 0.75)
         card_style.content_margin_left = 8
         card_style.content_margin_right = 8
-        card_style.content_margin_top = 7
-        card_style.content_margin_bottom = 6
+        card_style.content_margin_top = 2
+        card_style.content_margin_bottom = 1
         card.add_theme_stylebox_override("panel", card_style)
         cmd_talents_grid.add_child(card)
         var col := VBoxContainer.new()
@@ -5655,7 +5870,7 @@ func _refresh_commanders_ui() -> void:
         var nm := Label.new()
         nm.text = t("cmd.talent.%d.name" % idx)
         nm.add_theme_color_override("font_color", _color("gold_400") if unlocked else _color("parchment_200"))
-        nm.add_theme_font_size_override("font_size", 13)
+        nm.add_theme_font_size_override("font_size", 15)
         nm.clip_text = true
         nm.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5668,11 +5883,11 @@ func _refresh_commanders_ui() -> void:
         desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         col.add_child(desc)
         var btn := Button.new()
-        btn.custom_minimum_size = Vector2(0, 24)
+        btn.custom_minimum_size = Vector2(0, 22)
         btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         btn.clip_text = true
         btn.focus_mode = Control.FOCUS_NONE
-        btn.add_theme_font_size_override("font_size", 13)
+        btn.add_theme_font_size_override("font_size", 14)
         _compact_button_style(btn)
         btn.pressed.connect(_on_cmd_talent_pressed.bind(idx))
         if unlocked:
@@ -6230,11 +6445,11 @@ func _build_alliance_overlay() -> void:
     title_panel.add_child(tcol)
     ally_title = Label.new()
     ally_title.add_theme_color_override("font_color", _color("gold_400"))
-    ally_title.add_theme_font_size_override("font_size", 23)
+    ally_title.add_theme_font_size_override("font_size", 26)
     tcol.add_child(ally_title)
     ally_subtitle = Label.new()
     ally_subtitle.add_theme_color_override("font_color", _color("text_muted"))
-    ally_subtitle.add_theme_font_size_override("font_size", 12)
+    ally_subtitle.add_theme_font_size_override("font_size", 14)
     tcol.add_child(ally_subtitle)
     var spacer := Control.new()
     spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6244,7 +6459,7 @@ func _build_alliance_overlay() -> void:
     cp.add_theme_stylebox_override("panel", _map_title_style())
     top_row.add_child(cp)
     ally_close_button = Button.new()
-    ally_close_button.custom_minimum_size = Vector2(72, 40)
+    ally_close_button.custom_minimum_size = Vector2(84, 42)
     ally_close_button.focus_mode = Control.FOCUS_NONE
     ally_close_button.pressed.connect(close_alliance)
     cp.add_child(ally_close_button)
@@ -6261,9 +6476,11 @@ func _build_alliance_overlay() -> void:
     body.add_theme_constant_override("separation", 14)
     body_margin.add_child(body)
 
-    var left_panel := PanelContainer.new()
-    left_panel.custom_minimum_size = Vector2(442, 0)
-    left_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    var crest_weak := KhiyarAssets.weak_for_tier(quality_tier)
+    var ally_bright := _khiyar_mode and KhiyarAssets.has_atlas_sprite("alliance_panel_bright", crest_weak) and KhiyarAssets.has_atlas_sprite("alliance_chat_frame", crest_weak)
+    # Pass 13: bright delivered plates behind the three alliance panels.
+    var left_panel := _make_ally_panel(ally_bright, "alliance_chat_frame", 0.0, 0.715, 0.58)
+    left_panel.custom_minimum_size = Vector2(452, 0)
     body.add_child(left_panel)
     var lcol := VBoxContainer.new()
     lcol.add_theme_constant_override("separation", 8)
@@ -6271,7 +6488,6 @@ func _build_alliance_overlay() -> void:
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 12)
     lcol.add_child(head)
-    var crest_weak := KhiyarAssets.weak_for_tier(quality_tier)
     if _khiyar_mode and KhiyarAssets.has_atlas_sprite("alliance_member_frame", crest_weak) and KhiyarAssets.has_atlas_sprite("alliance_flag_emblem", crest_weak):
         # Pass 12: the delivered alliance card frame with the royal flag emblem
         # seated in its opening replaces the flat crest icon.
@@ -6295,24 +6511,24 @@ func _build_alliance_overlay() -> void:
     head.add_child(hcol)
     ally_name_label = Label.new()
     ally_name_label.add_theme_color_override("font_color", _color("gold_400"))
-    ally_name_label.add_theme_font_size_override("font_size", 22)
+    ally_name_label.add_theme_font_size_override("font_size", 25)
     ally_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     hcol.add_child(ally_name_label)
     ally_tag_label = Label.new()
     ally_tag_label.add_theme_color_override("font_color", _color("turquoise_400"))
-    ally_tag_label.add_theme_font_size_override("font_size", 15)
+    ally_tag_label.add_theme_font_size_override("font_size", 17)
     hcol.add_child(ally_tag_label)
     ally_leader_label = Label.new()
     ally_leader_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    ally_leader_label.add_theme_font_size_override("font_size", 13)
+    ally_leader_label.add_theme_font_size_override("font_size", 15)
     hcol.add_child(ally_leader_label)
     ally_meta_label = Label.new()
     ally_meta_label.add_theme_color_override("font_color", _color("text_muted"))
-    ally_meta_label.add_theme_font_size_override("font_size", 12)
+    ally_meta_label.add_theme_font_size_override("font_size", 14)
     hcol.add_child(ally_meta_label)
     ally_members_title = Label.new()
     ally_members_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_members_title.add_theme_font_size_override("font_size", 15)
+    ally_members_title.add_theme_font_size_override("font_size", 18)
     lcol.add_child(ally_members_title)
     # Pass 12: the member list scrolls inside a bounded stage (same pattern as
     # the commander roster) so the hint and the create / join / leave controls
@@ -6334,7 +6550,7 @@ func _build_alliance_overlay() -> void:
     ally_members_scroll.add_child(ally_members_box)
     ally_hint = Label.new()
     ally_hint.add_theme_color_override("font_color", _color("text_muted"))
-    ally_hint.add_theme_font_size_override("font_size", 11)
+    ally_hint.add_theme_font_size_override("font_size", 13)
     ally_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     lcol.add_child(ally_hint)
     ally_create_row = HBoxContainer.new()
@@ -6366,12 +6582,11 @@ func _build_alliance_overlay() -> void:
     lcol.add_child(ally_leave_button)
 
     # Alliance management column (tech / help / territory)
-    var mid_panel := PanelContainer.new()
-    mid_panel.custom_minimum_size = Vector2(292, 0)
-    mid_panel.add_theme_stylebox_override("panel", _map_hud_style())
+    var mid_panel := _make_ally_panel(ally_bright, "alliance_chat_frame", 0.755, 1.0, 0.64)
+    mid_panel.custom_minimum_size = Vector2(318, 0)
     body.add_child(mid_panel)
     var mcol := VBoxContainer.new()
-    mcol.add_theme_constant_override("separation", 4)
+    mcol.add_theme_constant_override("separation", 3)
     mid_panel.add_child(mcol)
     var treas_row := HBoxContainer.new()
     treas_row.add_theme_constant_override("separation", 6)
@@ -6383,22 +6598,22 @@ func _build_alliance_overlay() -> void:
             treas_row.add_child(chest_icon)
     ally_treasury_label = Label.new()
     ally_treasury_label.add_theme_color_override("font_color", _color("gold_400"))
-    ally_treasury_label.add_theme_font_size_override("font_size", 13)
+    ally_treasury_label.add_theme_font_size_override("font_size", 14)
     ally_treasury_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ally_treasury_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     treas_row.add_child(ally_treasury_label)
     ally_donate_button = Button.new()
     ally_donate_button.custom_minimum_size = Vector2(0, 30)
     ally_donate_button.focus_mode = Control.FOCUS_NONE
-    ally_donate_button.add_theme_font_size_override("font_size", 12)
+    ally_donate_button.add_theme_font_size_override("font_size", 14)
     ally_donate_button.pressed.connect(_on_ally_donate_pressed)
     mcol.add_child(ally_donate_button)
     ally_tech_title = Label.new()
     ally_tech_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_tech_title.add_theme_font_size_override("font_size", 13)
+    ally_tech_title.add_theme_font_size_override("font_size", 15)
     mcol.add_child(ally_tech_title)
     ally_tech_box = VBoxContainer.new()
-    ally_tech_box.add_theme_constant_override("separation", 4)
+    ally_tech_box.add_theme_constant_override("separation", 3)
     mcol.add_child(ally_tech_box)
     for idx in 4:
         var trow := PanelContainer.new()
@@ -6412,22 +6627,22 @@ func _build_alliance_overlay() -> void:
         var tl := Label.new()
         tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         tl.add_theme_color_override("font_color", _color("parchment_200"))
-        tl.add_theme_font_size_override("font_size", 12)
+        tl.add_theme_font_size_override("font_size", 14)
         th.add_child(tl)
         var tbtn := Button.new()
-        tbtn.custom_minimum_size = Vector2(96, 26)
+        tbtn.custom_minimum_size = Vector2(104, 25)
         tbtn.focus_mode = Control.FOCUS_NONE
-        tbtn.add_theme_font_size_override("font_size", 10)
+        tbtn.add_theme_font_size_override("font_size", 12)
         tbtn.pressed.connect(_on_ally_tech_pressed.bind(idx))
         th.add_child(tbtn)
         ally_tech_labels.append(tl)
         ally_tech_buttons.append(tbtn)
     ally_help_title = Label.new()
     ally_help_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_help_title.add_theme_font_size_override("font_size", 13)
+    ally_help_title.add_theme_font_size_override("font_size", 15)
     mcol.add_child(ally_help_title)
     ally_help_box = VBoxContainer.new()
-    ally_help_box.add_theme_constant_override("separation", 4)
+    ally_help_box.add_theme_constant_override("separation", 3)
     mcol.add_child(ally_help_box)
     # Pass 12: the delivered territory scroll sits beside the flags / realm-law
     # block so the territory section reads as a real parchment map panel.
@@ -6435,7 +6650,7 @@ func _build_alliance_overlay() -> void:
     terr_row.add_theme_constant_override("separation", 6)
     mcol.add_child(terr_row)
     if _khiyar_mode:
-        var tmap_icon := _khiyar_icon("alliance_territory_map", 46.0)
+        var tmap_icon := _khiyar_icon("alliance_territory_map", 42.0)
         if tmap_icon != null:
             tmap_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
             terr_row.add_child(tmap_icon)
@@ -6445,23 +6660,23 @@ func _build_alliance_overlay() -> void:
     terr_row.add_child(terr_col)
     ally_flag_title = Label.new()
     ally_flag_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_flag_title.add_theme_font_size_override("font_size", 13)
+    ally_flag_title.add_theme_font_size_override("font_size", 16)
     terr_col.add_child(ally_flag_title)
     ally_flag_label = Label.new()
     ally_flag_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    ally_flag_label.add_theme_font_size_override("font_size", 12)
+    ally_flag_label.add_theme_font_size_override("font_size", 14)
     ally_flag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     terr_col.add_child(ally_flag_label)
     ally_law_label = Label.new()
     ally_law_label.name = "AllyLawLabel"
     ally_law_label.add_theme_color_override("font_color", _color("gold_500"))
-    ally_law_label.add_theme_font_size_override("font_size", 10)
+    ally_law_label.add_theme_font_size_override("font_size", 12)
     ally_law_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     terr_col.add_child(ally_law_label)
     # Pass 12: diplomacy block with the delivered handshake shield.
     ally_diplo_title = Label.new()
     ally_diplo_title.add_theme_color_override("font_color", _color("gold_500"))
-    ally_diplo_title.add_theme_font_size_override("font_size", 13)
+    ally_diplo_title.add_theme_font_size_override("font_size", 15)
     mcol.add_child(ally_diplo_title)
     var diplo_row := HBoxContainer.new()
     diplo_row.add_theme_constant_override("separation", 6)
@@ -6474,19 +6689,18 @@ func _build_alliance_overlay() -> void:
     ally_diplo_label = Label.new()
     ally_diplo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ally_diplo_label.add_theme_color_override("font_color", _color("sandstone_400"))
-    ally_diplo_label.add_theme_font_size_override("font_size", 11)
+    ally_diplo_label.add_theme_font_size_override("font_size", 13)
     ally_diplo_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     diplo_row.add_child(ally_diplo_label)
     ally_flag_button = Button.new()
     ally_flag_button.custom_minimum_size = Vector2(0, 32)
     ally_flag_button.focus_mode = Control.FOCUS_NONE
-    ally_flag_button.add_theme_font_size_override("font_size", 12)
+    ally_flag_button.add_theme_font_size_override("font_size", 14)
     ally_flag_button.pressed.connect(_on_ally_flag_pressed)
     mcol.add_child(ally_flag_button)
 
-    var right_panel := PanelContainer.new()
+    var right_panel := _make_ally_panel(ally_bright, "alliance_panel_bright", 0.0, 0.795, 0.56)
     right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    right_panel.add_theme_stylebox_override("panel", _map_hud_style())
     body.add_child(right_panel)
     var rcol := VBoxContainer.new()
     rcol.add_theme_constant_override("separation", 8)
@@ -6495,12 +6709,12 @@ func _build_alliance_overlay() -> void:
     tabs.add_theme_constant_override("separation", 8)
     rcol.add_child(tabs)
     ally_tab_kingdom = Button.new()
-    ally_tab_kingdom.custom_minimum_size = Vector2(150, 36)
+    ally_tab_kingdom.custom_minimum_size = Vector2(160, 40)
     ally_tab_kingdom.focus_mode = Control.FOCUS_NONE
     ally_tab_kingdom.pressed.connect(_on_ally_tab.bind("kingdom"))
     tabs.add_child(ally_tab_kingdom)
     ally_tab_alliance = Button.new()
-    ally_tab_alliance.custom_minimum_size = Vector2(170, 36)
+    ally_tab_alliance.custom_minimum_size = Vector2(180, 40)
     ally_tab_alliance.focus_mode = Control.FOCUS_NONE
     ally_tab_alliance.pressed.connect(_on_ally_tab.bind("alliance"))
     tabs.add_child(ally_tab_alliance)
@@ -6517,7 +6731,20 @@ func _build_alliance_overlay() -> void:
     chat_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
     chat_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     rcol.add_child(chat_stage)
-    if _khiyar_mode:
+    if ally_bright:
+        # Pass 13: the delivered bright chat plate sits behind the messages so
+        # the chat column reads as a bright royal panel, never a dark empty box.
+        ally_chat_art = CropSprite.new()
+        ally_chat_art.name = "AllyChatBackdrop"
+        ally_chat_art.sprite = "alliance_panel_bright"
+        ally_chat_art.weak = crest_weak
+        ally_chat_art.crop_l = 0.0
+        ally_chat_art.crop_r = 0.795
+        ally_chat_art.tint = Color(1.0, 0.97, 0.90, 0.52)
+        ally_chat_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        ally_chat_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        chat_stage.add_child(ally_chat_art)
+    if _khiyar_mode and not ally_bright:
         # Pass 12: the delivered alliance hall fills the quiet chat area as a
         # large living painting, then the banner watermark sits over it, so the
         # column never reads as a dark empty box between messages.
@@ -6576,17 +6803,17 @@ func _build_alliance_overlay() -> void:
     rcol.add_child(input_row)
     ally_input = LineEdit.new()
     ally_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    ally_input.custom_minimum_size = Vector2(0, 40)
+    ally_input.custom_minimum_size = Vector2(0, 42)
     ally_input.max_length = 200
     input_row.add_child(ally_input)
     ally_send_button = Button.new()
-    ally_send_button.custom_minimum_size = Vector2(120, 40)
+    ally_send_button.custom_minimum_size = Vector2(132, 42)
     ally_send_button.focus_mode = Control.FOCUS_NONE
     ally_send_button.pressed.connect(_on_ally_send_pressed)
     input_row.add_child(ally_send_button)
     ally_status_label = Label.new()
     ally_status_label.add_theme_color_override("font_color", _color("gold_500"))
-    ally_status_label.add_theme_font_size_override("font_size", 12)
+    ally_status_label.add_theme_font_size_override("font_size", 14)
     ally_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     rcol.add_child(ally_status_label)
     _wire_button_motion(alliance_overlay)
@@ -6673,24 +6900,24 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
             nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             nl.text = _loc_text(str(m.get("name", "")))
             nl.add_theme_color_override("font_color", _color("parchment_200") if not bool(m.get("npc", false)) else _color("sandstone_400"))
-            nl.add_theme_font_size_override("font_size", 13)
+            nl.add_theme_font_size_override("font_size", 15)
             hl.add_child(nl)
             var rl := Label.new()
             rl.text = t("ally.role." + str(m.get("role", "member")))
             rl.add_theme_color_override("font_color", _color("gold_500"))
-            rl.add_theme_font_size_override("font_size", 12)
+            rl.add_theme_font_size_override("font_size", 14)
             hl.add_child(rl)
             var pl := Label.new()
             pl.text = _fmt_int(int(m.get("power", 0)))
             pl.add_theme_color_override("font_color", _color("text_muted"))
-            pl.add_theme_font_size_override("font_size", 12)
+            pl.add_theme_font_size_override("font_size", 14)
             hl.add_child(pl)
     else:
         var hint := Label.new()
         hint.text = t("ally.join_hint")
         hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         hint.add_theme_color_override("font_color", _color("text_muted"))
-        hint.add_theme_font_size_override("font_size", 12)
+        hint.add_theme_font_size_override("font_size", 14)
         ally_members_box.add_child(hint)
     ally_create_row.visible = my_id <= 0
     ally_join_button.visible = my_id <= 0
@@ -6722,7 +6949,7 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
             lock_lbl.text = t("ally.chat_need_alliance")
             lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             lock_lbl.add_theme_color_override("font_color", _color("text_muted"))
-            lock_lbl.add_theme_font_size_override("font_size", 13)
+            lock_lbl.add_theme_font_size_override("font_size", 15)
             ally_messages_box.add_child(lock_lbl)
         else:
             var start: int = maxi(0, filtered.size() - 26)
@@ -6746,18 +6973,18 @@ func _refresh_alliance_ui(force_messages: bool = false) -> void:
                 var sn := Label.new()
                 sn.text = _loc_text(str(m.get("sender_name", "")))
                 sn.add_theme_color_override("font_color", _color("gold_400") if own else _color("turquoise_400"))
-                sn.add_theme_font_size_override("font_size", 12)
+                sn.add_theme_font_size_override("font_size", 14)
                 sender_row.add_child(sn)
                 var tick_lbl := Label.new()
                 tick_lbl.text = t("ally.tick") + " " + _fmt_int(int(m.get("tick", 0)))
                 tick_lbl.add_theme_color_override("font_color", _color("stone_500"))
-                tick_lbl.add_theme_font_size_override("font_size", 10)
+                tick_lbl.add_theme_font_size_override("font_size", 12)
                 sender_row.add_child(tick_lbl)
                 var tl := Label.new()
                 tl.text = _loc_text(str(m.get("text", "")))
                 tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 tl.add_theme_color_override("font_color", _color("parchment_200"))
-                tl.add_theme_font_size_override("font_size", 13)
+                tl.add_theme_font_size_override("font_size", 15)
                 mc.add_child(tl)
         _apply_direction(ally_messages_box)
         call_deferred("_scroll_ally_bottom")
@@ -6803,13 +7030,13 @@ func _refresh_ally_management() -> void:
         hint.text = t("ally.join_hint")
         hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         hint.add_theme_color_override("font_color", _color("text_muted"))
-        hint.add_theme_font_size_override("font_size", 11)
+        hint.add_theme_font_size_override("font_size", 13)
         ally_help_box.add_child(hint)
     elif reqs.is_empty():
         var empty_lbl := Label.new()
         empty_lbl.text = t("ally.help_empty")
         empty_lbl.add_theme_color_override("font_color", _color("text_muted"))
-        empty_lbl.add_theme_font_size_override("font_size", 11)
+        empty_lbl.add_theme_font_size_override("font_size", 13)
         ally_help_box.add_child(empty_lbl)
     else:
         for req in reqs:
@@ -6824,7 +7051,7 @@ func _refresh_ally_management() -> void:
             var rl := Label.new()
             rl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             rl.add_theme_color_override("font_color", _color("parchment_200"))
-            rl.add_theme_font_size_override("font_size", 11)
+            rl.add_theme_font_size_override("font_size", 13)
             # Pass 12: a single clipped line — an auto-wrapping label reports a
             # huge minimum height at unknown width and pushes the column past
             # the bottom of the screen.
@@ -6841,9 +7068,9 @@ func _refresh_ally_management() -> void:
             var rid := int(req.get("id", 0))
             var own_req := int(req.get("player_id", 0)) == pid
             var hb := Button.new()
-            hb.custom_minimum_size = Vector2(72, 28)
+            hb.custom_minimum_size = Vector2(80, 26)
             hb.focus_mode = Control.FOCUS_NONE
-            hb.add_theme_font_size_override("font_size", 10)
+            hb.add_theme_font_size_override("font_size", 12)
             hb.text = t("ally.help_btn")
             hb.disabled = own_req or _gate_token == ""
             hb.pressed.connect(_on_ally_help_pressed.bind(rid))
@@ -8249,6 +8476,18 @@ func _paint_buttons() -> void:
     var pn := _texture_style("res://assets/theme/button_crimson.png", 22, 20, 13)
     var ph := _texture_style("res://assets/theme/button_crimson_hover.png", 22, 20, 13)
     var pp := _texture_style("res://assets/theme/button_crimson_pressed.png", 22, 20, 13)
+    # Pass 13: Khiyar's delivered simple menu button replaces the old frame.
+    var khi_btn := _khiyar_region_style("menu_button_simple", 0.095, 0.810, 0.276, 0.688, 60, 60, 50, 50, 40, 8)
+    if khi_btn != null:
+        pn = khi_btn
+        var kh := khi_btn.duplicate() as StyleBoxTexture
+        kh.modulate_color = Color(1.14, 1.09, 1.0)
+        ph = kh
+        var kp := khi_btn.duplicate() as StyleBoxTexture
+        kp.modulate_color = Color(0.84, 0.80, 0.76)
+        pp = kp
+        enter_button.add_theme_constant_override("outline_size", 4)
+        enter_button.add_theme_color_override("font_outline_color", Color(0.10, 0.02, 0.02, 0.88))
     enter_button.add_theme_stylebox_override("normal", pn)
     enter_button.add_theme_stylebox_override("hover", ph)
     enter_button.add_theme_stylebox_override("pressed", pp)

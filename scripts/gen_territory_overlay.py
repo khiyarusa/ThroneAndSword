@@ -598,13 +598,79 @@ def main():
                 t += spacing
             acc = t - seg
 
-    # Pass 12: the pass-10 dotted bead frontier is retired — the continuous
-    # `border_*_continuous` walls (anchored below) replace it, so the overlay
-    # carries only the heraldic ground tint (no baked beads).
-    out_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
+    # Pass 13: the giant pass-12 walls are retired. Khiyar's thin ground-level
+    # border strips are baked ONTO the ground overlay (sheared to the 2:1 iso
+    # slope so the flag poles stay upright) — a flat Rise-of-Kingdoms style
+    # territory line lying on the terrain, never a wall. Red line = Lions,
+    # blue line = Eagles, gold dotted line = the three smaller realms.
+    base_img = Image.fromarray(np.clip(border_arr * 255.0, 0, 255).astype(np.uint8), "RGBA")
+    thin_for = {"Lions": "border_red_thin", "Eagles": "border_blue_thin"}
+    THIN_CHUNK = 2.4  # tiles per delivered thin strip
+    thin_imgs: dict = {}
+    thin_fracs: dict = {}
+    for nm in ("border_red_thin", "border_blue_thin", "border_gold_dotted_thin"):
+        fp = KHIYAR / f"{nm}.png"
+        if not fp.exists():
+            continue
+        im = Image.open(fp).convert("RGBA")
+        thin_imgs[nm] = im
+        arr = np.asarray(im, dtype=np.float32) / 255.0
+        cov = arr[..., 3].mean(axis=1)
+        lo = len(cov) // 3
+        band = cov[lo:]
+        if band.size and band.max() > 0.02:
+            rows = np.where(band >= 0.3 * band.max())[0] + lo
+            thin_fracs[nm] = float(rows.mean()) / float(im.height)
+        else:
+            thin_fracs[nm] = 0.8
+    thin_layer = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
 
-    # Heraldic plaque anchors: one border_alliance_plaque per alliance at its
-    # strongest city (the realm's capital).
+    def paste_alpha(dst: Image.Image, src: Image.Image, x: int, y: int) -> None:
+        x0 = max(0, x)
+        y0 = max(0, y)
+        x1 = min(dst.width, x + src.width)
+        y1 = min(dst.height, y + src.height)
+        if x1 <= x0 or y1 <= y0:
+            return
+        sub = dst.crop((x0, y0, x1, y1))
+        piece = src.crop((x0 - x, y0 - y, x1 - x, y1 - y))
+        dst.paste(Image.alpha_composite(sub, piece), (x0, y0))
+
+    for axis, aid, a0, a1, line in runs:
+        length = float(a1 - a0)
+        if length < 0.45:
+            continue
+        aname = alliance_names[aid]
+        nm = thin_for.get(aname, "border_gold_dotted_thin")
+        if nm not in thin_imgs:
+            nm = "border_gold_dotted_thin"
+        if nm not in thin_imgs:
+            continue
+        sprite = thin_imgs[nm]
+        n = max(1, int(round(length / THIN_CHUNK)))
+        step = length / float(n)
+        for ci in range(n):
+            t0 = a0 + ci * step
+            t1 = t0 + step
+            ga = (t0, float(line)) if axis == 0 else (float(line), t0)
+            gb = (t1, float(line)) if axis == 0 else (float(line), t1)
+            pa = tile_to_overlay(*ga)
+            pb = tile_to_overlay(*gb)
+            slope = 0.5 if axis == 0 else -0.5
+            px_left = min(pa[0], pb[0])
+            py_left = pa[1] if pa[0] <= pb[0] else pb[1]
+            w_px = max(4, int(round(abs(pb[0] - pa[0]) + 1.0)))
+            h_px = max(2, int(round(sprite.height * (w_px / float(sprite.width)))))
+            scaled = sprite.resize((w_px, h_px), Image.LANCZOS)
+            strip_h = h_px + int(math.ceil(abs(slope) * w_px)) + 1
+            sheared = scaled.transform((w_px, strip_h), Image.AFFINE,
+                                       (1.0, 0.0, 0.0, -slope, 1.0, 0.0), resample=Image.BICUBIC)
+            py = int(round(py_left - thin_fracs[nm] * h_px))
+            paste_alpha(thin_layer, sheared, int(round(px_left)), py)
+    out_img = Image.alpha_composite(base_img, thin_layer)
+
+    # Capital plaque: one small alliance_plaque_small per realm at its strongest
+    # city (the realm's capital) over the subtle red/blue ground seal.
     borders = []
     for aname in alliance_names:
         best_city = None
@@ -616,74 +682,16 @@ def main():
             if tag == aname and (best_city is None or int(feat.get("level", 1)) > int(best_city.get("level", 1))):
                 best_city = feat
         if best_city is not None:
-            borders.append({"alliance": aname, "sprite": "border_alliance_plaque",
+            borders.append({"alliance": aname, "sprite": "alliance_plaque_small",
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 1.35,
                             "flip": False})
-            # pass 10: dotted loop around the realm capital; pass 11: the two
-            # great realms wear Khiyar's delivered alliance_border_red / _blue
-            # territory seal on the ground (subtle boundary, like the reference).
             seal = {"Lions": "alliance_border_red", "Eagles": "alliance_border_blue"}.get(aname, "border_dotted_gold_loop")
             borders.append({"alliance": aname, "sprite": seal,
                             "x": float(best_city["x"]) + 0.5, "y": float(best_city["y"]) + 0.5,
                             "flip": False})
 
-    # Pass 10: flags only along the frontier (no torches / carpet arcs / fences
-    # so the subtly dotted gold line stays the star of the border).
-    PIECE_CYCLE = ["border_flags_row"]
-    CHUNK = 20.0
-    piece_i = 0
-    for axis, aid, a0, a1, line in runs:
-        length = float(a1 - a0)
-        if length < 1.5:
-            continue
-        n_chunks = max(1, int(round(length / CHUNK)))
-        step = length / float(n_chunks)
-        for ci in range(n_chunks):
-            mid = a0 + (ci + 0.5) * step
-            spr = PIECE_CYCLE[piece_i % len(PIECE_CYCLE)]
-            piece_i += 1
-            if axis == 0:
-                gx, gy = mid, float(line)
-            else:
-                gx, gy = float(line), mid
-            borders.append({"sprite": spr, "alliance": alliance_names[aid],
-                            "x": gx, "y": gy, "flip": False})
-
-    # Pass 10: the noisy tile frontier splits into many short runs, so thin the
-    # frontier flags down to markers spaced ~5 tiles apart along the realm line.
-    thinned_flags: list = []
-    for b in borders:
-        if b["sprite"] != "border_flags_row":
-            continue
-        if any(abs(b["x"] - o["x"]) + abs(b["y"] - o["y"]) < 5.0 for o in thinned_flags):
-            continue
-        thinned_flags.append(b)
-    borders = [b for b in borders if b["sprite"] != "border_flags_row"] + thinned_flags
-
-    # --- Pass 12: continuous alliance borders from the delivered pass-12 pack.
-    # Every frontier run is lined with Khiyar's `border_red_continuous` /
-    # `border_blue_continuous` isometric wall pieces (one anchor per ~1.45
-    # tiles) so the realm edge reads as ONE continuous royal wall instead of
-    # pass 10's dotted beads.
-    continuous_sprite = {"Lions": "border_red_continuous", "Eagles": "border_blue_continuous"}
-    for axis, aid, a0, a1, line in runs:
-        length = float(a1 - a0)
-        if length < 0.6:
-            continue
-        aname = alliance_names[aid]
-        spr = continuous_sprite.get(aname, "border_red_continuous")
-        # The two great realms build a dense continuous wall; the smaller realms
-        # keep a lighter picket so the royal red/blue lines stay the map's read.
-        step_tiles = 1.45 if aname in continuous_sprite else 2.6
-        n = max(1, int(round(length / step_tiles)))
-        for ci in range(n):
-            mid = a0 + (ci + 0.5) * (length / float(n))
-            gx, gy = (mid, float(line)) if axis == 0 else (float(line), mid)
-            borders.append({"sprite": spr, "alliance": aname,
-                            "x": gx, "y": gy, "flip": axis == 1})
-
-    # Carved realm stones at frontier corners (both an iso-x and iso-y run turn
-    # there), thinned so they stay spread along the whole frontier.
+    # Frontier turns: the delivered thin corner caps the line where the realm
+    # edge bends (iso-x and iso-y runs meet).
     corner_flags: dict = {}
     for axis, aid, a0, a1, line in runs:
         pts = [(a0, line), (a1, line)] if axis == 0 else [(line, a0), (line, a1)]
@@ -698,50 +706,32 @@ def main():
         step = len(items) / float(cap)
         return [items[int(i * step)] for i in range(cap)]
 
-    # Pass 12: `border_*_corner` caps the continuous wall at every real turn.
-    for (tx, ty) in thin(turn_corners, 8):
+    thin_corner = {"Lions": "border_red_thin_corner", "Eagles": "border_blue_thin_corner"}
+    for (tx, ty) in thin(turn_corners, 10):
         oid = int(owner_tile[int(ty), int(tx)]) if (0 <= tx < W and 0 <= ty < H) else -1
         aname = alliance_names[oid] if oid >= 0 else "Lions"
-        borders.append({"sprite": continuous_sprite.get(aname, "border_red_continuous").replace("continuous", "corner"),
-                        "alliance": aname, "x": float(tx), "y": float(ty), "flip": False})
+        spr = thin_corner.get(aname)
+        if spr and (KHIYAR / f"{spr}.png").exists():
+            borders.append({"sprite": spr, "alliance": aname,
+                            "x": float(tx), "y": float(ty), "flip": False})
 
-    # Pass 12 frontier set pieces: watchtowers / torches / stone emblems spaced
-    # along the frontier line so the border reads alive at a glance.
-    deco_cycle = ["border_watchtower", "border_torches", "border_stone_emblem"]
-    deco_i = 0
-    for axis, aid, a0, a1, line in runs:
-        length = float(a1 - a0)
-        if length < 2.4:
-            continue
-        aname = alliance_names[aid]
-        n = max(1, int(round(length / 6.5)))
-        for ci in range(n):
-            mid = a0 + (ci + 0.5) * (length / float(n))
-            gx, gy = (mid, float(line)) if axis == 0 else (float(line), mid)
-            borders.append({"sprite": deco_cycle[deco_i % len(deco_cycle)], "alliance": aname,
-                            "x": gx, "y": gy, "flip": axis == 1})
-            deco_i += 1
-
-    # Gates where a road crosses a frontier (at most two per alliance).
-    gate_done: dict = {}
-    for axis, aid, a0, a1, line in runs:
-        if gate_done.get(aid, 0) >= 2 or (a1 - a0) < 3:
-            continue
-        hit = False
-        for t in range(a0, a1):
-            if axis == 0:
-                hit = hit or ((t, line - 1) in roads) or ((t, line) in roads)
-            else:
-                hit = hit or ((line - 1, t) in roads) or ((line, t) in roads)
-        if not hit:
-            continue
-        mx = 0.5 * (a0 + a1)
-        gx, gy = (mx, float(line)) if axis == 0 else (float(line), mx)
-        # skip gates almost on top of an existing piece
-        if any(abs(float(b["x"]) - gx) + abs(float(b["y"]) - gy) < 0.9 and b["sprite"] != "border_alliance_plaque" for b in borders):
-            continue
-        borders.append({"sprite": "border_gate_flag", "x": gx, "y": gy, "flip": False})
-        gate_done[aid] = gate_done.get(aid, 0) + 1
+    # Small frontier set pieces: the delivered tiny stones and tiny torches
+    # spaced along the line so the thin border reads alive at a glance.
+    tiny_cycle = [n for n in ("border_stone_tiny", "border_torch_tiny") if (KHIYAR / f"{n}.png").exists()]
+    if tiny_cycle:
+        deco_i = 0
+        for axis, aid, a0, a1, line in runs:
+            length = float(a1 - a0)
+            if length < 3.0:
+                continue
+            aname = alliance_names[aid]
+            n = max(1, int(round(length / 7.5)))
+            for ci in range(n):
+                mid = a0 + (ci + 0.5) * (length / float(n))
+                gx, gy = (mid, float(line)) if axis == 0 else (float(line), mid)
+                borders.append({"sprite": tiny_cycle[deco_i % len(tiny_cycle)], "alliance": aname,
+                                "x": gx, "y": gy, "flip": False})
+                deco_i += 1
 
     out_img.save(OUT, optimize=True)
     META.write_text(json.dumps({

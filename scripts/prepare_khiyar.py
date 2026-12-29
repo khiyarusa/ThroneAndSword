@@ -157,6 +157,22 @@ ATLAS_WEAK_ONLY = [
     "alliance_rank_badge", "alliance_chest", "alliance_territory_map",
     "diplomacy_shield", "alliance_festival_banner",
     "menu_bg_calm", "menu_corner_gold",
+    # pass 13 pack (AGENT-SIGNAL v14, commits c64f25c + efa9cac): thin flat
+    # ground-level alliance borders, ordered march column + bright army flags,
+    # small attached HP bars, living outside-city ring, clean commander card,
+    # bright alliance panel + chat frame, calm menu without fire.
+    "border_red_thin", "border_blue_thin", "border_red_thin_corner",
+    "border_blue_thin_corner", "border_gold_dotted_thin", "alliance_plaque_small",
+    "border_stone_tiny", "border_torch_tiny",
+    "march_column_ordered", "commander_front_column",
+    "hp_bar_small_green", "hp_bar_small_red", "commander_marker_bright",
+    "selection_ring_small", "army_flag_crimson", "army_flag_turquoise",
+    "city_plate_tiny2", "wheat_farm_farmer", "dirt_road_caravan",
+    "village_outside", "watermill_river", "orchard_trees",
+    "market_outside_gate", "stone_bridge_river", "watch_hill_flag",
+    "commander_card_clean", "portrait_frame_clean", "progress_bar_thin",
+    "alliance_chat_frame", "alliance_panel_bright",
+    "menu_bg_no_fire", "menu_button_simple",
 ]
 
 ATLAS_NAMES = [
@@ -215,24 +231,24 @@ GROUND_SCALE = 0.75  # image px per iso px -> 2304x1152
 # ground inside the outer wall line (mirrored in client/scripts/city_view.gd
 # `districts`), so every district is connected by streets/plazas.
 CITY_DISTRICTS = [
-    ("academy", 4.30, 3.75, 0.44),
-    ("library", 6.20, 3.20, 0.44),
-    ("forge", 8.65, 3.75, 0.44),
-    ("archer_tower", 8.75, 5.55, 0.42),
-    ("alliance_hall", 7.45, 8.05, 0.46),
-    ("horse_farm", 4.95, 8.65, 0.46),
-    ("moat_wall", 8.35, 8.85, 0.44),
-    ("stable", 2.30, 6.55, 0.44),
-    ("treasury", 4.15, 6.15, 0.42),
-    ("bathhouse", 3.55, 9.15, 0.42),
-    ("harbor", 2.05, 9.05, 0.42),
-    ("mint", 5.15, 6.75, 0.42),
+    ("academy", 4.30, 3.75, 0.52),
+    ("library", 6.20, 3.20, 0.52),
+    ("forge", 8.65, 3.75, 0.52),
+    ("archer_tower", 8.75, 5.55, 0.50),
+    ("alliance_hall", 7.45, 8.05, 0.54),
+    ("horse_farm", 4.95, 8.65, 0.54),
+    ("moat_wall", 8.35, 8.85, 0.52),
+    ("stable", 2.30, 6.55, 0.52),
+    ("treasury", 4.15, 6.15, 0.50),
+    ("bathhouse", 3.55, 9.15, 0.50),
+    ("harbor", 2.05, 9.05, 0.50),
+    ("mint", 5.15, 6.75, 0.50),
     # pass 09 dense fill pieces (housing rows, busy market, central crowd square)
-    ("fill_houses_a", 3.05, 2.05, 0.40),
-    ("fill_houses_b", 6.95, 2.10, 0.40),
-    ("fill_houses_c", 4.45, 9.20, 0.38),
-    ("fill_market", 4.85, 7.55, 0.44),
-    ("fill_square", 5.60, 6.75, 0.54),
+    ("fill_houses_a", 3.05, 2.05, 0.47),
+    ("fill_houses_b", 6.95, 2.10, 0.47),
+    ("fill_houses_c", 4.45, 9.20, 0.45),
+    ("fill_market", 4.85, 7.55, 0.52),
+    ("fill_square", 5.60, 6.75, 0.58),
 ]
 CITY_CENTER = (5.6, 5.6)
 CITY_WALL_Q = 4.0  # rounded-square radius of the wall line (cells), pass 08 compact walled city

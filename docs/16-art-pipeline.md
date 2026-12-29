@@ -828,3 +828,64 @@ weak atlas; no repaint, no agent-made art).
   system yet); `alliance_territory_map` / `alliance_chest` / `alliance_festival_banner` are UI
   art over real snapshot data; territory law enforcement itself is pass-11's existing rule
   (bonus inside, no outside attacks, no outsider flags).
+
+## Pass 13 — thin ground borders, readable battle/march, larger city + living outside, clean commander/alliance/menu (AGENT-SIGNAL v14, 32 assets)
+
+All 32 delivered pass-13 PNGs (pack commits `c64f25c`, `efa9cac`, `79c5293`, `01c728c`,
+`8704bcf`; working tree now holds 406 pack PNGs, the 32 `.b64` transfer files removed) are
+integrated as-is through `prepare_khiyar.py` (§ weak atlas 2048x10432 / 344 sprites; no
+repaint, no agent-made art).
+
+- **Alliance border — thin flat ground lines (`gen_territory_overlay.py`, `world_map_view.gd`)**:
+  the pass-12 continuous walls/fence and giant plaque are retired. Every real frontier run is
+  baked from the delivered thin strips `border_red_thin` (Lions) / `border_blue_thin` (Eagles) /
+  `border_gold_dotted_thin` (other realms) in 2.4-tile chunks lying on the ground, with
+  `border_red_thin_corner` / `border_blue_thin_corner` turn caps, `alliance_plaque_small`
+  capital seals, and small `border_stone_tiny` (26) / `border_torch_tiny` (25) props along the
+  line; **nothing reads as a wall, the city beside the border stays visible**.
+- **Battle (`world_map_view.gd`)**: `hp_bar_small_green` / `hp_bar_small_red` (cropped pill
+  fill + dark mask, 88-116 px wide) sit attached right above each army's own drawn top rank
+  (`atk_top_y` / `def_top_y` tracked from the real sprite bounds, never a detached bar at the
+  frame top; numeric `159 / 165`, `71 / 85` above each bar). Royal vanguard leads with the
+  delivered `commander_marker_bright` (156·bu, mirrored) + `selection_ring_small`, the warband
+  with its chief; dense facing ranks read by type (`column_cavalry/archers/infantry_ordered`,
+  `squad_siege`, squads), tall `army_flag_crimson` / `army_flag_turquoise` flank the lines,
+  round caption/skill pips sit in the gap between the two bars.
+- **March (`world_map_view.gd`)**: `_khiyar_march_blocks` / `khiyar_march_rear` /
+  `_draw_khiyar_march_ordered` build an ordered column: `commander_front_column` leads (large
+  commander in front, guards behind), 1-3 `march_column_ordered` bodies form the dense column,
+  then one ordered block per arm (`column_cavalry/archers/infantry_ordered`) trails by type,
+  with the army flag beside the head (`army_flag_crimson` / `army_flag_turquoise`), light dust
+  (`fx_march_dust_light`) and a ground cover rect so the column is fully visible on open ground
+  (camera framing uses `khiyar_march_rear`).
+- **City (`city_view.gd`)**: bigger, denser buildings (keep 0.74→0.86, farm 0.58→0.68,
+  lumber/quarry/gold_mine/barracks 0.56→0.66, market/hospital/temple/warehouse 0.46-0.50 →
+  0.54-0.58, districts 0.42-0.46 → 0.50-0.54, fill pieces 0.38-0.54 → 0.45-0.58); clean labels
+  from `city_plate_tiny2` (left 65% plaque, rows 0.309..0.578) instead of the old plate;
+  countryside ringed with the delivered living-outside vignettes: `wheat_farm_farmer` ×2,
+  `dirt_road_caravan` ×2, `village_outside` ×2, `watermill_river` ×2, `orchard_trees` ×2,
+  `market_outside_gate` ×2, `stone_bridge_river`, `watch_hill_flag` ×3 (16 placements).
+- **Commander screen (`main_menu.gd`)**: `CmdHeroArt` prefers `commander_card_clean` (clean
+  gold card, body 81.6%, warm tint) behind the hero column, `portrait_frame_clean` (body
+  `Rect2(0.125, 0.195, 0.741, 0.639)`, frame 236x302) frames the portrait, and
+  `progress_bar_thin` (aspect-fit 440:69, dark mask over the fill) draws the XP bar full width
+  of its spacer; detail panel compressed (pad_v 2, title 16, talent paddings 2/1, buttons 22,
+  icons 22, equip rows sep 2) so all three equipment rows and the whole card fit 1280x720 with
+  large readable text.
+- **Alliance panel (`main_menu.gd`)**: `_make_ally_panel` + new `BrightPanel` draw the
+  delivered bright plates (`alliance_chat_frame` left 0..0.715 / mid 0.755..1.0,
+  `alliance_panel_bright` right 0..0.795); the chat stage backs its messages with the bright
+  `alliance_panel_bright` crop (`CropSprite`, breathing alpha) instead of the dark hall. Fonts
+  raised across title/subtitle/member/role/power/tech/help/diplomacy/chat rows, management
+  column compressed to fit 720p, every section (members, ranks, help, tech, territory,
+  diplomacy, chat) present on one screen.
+- **Menu (`main_menu.gd`)**: `MenuCalmArt` prefers `menu_bg_no_fire` (band rows 0.252..0.982,
+  plate `min(w*0.54, 690)` x up to `h-150` centred, dark backing + warm breathing plate) and
+  hides the pass-11 corner torches; the entry button is the delivered `menu_button_simple`
+  9-slice (`_khiyar_region_style` crop 0.095..0.810 / 0.276..0.688, 400x78, hover/pressed
+  tint, bold outline) on a 470x94 holder. Settings keeps the gold corners + `royal_living`
+  shader. Continuous motion on every screen incl. the new `CropSprite` pulse; original
+  music/sound unchanged from pass 11 (`docs/audio-evidence-pass-11.md`).
+- **Honest partials**: systems parity is unchanged this pass — see the Pass 13 parity
+  checklist in `PROGRESS.md` for what stays partial (diplomacy server treaties, equipment
+  sets/talent depth, rally window, one interactive home city, etc.).

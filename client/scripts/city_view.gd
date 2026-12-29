@@ -640,17 +640,17 @@ func _build_khiyar_layout() -> void:
     # Interactive authoritative buildings first (compact anchors inside walls).
     # Pass 09: larger buildings spread across the whole walled interior so the
     # city reads as ONE dense royal city (no tiny blocks on empty dirt).
-    _add_obj("keep", "keep", "khiyar", 5.60, 4.55, 0.74, true, true)
-    _add_obj("farm", "farm", "khiyar", 2.35, 4.85, 0.58, true, true)
-    _add_obj("lumber_mill", "lumber", "khiyar", 4.15, 2.40, 0.56, true, true)
-    _add_obj("quarry", "quarry", "khiyar", 8.55, 7.55, 0.56, true, true)
-    _add_obj("gold_mine", "gold_mine", "khiyar", 2.95, 7.55, 0.56, true, true)
-    _add_obj("barracks", "barracks", "khiyar", 7.95, 4.65, 0.56, true, true)
+    _add_obj("keep", "keep", "khiyar", 5.60, 4.55, 0.86, true, true)
+    _add_obj("farm", "farm", "khiyar", 2.35, 4.85, 0.68, true, true)
+    _add_obj("lumber_mill", "lumber", "khiyar", 4.15, 2.40, 0.66, true, true)
+    _add_obj("quarry", "quarry", "khiyar", 8.55, 7.55, 0.66, true, true)
+    _add_obj("gold_mine", "gold_mine", "khiyar", 2.95, 7.55, 0.66, true, true)
+    _add_obj("barracks", "barracks", "khiyar", 7.95, 4.65, 0.66, true, true)
     # Royal quarter: temple, warehouse, market, hospital inside the walls.
-    _add_obj("market", "market", "khiyar", 2.55, 8.35, 0.48, false, false)
-    _add_obj("hospital", "hospital", "khiyar", 6.30, 7.75, 0.46, false, false)
-    _add_obj("temple", "temple", "khiyar", 7.70, 2.55, 0.50, false, false)
-    _add_obj("warehouse", "warehouse", "khiyar", 2.55, 3.05, 0.46, false, false)
+    _add_obj("market", "market", "khiyar", 2.55, 8.35, 0.56, false, false)
+    _add_obj("hospital", "hospital", "khiyar", 6.30, 7.75, 0.54, false, false)
+    _add_obj("temple", "temple", "khiyar", 7.70, 2.55, 0.58, false, false)
+    _add_obj("warehouse", "warehouse", "khiyar", 2.55, 3.05, 0.54, false, false)
     # --- continuous wall ring (pass 08 pack): the delivered wall_* pieces are
     # assembled on a 1-tile pitch so neighbouring pieces overlap into one
     # unbroken royal curtain wall around the diamond x/y = 1.6..9.6.
@@ -693,29 +693,29 @@ func _build_khiyar_layout() -> void:
     # the paved ring around the royal core (same anchors as prepare_khiyar
     # CITY_DISTRICTS so streets/plaza pads sit under every district).
     var districts: Array = [
-        ["district_academy", "academy", 4.30, 3.75, 0.44],
-        ["district_library", "library", 6.20, 3.20, 0.44],
-        ["district_forge", "forge", 8.65, 3.75, 0.44],
-        ["district_archery", "archer_tower", 8.75, 5.55, 0.42],
-        ["district_alliance", "alliance_hall", 7.45, 8.05, 0.46],
-        ["district_horses", "horse_farm", 4.95, 8.65, 0.46],
-        ["district_moat", "moat_wall", 8.35, 8.85, 0.44],
-        ["district_stable", "stable", 2.30, 6.55, 0.44],
-        ["district_treasury", "treasury", 4.15, 6.15, 0.42],
-        ["district_bath", "bathhouse", 3.55, 9.15, 0.42],
-        ["district_harbor", "harbor", 2.05, 9.05, 0.42],
-        ["district_mint", "mint", 5.15, 6.75, 0.42],
+        ["district_academy", "academy", 4.30, 3.75, 0.52],
+        ["district_library", "library", 6.20, 3.20, 0.52],
+        ["district_forge", "forge", 8.65, 3.75, 0.52],
+        ["district_archery", "archer_tower", 8.75, 5.55, 0.50],
+        ["district_alliance", "alliance_hall", 7.45, 8.05, 0.54],
+        ["district_horses", "horse_farm", 4.95, 8.65, 0.54],
+        ["district_moat", "moat_wall", 8.35, 8.85, 0.52],
+        ["district_stable", "stable", 2.30, 6.55, 0.52],
+        ["district_treasury", "treasury", 4.15, 6.15, 0.50],
+        ["district_bath", "bathhouse", 3.55, 9.15, 0.50],
+        ["district_harbor", "harbor", 2.05, 9.05, 0.50],
+        ["district_mint", "mint", 5.15, 6.75, 0.50],
     ]
     for di in districts:
         var dobj := _add_obj(str(di[0]), str(di[1]), "khiyar", float(di[2]), float(di[3]), float(di[4]), false, false)
         dobj["district"] = true
     # Pass 09 pack: delivered dense city fill pieces (housing rows, busy market,
     # crowded central square) so every gap inside the walls reads as living city.
-    _add_obj("fill_houses_a", "dense_houses_row", "khiyar", 3.05, 2.05, 0.40, false, false)
-    _add_obj("fill_houses_b", "dense_houses_row", "khiyar", 6.95, 2.10, 0.40, false, false)
-    _add_obj("fill_houses_c", "dense_houses_row", "khiyar", 4.45, 9.20, 0.38, false, false)
-    _add_obj("fill_market", "busy_market", "khiyar", 4.85, 7.55, 0.44, false, false)
-    _add_obj("fill_square", "city_square_crowd", "khiyar", 5.60, 6.75, 0.54, false, false)
+    _add_obj("fill_houses_a", "dense_houses_row", "khiyar", 3.05, 2.05, 0.47, false, false)
+    _add_obj("fill_houses_b", "dense_houses_row", "khiyar", 6.95, 2.10, 0.47, false, false)
+    _add_obj("fill_houses_c", "dense_houses_row", "khiyar", 4.45, 9.20, 0.45, false, false)
+    _add_obj("fill_market", "busy_market", "khiyar", 4.85, 7.55, 0.52, false, false)
+    _add_obj("fill_square", "city_square_crowd", "khiyar", 5.60, 6.75, 0.58, false, false)
     # City life (delivered pass-02 sprites): fountain, statues, lamps, palms,
     # cypresses, bazaar stalls, well, crates, carts, bunting, braziers, citizens.
     # Anchors below are the pass-07 spread, pulled into the walled city (k=0.68).
@@ -872,13 +872,35 @@ func _build_khiyar_layout() -> void:
         ["life_palm_m", "palm", 12.90, 10.90, 0.24],
         ["life_palm_n", "palm", 1.40, 12.70, 0.22],
     ]
+    # Pass 13: Khiyar's delivered living-outside vignettes (wheat farm with
+    # farmer, road caravan, village, watermill on the canal, orchard, market
+    # outside the gate, stone bridge, watch hill with flag) ring the wall so the
+    # countryside outside the city is alive — no empty grass.
+    var outside_life: Array = [
+        ["life_out_wheat_w", "wheat_farm_farmer", 2.05, 11.25, 0.46],
+        ["life_out_wheat_e", "wheat_farm_farmer", 11.35, 8.60, 0.46],
+        ["life_out_caravan_s", "dirt_road_caravan", 5.75, 11.95, 0.46],
+        ["life_out_caravan_e", "dirt_road_caravan", 10.25, 10.35, 0.42],
+        ["life_out_village_ne", "village_outside", 12.10, 3.35, 0.50],
+        ["life_out_village_nw", "village_outside", 0.55, 2.70, 0.44],
+        ["life_out_watermill", "watermill_river", 0.95, 9.30, 0.48],
+        ["life_out_watermill_s", "watermill_river", 2.80, 13.05, 0.42],
+        ["life_out_orchard_e", "orchard_trees", 12.85, 6.55, 0.48],
+        ["life_out_orchard_n", "orchard_trees", 1.45, 1.55, 0.42],
+        ["life_out_market_w", "market_outside_gate", 4.15, 10.55, 0.46],
+        ["life_out_market_e", "market_outside_gate", 7.25, 10.20, 0.44],
+        ["life_out_bridge", "stone_bridge_river", 0.05, 10.20, 0.42],
+        ["life_out_watch_se", "watch_hill_flag", 12.55, 11.20, 0.50],
+        ["life_out_watch_n", "watch_hill_flag", 9.95, 1.25, 0.44],
+        ["life_out_watch_w", "watch_hill_flag", 0.05, 5.40, 0.44],
+    ]
     var life_i := 0
     for li in life_list:
         var lp := _city_pt(float(li[2]), float(li[3]), 0.84)
         var lo := _add_obj(str(li[0]), str(li[1]), "khiyar", lp.x, lp.y, float(li[4]), false, false)
         lo["phase"] = float(life_i) * 0.73
         life_i += 1
-    for li in outer_scenery + outer_green:
+    for li in outer_scenery + outer_green + outside_life:
         var op := _city_pt(float(li[2]), float(li[3]), 0.95)
         var oo := _add_obj(str(li[0]), str(li[1]), "khiyar", op.x, op.y, float(li[4]), false, false)
         oo["phase"] = float(life_i) * 0.73
@@ -1507,7 +1529,20 @@ func _draw_one_label(kind: String, center: Vector2, highlight: bool) -> void:
     # Pass 12: the delivered small name plate (`city_name_plate_tiny`, a cool
     # blue plaque with a gold frame) replaces the plain dark caption backing so
     # the name reads on a real plate; the pass-10 dark strip stays a fallback.
-    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("city_name_plate_tiny", _khiyar_weak):
+    if _khiyar_mode and KhiyarAssets.has_atlas_sprite("city_plate_tiny2", _khiyar_weak):
+        # Pass 13: `city_plate_tiny2` carries the new clean name plaque (left
+        # 65% of its sheet, rows 0.309..0.578) — thin gold frame, no overlap.
+        var ctx_l := KhiyarAssets.atlas_tex(_khiyar_weak)
+        var reg_l := KhiyarAssets.region_exact("city_plate_tiny2", _khiyar_weak)
+        if ctx_l != null and reg_l.size.x > 4.0:
+            var src_l := Rect2(reg_l.position.x, reg_l.position.y + reg_l.size.y * 0.3086, reg_l.size.x * 0.6518, reg_l.size.y * 0.2692)
+            var pw_l := rect.size.x + 24.0
+            var ph_l := pw_l * (src_l.size.y / maxf(1.0, src_l.size.x))
+            var pr_l := Rect2(rect.position.x + rect.size.x * 0.5 - pw_l * 0.5, rect.position.y + rect.size.y * 0.5 - ph_l * 0.5, pw_l, ph_l)
+            draw_texture_rect_region(ctx_l, pr_l, src_l, Color(1.0, 0.99, 0.95, 0.97))
+        else:
+            draw_rect(Rect2(rect.position.x + 1.0, rect.position.y + 2.0, rect.size.x - (17.0 if has_badge else 0.0), rect.size.y - 1.0), Color(0.03, 0.035, 0.05, 0.62 if highlight else 0.46), true)
+    elif _khiyar_mode and KhiyarAssets.has_atlas_sprite("city_name_plate_tiny", _khiyar_weak):
         var pns := KhiyarAssets.natural_size("city_name_plate_tiny", _khiyar_weak)
         var pw := rect.size.x + 14.0
         var psz := pns * (pw / maxf(1.0, pns.x))

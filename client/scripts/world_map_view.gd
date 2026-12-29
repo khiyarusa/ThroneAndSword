@@ -1858,6 +1858,92 @@ func _khiyar_unit_width(kind: String) -> float:
             return 90.0
 
 
+func _khiyar_march_blocks(troops: Dictionary) -> Array:
+    # Pass 13: Khiyar's ordered march column pieces. `commander_front_column`
+    # leads (commander in front, guards behind), `march_column_ordered` forms
+    # the dense ordered column body and one ordered block per arm trails it so
+    # the types read clearly behind the commander.
+    var out: Array = []
+    if not KhiyarAssets.has_atlas_sprite("commander_front_column", _khiyar_weak):
+        return out
+    var total := 0
+    for a in ["cavalry", "archer", "infantry", "spearmen", "siege"]:
+        total += int(troops.get(a, 0))
+    out.append(["commander_front_column", 128.0])
+    if KhiyarAssets.has_atlas_sprite("march_column_ordered", _khiyar_weak):
+        var body := clampi(1 + total / 150, 1, 3)
+        for i in body:
+            out.append(["march_column_ordered", 108.0])
+    var type_map := {"cavalry": "column_cavalry_ordered", "archer": "column_archers_ordered", "infantry": "column_infantry_ordered"}
+    for a in ["cavalry", "archer", "infantry"]:
+        if int(troops.get(a, 0)) > 0:
+            var spr := str(type_map[a])
+            if KhiyarAssets.has_atlas_sprite(spr, _khiyar_weak):
+                out.append([spr, 82.0])
+    return out
+
+
+func khiyar_march_rear(troops: Dictionary) -> float:
+    # Column length in unit space (matches _draw_khiyar_march_ordered layout) so
+    # capture framing and cover rects fit the whole ordered column.
+    var blocks := _khiyar_march_blocks(troops)
+    if blocks.is_empty():
+        return 0.0
+    var cursor := 0.0
+    var prev_w := 0.0
+    for i in blocks.size():
+        var w := float(blocks[i][1])
+        if i == 0:
+            cursor = 0.0
+        else:
+            cursor = cursor + (prev_w + w) * 0.36
+        prev_w = w
+    return cursor + prev_w * 0.5 + 24.0
+
+
+func _draw_khiyar_march_ordered(center: Vector2, dir: Vector2, side: Vector2, flip: bool, mu: float, blocks: Array, tag: String) -> void:
+    var items: Array = []
+    var cursor := 0.0
+    var prev_w := 0.0
+    for i in blocks.size():
+        var spr := str(blocks[i][0])
+        var w := float(blocks[i][1]) * mu
+        var nat := KhiyarAssets.natural_size(spr, _khiyar_weak)
+        var aspect := nat.y / maxf(1.0, nat.x)
+        var is_head := i == 0
+        if not is_head:
+            cursor += (prev_w + w) * 0.36
+        prev_w = w
+        var base := center - dir * cursor + side * (sin(float(i) * 1.3) * 2.5 * mu)
+        var bob := absf(sin(elapsed * 8.0 + float(i) * 0.8)) * (2.4 if is_head else 1.6) * mu
+        items.append({"y": base.y, "base": base, "spr": spr, "w": w, "h": w * aspect, "bob": bob, "head": is_head})
+    var rear := cursor + prev_w * 0.5
+    # tall bright army flag beside the column head (crimson Lions / turquoise Eagles)
+    var flag_spr := "army_flag_turquoise" if tag == "Eagles" else "army_flag_crimson"
+    if not KhiyarAssets.has_atlas_sprite(flag_spr, _khiyar_weak):
+        flag_spr = "army_banner_crimson"
+    var head_w := float(blocks[0][1]) * mu
+    var flag_base := center - dir * (head_w * 0.22) + side * (-head_w * 0.62) + Vector2(0.0, 2.0 * mu)
+    items.append({"y": flag_base.y + 1.0, "base": flag_base, "spr": flag_spr, "w": 50.0 * mu, "h": 100.0 * mu, "bob": 0.0, "head": false})
+    # cover rect around the whole column so nearby plates/plates recede
+    var reach := (rear + 150.0) * mu
+    _cover_rects.append(Rect2(center.x - reach, center.y - reach, reach * 2.0, reach * 2.0))
+    # light trampled trail under the column (never a dark blob) + rolling dust behind
+    KhiyarAssets.draw_sprite(self, "fx_march_dust_light", center - dir * (rear * 0.42 * mu) + Vector2(0.0, 8.0 * mu), (rear * 1.5 + 130.0) * mu, _khiyar_weak, false, Color(1.0, 0.95, 0.84, 0.22), Vector2(0.5, 0.5))
+    for i in 5:
+        var ph := fposmod(elapsed * 1.15 + float(i) * 0.21, 1.0)
+        var dpos := center - dir * ((rear + 8.0 + ph * 52.0) * mu) + side * sin(float(i) * 2.1 + elapsed * 1.6) * 15.0 * mu
+        KhiyarAssets.draw_sprite(self, "fx_march_dust_light", dpos + Vector2(0, 4.0 * mu), (36.0 + ph * 26.0) * mu, _khiyar_weak, false, Color(1.0, 0.96, 0.86, (1.0 - ph) * 0.28), Vector2(0.5, 0.5))
+    items.sort_custom(func(a, b2): return float(a["y"]) < float(b2["y"]))
+    var cpl := 0.5 + 0.5 * sin(elapsed * 4.0)
+    for it in items:
+        var base2: Vector2 = it["base"]
+        if bool(it["head"]):
+            _bsp("glow", base2 + Vector2(0.0, -30.0 * mu), 118.0 * mu, Color(1.0, 0.84, 0.44, 0.15 + cpl * 0.07))
+        var flutter := 1.0 + (0.045 * sin(elapsed * 4.2 + base2.x * 0.03) if str(it["spr"]).begins_with("army_flag") else 0.0)
+        KhiyarAssets.draw_sprite(self, str(it["spr"]), base2 + Vector2(0.0, 8.0 * mu - float(it["bob"])), float(it["w"]) * flutter, _khiyar_weak, flip, Color(1.04, 1.02, 0.98, 1.0) if not str(it["spr"]).begins_with("army_flag") else Color(1.0, 0.99, 0.95, 0.98), Vector2(0.5, 1.0))
+
+
 func _draw_khiyar_marches(vp: Vector2) -> void:
     # Pass 09 march column: large solid mounted commander at the head, ordered
     # squad-block ranks of each arm directly behind him (cavalry, archers,
@@ -1896,6 +1982,13 @@ func _draw_khiyar_marches(vp: Vector2) -> void:
         var mu := clampf(zoom, 1.0, 1.40)
         var troops: Dictionary = m.get("troops", {})
         var cid = m.get("commander", null)
+        # Pass 13: ordered march column (commander_front_column + march_column_ordered
+        # + per-arm ordered blocks + army flag + light dust) replaces the crowded
+        # pass-12 stack; the old path stays only as the fallback.
+        var blocks13 := _khiyar_march_blocks(troops)
+        if not blocks13.is_empty():
+            _draw_khiyar_march_ordered(center, dir, side, dir.x > 0.0, mu, blocks13, str(player_city_info.get("alliance_tag", "")))
+            continue
         # ordered rows by arm (cavalry, archers, infantry, spearmen, siege)
         var rows := _khiyar_troop_rows(troops)
         var order := ["cavalry", "archer", "infantry", "spearmen", "catapult", "siege_tower"]
@@ -2181,7 +2274,7 @@ func _khiyar_battle_items(items: Array, center: Vector2, bu: float, royal: bool,
                 var base := center + Vector2(side * (sx + wu * 0.5) * bu, row_y * bu)
                 items.append({
                     "y": base.y, "base": base, "spr": spr,
-                    "w": w, "flip": false, "tint": tint, "bob": phase, "cmd": false, "row": r_i,
+                    "w": w, "flip": false, "tint": tint, "bob": phase, "cmd": false, "row": r_i, "side": tag,
                 })
                 sx += wu * BTL_LAT_STEP
     var front_y := (float(n_ranks - 1) * 0.5) * BTL_ROW_STEP
@@ -2189,44 +2282,67 @@ func _khiyar_battle_items(items: Array, center: Vector2, bu: float, royal: bool,
     if royal:
         var cmd_base := center + Vector2(side * cmd_x * bu, (front_y + 46.0) * bu)
         var tmpl := _khiyar_cmd_template(cid) if cid != null else "ardeshir"
-        # Pass 10: mounted commander-with-banner sprites for commanders 5-8
-        # (commander_march_full_*), solid riders for 1-4; the banner rides
-        # behind him (mirrored for the royal side so he faces the enemy).
-        var mname := KhiyarAssets.commander_march_name(tmpl)
-        var is_full := mname.begins_with("commander_march_full_")
-        var cmd_spr := mname if KhiyarAssets.has_atlas_sprite(mname, _khiyar_weak) else ("unit_commander" if KhiyarAssets.has_atlas_sprite("unit_commander", _khiyar_weak) else mname)
-        items.append({
-            "y": cmd_base.y + 3.0, "base": cmd_base, "spr": cmd_spr,
-            "w": (168.0 if is_full else 136.0) * bu, "flip": is_full, "tint": Color(1.08, 1.04, 1.0, 1.0), "bob": 0.0, "cmd": true, "royal": true, "cid": cid, "row": -1,
-        })
+        # Pass 13: Khiyar's bright mounted commander marker (golden crown marker
+        # above his head) leads the royal line, large and unmistakable; the
+        # pass-10/12 riders stay the fallback. Mirrored so he faces the enemy.
+        if KhiyarAssets.has_atlas_sprite("commander_marker_bright", _khiyar_weak):
+            items.append({
+                "y": cmd_base.y + 3.0, "base": cmd_base, "spr": "commander_marker_bright",
+                "w": 156.0 * bu, "flip": true, "tint": Color(1.06, 1.03, 0.98, 1.0), "bob": 0.0, "cmd": true, "royal": true, "cid": cid, "row": -1, "side": tag,
+            })
+        else:
+            var mname := KhiyarAssets.commander_march_name(tmpl)
+            var is_full := mname.begins_with("commander_march_full_")
+            var cmd_spr := mname if KhiyarAssets.has_atlas_sprite(mname, _khiyar_weak) else ("unit_commander" if KhiyarAssets.has_atlas_sprite("unit_commander", _khiyar_weak) else mname)
+            items.append({
+                "y": cmd_base.y + 3.0, "base": cmd_base, "spr": cmd_spr,
+                "w": (168.0 if is_full else 136.0) * bu, "flip": is_full, "tint": Color(1.08, 1.04, 1.0, 1.0), "bob": 0.0, "cmd": true, "royal": true, "cid": cid, "row": -1, "side": tag,
+            })
+        # Pass 13: the delivered selection ring marks the royal vanguard unit
+        # standing at the front of the melee line.
+        if KhiyarAssets.has_atlas_sprite("selection_ring_small", _khiyar_weak):
+            var van_base := center + Vector2(side * (gap_half * 0.55) * bu, (front_y + 24.0) * bu)
+            items.append({
+                "y": van_base.y, "base": van_base, "spr": "selection_ring_small",
+                "w": 96.0 * bu, "flip": false, "tint": Color(1.04, 1.02, 0.98, 1.0), "bob": 2.2, "cmd": false, "row": -1, "side": tag,
+            })
     else:
         var chief_base := center + Vector2(side * cmd_x * bu, (front_y + 40.0) * bu)
         var chief_spr := "unit_barbarian_chief" if KhiyarAssets.has_atlas_sprite("unit_barbarian_chief", _khiyar_weak) else ("barbarian_chief" if KhiyarAssets.has_atlas_sprite("barbarian_chief", _khiyar_weak) else "commander_march_3")
         items.append({
             "y": chief_base.y, "base": chief_base,
             "spr": chief_spr,
-            "w": 124.0 * bu, "flip": false, "tint": Color(1.18, 1.10, 1.0, 1.0), "bob": 0.5, "cmd": true, "royal": false, "cid": null, "row": -1,
+            "w": 124.0 * bu, "flip": false, "tint": Color(1.18, 1.10, 1.0, 1.0), "bob": 0.5, "cmd": true, "royal": false, "cid": null, "row": -1, "side": tag,
         })
 
 
 func _battle_hp_bar(pos: Vector2, w: float, h: float, frac: float, fill: Color, royal: bool = true) -> void:
-    # Pass 10: delivered hp_bar_green / hp_bar_red frames (gold caps + gem ends)
-    # with the fill clipped to the authoritative fraction inside the bar band.
-    var spr := "hp_bar_green" if royal else "hp_bar_red"
+    # Pass 13: the giant pass-10 bars are retired. Khiyar's `hp_bar_small_green`
+    # / `hp_bar_small_red` carry the small stone-framed bar at the top of their
+    # unit sheet; the bar region is cropped from the atlas sprite and the
+    # authoritative fraction is drawn by masking the missing part with a dark
+    # seat — small, attached right over the army.
+    var spr := "hp_bar_small_green" if royal else "hp_bar_small_red"
     if KhiyarAssets.has_atlas_sprite(spr, _khiyar_weak):
         var tex := KhiyarAssets.atlas_tex(_khiyar_weak)
-        var src := KhiyarAssets.region_exact(spr, _khiyar_weak)
-        # soft dark seat behind the bar so it reads on any ground
-        draw_rect(Rect2(pos.x + w * 0.06, pos.y + h * 0.18, w * 0.88, h * 0.66), Color(0.04, 0.03, 0.02, 0.55), true)
-        draw_texture_rect_region(tex, Rect2(pos, Vector2(w, h)), src, Color(0.40, 0.33, 0.26, 0.96))
+        var reg := KhiyarAssets.region_exact(spr, _khiyar_weak)
+        var bx0 := 0.605 if royal else 0.4504
+        var bx1 := 0.800 if royal else 0.6176
+        var by0 := 0.1519 if royal else 0.1486
+        var by1 := 0.1754 if royal else 0.1721
+        var src := Rect2(reg.position.x + reg.size.x * bx0, reg.position.y + reg.size.y * by0,
+            reg.size.x * (bx1 - bx0), reg.size.y * (by1 - by0))
+        draw_texture_rect_region(tex, Rect2(pos, Vector2(w, h)), src, Color(1.0, 1.0, 1.0, 0.98))
         var cf := clampf(frac, 0.0, 1.0)
+        var inner_x0 := pos.x + w * 0.085
+        var inner_x1 := pos.x + w * 0.915
+        var inner_y0 := pos.y + h * 0.24
+        var inner_y1 := pos.y + h * 0.80
+        if cf < 0.995:
+            var cut := inner_x0 + (inner_x1 - inner_x0) * cf
+            draw_rect(Rect2(cut, inner_y0, inner_x1 - cut, inner_y1 - inner_y0), Color(0.035, 0.035, 0.045, 0.78), true)
         if cf > 0.005:
-            var bx := 0.155
-            var bw := 0.69
-            var by := 0.27
-            var bh := 0.46
-            var src2 := Rect2(src.position.x + src.size.x * bx, src.position.y + src.size.y * by, src.size.x * bw * cf, src.size.y * bh)
-            draw_texture_rect_region(tex, Rect2(pos.x + w * bx, pos.y + h * by, w * bw * cf, h * bh), src2, Color(1, 1, 1, 1))
+            draw_rect(Rect2(inner_x0, inner_y0, maxf(1.0, (inner_x1 - inner_x0) * cf), (inner_y1 - inner_y0) * 0.34), Color(1, 1, 1, 0.14), true)
         return
     draw_rect(Rect2(pos.x - 2.0, pos.y - 2.0, w + 4.0, h + 4.0), Color(0.05, 0.04, 0.03, 0.78), true)
     draw_rect(Rect2(pos.x, pos.y, w, h), Color(0.13, 0.10, 0.08, 0.94), true)
@@ -2265,10 +2381,12 @@ func _khiyar_battle_frame(b: Dictionary, vp: Vector2) -> Dictionary:
     var bu := clampf(zoom, 1.05, 2.2)
     bu = minf(bu, av_h / maxf(1.0, top_unit + bot_unit))
     bu = minf(bu, av_w / maxf(1.0, left_unit + right_unit))
-    var bar_w := clampf(minf(left_unit, right_unit) * bu * 0.42, 120.0, 168.0)
-    var bar_h := bar_w * 0.46
-    var pip_sz := clampf(bar_h * 0.46, 20.0, 32.0)
-    var head_h := bar_h + pip_sz + 18.0
+    # Pass 13: small attached HP bars (hp_bar_small_green/red are ~6:1) and
+    # compact skill pips instead of the giant detached pass-10 bars.
+    var bar_w := clampf(minf(left_unit, right_unit) * bu * 0.34, 88.0, 116.0)
+    var bar_h := bar_w * 0.165
+    var pip_sz := clampf(bar_h * 1.15, 14.0, 22.0)
+    var head_h := bar_h + pip_sz + 14.0
     bu = minf(bu, maxf(0.30, (av_h - head_h) / maxf(1.0, top_unit + bot_unit)))
     var w_l := left_unit * bu
     var w_r := right_unit * bu
@@ -2276,10 +2394,10 @@ func _khiyar_battle_frame(b: Dictionary, vp: Vector2) -> Dictionary:
     var top_ext := top_unit * bu
     var bot_ext := bot_unit * bu
     var g_half := BTL_GAP * 0.5 * bu
-    bar_w = clampf(minf(w_l, w_r) * 0.42, 120.0, 168.0)
-    bar_h = bar_w * 0.46
-    pip_sz = clampf(bar_h * 0.46, 20.0, 32.0)
-    head_h = bar_h + pip_sz + 18.0
+    bar_w = clampf(minf(w_l, w_r) * 0.34, 88.0, 116.0)
+    bar_h = bar_w * 0.165
+    pip_sz = clampf(bar_h * 1.15, 14.0, 22.0)
+    head_h = bar_h + pip_sz + 14.0
     center.x = clampf(center.x, 14.0 + w_l, maxf(14.0 + w_l, vp.x - 216.0 - w_r))
     center.y = clampf(center.y, 96.0 + head_h + top_ext, maxf(96.0 + head_h + top_ext, vp.y - 126.0 - bot_ext))
     return {
@@ -2383,8 +2501,15 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
             var pcol := Color(1.0, 0.96, 0.88, 0.15) if pi % 2 == 0 else Color(1.0, 0.95, 0.84, 0.11)
             KhiyarAssets.draw_sprite(self, "fx_march_dust_light", Vector2(ppx, ppy), (120.0 + 36.0 * sin(float(pi) + pph * 0.4)) * bu, _khiyar_weak, false, pcol, Vector2(0.5, 0.5))
         # --- back FX (behind the ranks, never covering soldiers) --------------
-        KhiyarAssets.draw_sprite(self, "army_banner_crimson", center + Vector2(-w_l * 0.96, 6.0 * bu), 92.0 * bu, _khiyar_weak, false, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
-        KhiyarAssets.draw_sprite(self, "army_banner_turquoise", center + Vector2(w_r * 0.96, 6.0 * bu), 88.0 * bu, _khiyar_weak, true, Color(1, 1, 1, 0.98), Vector2(0.5, 1.0))
+        # Pass 13: tall bright army flags (army_flag_crimson / _turquoise) flank
+        # the clash; the older banners stay the fallback.
+        var flag_l := "army_flag_crimson" if KhiyarAssets.has_atlas_sprite("army_flag_crimson", _khiyar_weak) else "army_banner_crimson"
+        var flag_r := "army_flag_turquoise" if KhiyarAssets.has_atlas_sprite("army_flag_turquoise", _khiyar_weak) else "army_banner_turquoise"
+        var flag_lw := 72.0 * bu if flag_l.begins_with("army_flag") else 92.0 * bu
+        var flag_rw := 72.0 * bu if flag_r.begins_with("army_flag") else 88.0 * bu
+        var fl_l := 1.0 + 0.035 * sin(elapsed * 3.4)
+        KhiyarAssets.draw_sprite(self, flag_l, center + Vector2(-w_l * 0.99, 6.0 * bu), flag_lw * fl_l, _khiyar_weak, false, Color(1.0, 0.99, 0.95, 0.98), Vector2(0.5, 1.0))
+        KhiyarAssets.draw_sprite(self, flag_r, center + Vector2(w_r * 0.99, 6.0 * bu), flag_rw * fl_l, _khiyar_weak, true, Color(1.0, 0.99, 0.95, 0.98), Vector2(0.5, 1.0))
         # pass 11 liveliness: the war drum and command trumpet flank the clash.
         if KhiyarAssets.has_atlas_sprite("war_drum", _khiyar_weak):
             var dbeat := 0.5 + 0.5 * sin(elapsed * 6.5)
@@ -2411,6 +2536,11 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         _khiyar_battle_items(items, center, bu, true, atk_troops, cid, "atk")
         _khiyar_battle_items(items, center, bu, false, def_troops, null, "def")
         items.sort_custom(func(a, b2): return float(a["y"]) < float(b2["y"]))
+        # Pass 13: track the true top of each army's drawn ranks so its small HP
+        # bar sits right above its own soldiers (attached), never floating at
+        # the frame top.
+        var atk_top_y := center.y
+        var def_top_y := center.y
         for it in items:
             var base: Vector2 = it["base"]
             var is_cmd: bool = bool(it["cmd"])
@@ -2424,7 +2554,16 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
             else:
                 var fph := fposmod(elapsed * 1.1 + float(it["bob"]) * 0.37, 1.0)
                 _bsp("dust", base + Vector2(-14.0 * bu, 4.0 * bu), (44.0 + fph * 26.0) * bu, Color(0.78, 0.68, 0.52, (1.0 - fph) * 0.12))
-            KhiyarAssets.draw_sprite(self, str(it["spr"]), base + Vector2(0, 4.0 * bu - bob), float(it["w"]), _khiyar_weak, bool(it["flip"]), it["tint"], Vector2(0.5, 1.0))
+            var ispr := str(it["spr"])
+            var isw: float = float(it["w"])
+            KhiyarAssets.draw_sprite(self, ispr, base + Vector2(0, 4.0 * bu - bob), isw, _khiyar_weak, bool(it["flip"]), it["tint"], Vector2(0.5, 1.0))
+            var nsz := KhiyarAssets.natural_size(ispr, _khiyar_weak)
+            var ish := isw * (nsz.y / maxf(1.0, nsz.x)) if nsz.x > 0.0 else isw
+            var it_top := base.y + 4.0 * bu - bob - ish
+            if str(it.get("side", "atk")) == "def":
+                def_top_y = minf(def_top_y, it_top)
+            else:
+                atk_top_y = minf(atk_top_y, it_top)
         # --- front FX: pass-12 delivered fx_sword_clash burst in the empty gap
         # between the lines (reads as a real sword strike, never a dark blob).
         for c in 2:
@@ -2462,18 +2601,23 @@ func _draw_khiyar_battles(vp: Vector2) -> void:
         var cov_x1 := center.x + w_r + 4.0
         var lcx := clampf(center.x - (w_l + g_half) * 0.5, cov_x0 + bar_w * 0.5, cov_x1 - bar_w * 0.5)
         var rcx := clampf(center.x + (w_r + g_half) * 0.5, cov_x0 + bar_w * 0.5, cov_x1 - bar_w * 0.5)
-        var bar_y := center.y - top_ext - bar_h - 8.0
+        var atk_bar_y := maxf(atk_top_y - bar_h - 16.0, 112.0 + bar_h)
+        var def_bar_y := maxf(def_top_y - bar_h - 16.0, 112.0 + bar_h)
+        var bar_y := minf(atk_bar_y, def_bar_y)
         var left_x := lcx - bar_w * 0.5
         var right_x := rcx - bar_w * 0.5
-        _battle_hp_bar(Vector2(left_x, bar_y), bar_w, bar_h, atk_frac, Color(0.86, 0.70, 0.32, 0.97), true)
-        _battle_hp_bar(Vector2(right_x, bar_y), bar_w, bar_h, def_frac, Color(0.82, 0.28, 0.22, 0.97), false)
+        _battle_hp_bar(Vector2(left_x, atk_bar_y), bar_w, bar_h, atk_frac, Color(0.86, 0.70, 0.32, 0.97), true)
+        _battle_hp_bar(Vector2(right_x, def_bar_y), bar_w, bar_h, def_frac, Color(0.82, 0.28, 0.22, 0.97), false)
         var num_font := bold_font if bold_font != null else ui_font
-        var num_fs := clampi(int(bar_h * 0.40), 12, 18)
+        var num_fs := clampi(int(bar_h * 0.95), 10, 13)
         var atk_txt := "%d / %d" % [atk_cur, int(atk_max)]
         var def_txt := "%d / %d" % [def_cur, int(def_max)]
-        var txt_y := bar_y + bar_h * 0.635
-        draw_string(num_font, Vector2(left_x, txt_y), atk_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, Color(1.0, 0.98, 0.88, 1.0))
-        draw_string(num_font, Vector2(right_x, txt_y), def_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, Color(1.0, 0.96, 0.90, 1.0))
+        var atk_txt_y := atk_bar_y - 3.0
+        var def_txt_y := def_bar_y - 3.0
+        draw_string_outline(num_font, Vector2(left_x, atk_txt_y), atk_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, 3, Color(0.05, 0.04, 0.03, 0.92))
+        draw_string(num_font, Vector2(left_x, atk_txt_y), atk_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, Color(1.0, 0.98, 0.88, 1.0))
+        draw_string_outline(num_font, Vector2(right_x, def_txt_y), def_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, 3, Color(0.05, 0.04, 0.03, 0.92))
+        draw_string(num_font, Vector2(right_x, def_txt_y), def_txt, HORIZONTAL_ALIGNMENT_CENTER, bar_w, num_fs, Color(1.0, 0.96, 0.90, 1.0))
         # skill state / round pips row just above the bars; the round caption (or
         # the skill-ready pill) sits in the open gap BETWEEN the two bars so it is
         # always clear of the top HUD.
@@ -2906,7 +3050,23 @@ func _draw_khiyar_territory_borders(vp: Vector2) -> void:
         # unflipped so all atlas sprites batch into one draw (no per-sprite
         # draw_set_transform) and the border costs almost nothing on weak phones.
         var flip_b := false
-        if spr == "border_red_continuous" or spr == "border_blue_continuous":
+        if spr == "border_red_thin_corner" or spr == "border_blue_thin_corner":
+            # Pass 13: delivered thin ground-level corner capping the frontier
+            # where the realm edge bends.
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 6.0 * zoom), 96.0 * zoom, _khiyar_weak, bool(b.get("flip", false)), Color(1.0, 0.99, 0.95, 0.97), Vector2(0.51, 0.90))
+        elif spr == "alliance_plaque_small":
+            # Pass 13: small heraldic plaque at the realm capital (never covers
+            # the city — the old giant plaque is retired).
+            var bob_pq := sin(elapsed * 1.3 + pos.x * 0.01) * 1.2 * zoom
+            KhiyarAssets.draw_sprite(self, "fx_march_dust", pos + Vector2(0.0, -12.0 * zoom), 34.0 * zoom, _khiyar_weak, false, Color(1.0, 0.82, 0.44, 0.14 + 0.06 * pulse), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 4.0 * zoom + bob_pq), 56.0 * zoom, _khiyar_weak, false, Color(1.03, 1.0, 0.95, 0.98), Vector2(0.5, 0.68))
+        elif spr == "border_stone_tiny":
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 4.0 * zoom), 26.0 * zoom, _khiyar_weak, false, Color(1.0, 0.98, 0.93, 0.95), Vector2(0.5, 1.0))
+        elif spr == "border_torch_tiny":
+            var fl_t := 0.70 + 0.30 * sin(elapsed * 6.8 + pos.x * 0.05)
+            KhiyarAssets.draw_sprite(self, "fx_march_dust", pos + Vector2(0.0, -5.0 * zoom), 22.0 * zoom, _khiyar_weak, false, Color(1.0, 0.72, 0.36, 0.18 + 0.12 * fl_t), Vector2(0.5, 0.5))
+            KhiyarAssets.draw_sprite(self, spr, pos + Vector2(0.0, 4.0 * zoom), 24.0 * zoom, _khiyar_weak, false, Color(1.0, 0.96 + 0.04 * fl_t, 0.86, 0.96), Vector2(0.5, 1.0))
+        elif spr == "border_red_continuous" or spr == "border_blue_continuous":
             # Pass 12: Khiyar's delivered continuous alliance wall pieces sit on
             # each frontier run; gentle sway keeps the border alive (no dots).
             # The two great realms wear the red/blue walls at full strength; the

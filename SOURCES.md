@@ -191,17 +191,18 @@ Every tool/asset: name, version, URL, licence, date verified, SHA-256. Assets CC
 
 ## Khiyar royal graphics pack (2026-12-28, delivered as-is)
 
-Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2026-12-28). Source pack: `assets/khiyar/`. Original Mamluk/Persian royal art; no Lilith/Rise of Kingdoms assets copied. Licence: project-owned original work. Client copies: `client/assets/khiyar/` (originals as-is) + `client/assets/khiyar/weak/` (256px weak-tier variants, portraits 512px) + `client/assets/khiyar/atlas/` (shelf-packed atlas full in optional high-tier pack, weak 2048x9728) + `client/assets/khiyar/ui9/` (UI 9-slice sheets cropped to the main widget) + `client/assets/khiyar/city_ground_khiyar.png` (city ground composed from the delivered tile2_* diamonds).
+Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2026-12-28). Source pack: `assets/khiyar/`. Original Mamluk/Persian royal art; no Lilith/Rise of Kingdoms assets copied. Licence: project-owned original work. Client copies: `client/assets/khiyar/` (originals as-is) + `client/assets/khiyar/weak/` (256px weak-tier variants, portraits 512px) + `client/assets/khiyar/atlas/` (shelf-packed atlas full in optional high-tier pack, weak 2048x10432) + `client/assets/khiyar/ui9/` (UI 9-slice sheets cropped to the main widget) + `client/assets/khiyar/city_ground_khiyar.png` (city ground composed from the delivered tile2_* diamonds).
 
 | Asset | Source / licence | Date | SHA-256 |
 |---|---|---|---|
-| `client/assets/khiyar/MANIFEST.md` | Khiyar original, project-owned (`assets/khiyar/MANIFEST.md`) | 2026-12-28 | `1b034f318e923746284b7b1b5f515111807aad454fb5fd599abfa9c70ea921de` |
+| `client/assets/khiyar/MANIFEST.md` | Khiyar original, project-owned (`assets/khiyar/MANIFEST.md`) | 2026-12-28 | `90c38de8ddb15fb3cb2367d5372f3c6c5f16bbd05e05d013a279d6d968aa361d` |
 | `client/assets/khiyar/MUSIC-DIRECTION.md` | Khiyar original, project-owned (`assets/khiyar/MUSIC-DIRECTION.md`) | 2026-12-28 | `4151a562f1cafcc54c6daf59fe27b62b8d750ea84f17ab43490fb3f15c420dbe` |
 | `client/assets/khiyar/abandoned_mine.png` | Khiyar original, project-owned (`assets/khiyar/abandoned_mine.png`) | 2026-12-28 | `b70fca2edea3d1368004711ffff2d4d039c3bff6b0bcbb7acf44cd68b9baf91f` |
 | `client/assets/khiyar/academy.png` | Khiyar original, project-owned (`assets/khiyar/academy.png`) | 2026-12-28 | `ce37eea06ab72e1036e61bab547c93817c4bf56f6d2ddb6003ec60847a3409f8` |
 | `client/assets/khiyar/alliance_banner_structure.png` | Khiyar original, project-owned (`assets/khiyar/alliance_banner_structure.png`) | 2026-12-28 | `7f519b84e01202412182e300fdf27bb3c58225dede9b453fa0074c8be29b0a27` |
 | `client/assets/khiyar/alliance_border_blue.png` | Khiyar original, project-owned (`assets/khiyar/alliance_border_blue.png`) | 2026-12-28 | `7415404a987a6c33708b9669facd5c4f38079780ea69675fad3798002c83d207` |
 | `client/assets/khiyar/alliance_border_red.png` | Khiyar original, project-owned (`assets/khiyar/alliance_border_red.png`) | 2026-12-28 | `9aeac4726e7a8d3b64d8b624ddadf3671daecc7934b2d05f21712f8b7966adc8` |
+| `client/assets/khiyar/alliance_chat_frame.png` | Khiyar original, project-owned (`assets/khiyar/alliance_chat_frame.png`) | 2026-12-28 | `dfbd1998baa217b1b6260486c3c549988565a3532a212a25be0619c28f41e192` |
 | `client/assets/khiyar/alliance_chest.png` | Khiyar original, project-owned (`assets/khiyar/alliance_chest.png`) | 2026-12-28 | `e66fb0f532107b7ff219892260c66530af359a518cb98a263ca3e7c18795bb74` |
 | `client/assets/khiyar/alliance_emblem.png` | Khiyar original, project-owned (`assets/khiyar/alliance_emblem.png`) | 2026-12-28 | `504516cf8e96b57e226edb8c2d2c4709514c382c0c5cd67f5a123de8bdd474cc` |
 | `client/assets/khiyar/alliance_festival_banner.png` | Khiyar original, project-owned (`assets/khiyar/alliance_festival_banner.png`) | 2026-12-28 | `4ecc0f375052be0339f94e8c02dec30cb946713adb2903c6705a8382f2c521a6` |
@@ -210,6 +211,8 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/alliance_hall_large.png` | Khiyar original, project-owned (`assets/khiyar/alliance_hall_large.png`) | 2026-12-28 | `8d47e05d9908c7d1f8392d01a5e639e1b0a7bb7659f62773d51a2828b15a91d7` |
 | `client/assets/khiyar/alliance_icon.png` | Khiyar original, project-owned (`assets/khiyar/alliance_icon.png`) | 2026-12-28 | `f91c17ba53a34078c5120aeda03e7fd2f132a9dedb9c3a281fa0f14d8059a07b` |
 | `client/assets/khiyar/alliance_member_frame.png` | Khiyar original, project-owned (`assets/khiyar/alliance_member_frame.png`) | 2026-12-28 | `d1cd7bce2cc0cdb0d503b4c2a66cd31c20c0b4d8b610a37ac5beab3d2f9bac2b` |
+| `client/assets/khiyar/alliance_panel_bright.png` | Khiyar original, project-owned (`assets/khiyar/alliance_panel_bright.png`) | 2026-12-28 | `fc73fe5a0980aabf3f093d5ef07089742a7ecf4f8f1c33a190977877d22ed9e1` |
+| `client/assets/khiyar/alliance_plaque_small.png` | Khiyar original, project-owned (`assets/khiyar/alliance_plaque_small.png`) | 2026-12-28 | `b7401c83e38048dd8546540565af72eea26e9a8638807b63bc85ceab63133473` |
 | `client/assets/khiyar/alliance_rank_badge.png` | Khiyar original, project-owned (`assets/khiyar/alliance_rank_badge.png`) | 2026-12-28 | `eb35713800b400f2210993b8fe5a0cc8d03d475a3e0f2ad46b5fd81bcd6d4d73` |
 | `client/assets/khiyar/alliance_territory_map.png` | Khiyar original, project-owned (`assets/khiyar/alliance_territory_map.png`) | 2026-12-28 | `9beef3e9221f7d18e34ec869bfd06e06794247360e0e9a7dec87960dd3d9363d` |
 | `client/assets/khiyar/archer_tower.png` | Khiyar original, project-owned (`assets/khiyar/archer_tower.png`) | 2026-12-28 | `ef98f3fd722de997e68a694724035fec097b3d60a892cfd47105b87d5114398b` |
@@ -218,6 +221,8 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/archers_shoot.png` | Khiyar original, project-owned (`assets/khiyar/archers_shoot.png`) | 2026-12-28 | `526aa64bacd9f751cd222719f3fa6ab37590ac317afbee592117bf0c55098767` |
 | `client/assets/khiyar/army_banner_crimson.png` | Khiyar original, project-owned (`assets/khiyar/army_banner_crimson.png`) | 2026-12-28 | `3eab5b9e0c4d7eccbcf0a15cb6e408602675a901fa70bc561d3f510daaaa1ea7` |
 | `client/assets/khiyar/army_banner_turquoise.png` | Khiyar original, project-owned (`assets/khiyar/army_banner_turquoise.png`) | 2026-12-28 | `144bb15d86bb9ae1ef793d008b12c8bad596264078e954caad2731a28b0ce58d` |
+| `client/assets/khiyar/army_flag_crimson.png` | Khiyar original, project-owned (`assets/khiyar/army_flag_crimson.png`) | 2026-12-28 | `c18ccc3fb062e5b9fc2452f9e393fb233438a5ee5625d33e2cee4f1bd5425b8b` |
+| `client/assets/khiyar/army_flag_turquoise.png` | Khiyar original, project-owned (`assets/khiyar/army_flag_turquoise.png`) | 2026-12-28 | `5d6c15ccd99ce1edb050e43b7def8608d8eea99d03d9fc6f169c976821721bad` |
 | `client/assets/khiyar/avatar_frame.png` | Khiyar original, project-owned (`assets/khiyar/avatar_frame.png`) | 2026-12-28 | `dfb2ecfa71dfafe38629e05788e81faa5b4822502abd3bcf75f002d057b004d8` |
 | `client/assets/khiyar/banner.png` | Khiyar original, project-owned (`assets/khiyar/banner.png`) | 2026-12-28 | `8c1befd3e440e00b92640751a0319ec9559134082032fcef544bf19607a53108` |
 | `client/assets/khiyar/barbarian_archers.png` | Khiyar original, project-owned (`assets/khiyar/barbarian_archers.png`) | 2026-12-28 | `bffa44077545f6725d5ab91ad586f49847b3d333979d989c1adeab54404ef3e1` |
@@ -237,6 +242,8 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/border_alliance_plaque.png` | Khiyar original, project-owned (`assets/khiyar/border_alliance_plaque.png`) | 2026-12-28 | `400740b6bc3968390c1b1c89ff8d86b0bac29a335d83874866dcf7d973e2591f` |
 | `client/assets/khiyar/border_blue_continuous.png` | Khiyar original, project-owned (`assets/khiyar/border_blue_continuous.png`) | 2026-12-28 | `cd5ca821bafe5c2200cc85a0fbc27872feae85f6a90dfa03cf9a856d9e83134b` |
 | `client/assets/khiyar/border_blue_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_blue_corner.png`) | 2026-12-28 | `0eba8698b69c5f895d7ccbb17b87137eae7db14a61bc3a6cded05fedbb37cff8` |
+| `client/assets/khiyar/border_blue_thin.png` | Khiyar original, project-owned (`assets/khiyar/border_blue_thin.png`) | 2026-12-28 | `7c49b3ad2ef54be232ffa4d7245b83065d32e7f89e2db5be80159b5cce21ce5d` |
+| `client/assets/khiyar/border_blue_thin_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_blue_thin_corner.png`) | 2026-12-28 | `2dc00073c7e67b154c4056d8440842c8fe5e95e6b3ce82e0658390c890a1deb4` |
 | `client/assets/khiyar/border_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_corner.png`) | 2026-12-28 | `4948390504c597c65d5bb0d83c300b01e7d989096975aeefc83ceadd129c44ce` |
 | `client/assets/khiyar/border_curve_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_curve_corner.png`) | 2026-12-28 | `30ee1c7d7c8e3c9b1484d69bccf8dafbd368207171944d7db2fad793ecef9403` |
 | `client/assets/khiyar/border_curve_crimson.png` | Khiyar original, project-owned (`assets/khiyar/border_curve_crimson.png`) | 2026-12-28 | `70084181b63b197de36562ab4d2acb8107364059b469c505e6f405494ae04e96` |
@@ -248,15 +255,20 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/border_gate.png` | Khiyar original, project-owned (`assets/khiyar/border_gate.png`) | 2026-12-28 | `83f957fec3523bf67956c3af868ee95474bf6b4f65eb40954deed6cff9a0351b` |
 | `client/assets/khiyar/border_gate_flag.png` | Khiyar original, project-owned (`assets/khiyar/border_gate_flag.png`) | 2026-12-28 | `58550d8df08d3c722a804befa4930feb58dd7c9388814171dfad6be594bb0129` |
 | `client/assets/khiyar/border_glow.png` | Khiyar original, project-owned (`assets/khiyar/border_glow.png`) | 2026-12-28 | `80a54004f12c0656b97117ab485b8f75401d6a11b2647d4b8883a7769292c9d8` |
+| `client/assets/khiyar/border_gold_dotted_thin.png` | Khiyar original, project-owned (`assets/khiyar/border_gold_dotted_thin.png`) | 2026-12-28 | `ac7dc4671d62823b6510cdac42b145f8d1a52256dff2a1fa97afede7fd13eaf1` |
 | `client/assets/khiyar/border_post.png` | Khiyar original, project-owned (`assets/khiyar/border_post.png`) | 2026-12-28 | `d0234e1bbe32db67d5b083c7289eba5004aa5ab8bc455988591e4c0b638e5fe2` |
 | `client/assets/khiyar/border_red_continuous.png` | Khiyar original, project-owned (`assets/khiyar/border_red_continuous.png`) | 2026-12-28 | `7f02667909bd594af62de941d1e53c8239a46c629ce9252f6107e9e1ca46e162` |
 | `client/assets/khiyar/border_red_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_red_corner.png`) | 2026-12-28 | `84352eb534e1e07921df6575a8240c4890c111395850d8cc8ea193acb6b7fb73` |
+| `client/assets/khiyar/border_red_thin.png` | Khiyar original, project-owned (`assets/khiyar/border_red_thin.png`) | 2026-12-28 | `df9a4d7dde14b0026f273e5c158bdf7ff8c535d4730dfcf7de580e47b5985aad` |
+| `client/assets/khiyar/border_red_thin_corner.png` | Khiyar original, project-owned (`assets/khiyar/border_red_thin_corner.png`) | 2026-12-28 | `2cc4a9ba3d25279d5cac1ce84b78da56458f1b1bbef8c39ccd2fc98c9627aec8` |
 | `client/assets/khiyar/border_ribbon_tile.png` | Khiyar original, project-owned (`assets/khiyar/border_ribbon_tile.png`) | 2026-12-28 | `d1f6432ac1e2aa118ba864ad7d52ab5950cc79b440ccc0f0da3c3a62476359f9` |
 | `client/assets/khiyar/border_stone_emblem.png` | Khiyar original, project-owned (`assets/khiyar/border_stone_emblem.png`) | 2026-12-28 | `6008f7457db9def63b42e1c5b06112f3f2006759ab164b28b336f0c843bc1587` |
 | `client/assets/khiyar/border_stone_marker.png` | Khiyar original, project-owned (`assets/khiyar/border_stone_marker.png`) | 2026-12-28 | `97c7834b3f0f09e026e536fc52c40f0a0da2f54a387c49aca214092b7c255fce` |
 | `client/assets/khiyar/border_stone_tile.png` | Khiyar original, project-owned (`assets/khiyar/border_stone_tile.png`) | 2026-12-28 | `a52a34b6861dc1aa6436a9eb6072dbd6a42a4c3d7095a4d8d35be8307ad19a4d` |
+| `client/assets/khiyar/border_stone_tiny.png` | Khiyar original, project-owned (`assets/khiyar/border_stone_tiny.png`) | 2026-12-28 | `2fbe6d5b04725d00f87a3f41a8ec5bafef5fc0c6cfc15bc6a764b020680b4404` |
 | `client/assets/khiyar/border_strip_crimson.png` | Khiyar original, project-owned (`assets/khiyar/border_strip_crimson.png`) | 2026-12-28 | `b88f70309cf21b380313aaa6d54d97d4e84f8ff74911c78b6da41017387a3f59` |
 | `client/assets/khiyar/border_strip_turquoise.png` | Khiyar original, project-owned (`assets/khiyar/border_strip_turquoise.png`) | 2026-12-28 | `32fa6b4ca22a92fdb6e52d0d197308fa77b3c5ebc89c89a1a8d09c1735dc76f5` |
+| `client/assets/khiyar/border_torch_tiny.png` | Khiyar original, project-owned (`assets/khiyar/border_torch_tiny.png`) | 2026-12-28 | `67cffa5faf902150c44fa2663653d57d4c17fea351d2655d3ae5912e55c83c59` |
 | `client/assets/khiyar/border_torches.png` | Khiyar original, project-owned (`assets/khiyar/border_torches.png`) | 2026-12-28 | `54573d4050204d14db5b6af6cab229a043d5d9c21b3b3ec723fef8b1b184247b` |
 | `client/assets/khiyar/border_torches_row.png` | Khiyar original, project-owned (`assets/khiyar/border_torches_row.png`) | 2026-12-28 | `1f0cbfae8c998385c23a6a07a058abfea14cb1e1fa48645b6c41433b2fce86bb` |
 | `client/assets/khiyar/border_watchtower.png` | Khiyar original, project-owned (`assets/khiyar/border_watchtower.png`) | 2026-12-28 | `484f136b2eab5e840789789c3b5edf1ccac47cf861e9035b854e991fa176ce47` |
@@ -288,6 +300,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/city_medium.png` | Khiyar original, project-owned (`assets/khiyar/city_medium.png`) | 2026-12-28 | `46941242e34cfa26508d8fa7da1c0c70267e56038d9675f67821ce3dd8f96e49` |
 | `client/assets/khiyar/city_name_plate_small.png` | Khiyar original, project-owned (`assets/khiyar/city_name_plate_small.png`) | 2026-12-28 | `8ede0281e25fbefbf9aa463047f876dc3aa70a35e775591d506b124d663f82ea` |
 | `client/assets/khiyar/city_name_plate_tiny.png` | Khiyar original, project-owned (`assets/khiyar/city_name_plate_tiny.png`) | 2026-12-28 | `eb7a8559d0733f405a669b8e43b85379ffcefecc140e9c294da99dbc31e91768` |
+| `client/assets/khiyar/city_plate_tiny2.png` | Khiyar original, project-owned (`assets/khiyar/city_plate_tiny2.png`) | 2026-12-28 | `c04dbd5c50832f80ef7d736d65c17597ef7477056d1a439688831f50c7cbf243` |
 | `client/assets/khiyar/city_road.png` | Khiyar original, project-owned (`assets/khiyar/city_road.png`) | 2026-12-28 | `ac32cbe42ca92a7172b2d85aa3f2c54517b1a233ecae7fb46cefd8582dcce58b` |
 | `client/assets/khiyar/city_small.png` | Khiyar original, project-owned (`assets/khiyar/city_small.png`) | 2026-12-28 | `a96181f07a031a9abc3935caae07fc606d42976a786b2e7f5b0c7e245a06447c` |
 | `client/assets/khiyar/city_square_crowd.png` | Khiyar original, project-owned (`assets/khiyar/city_square_crowd.png`) | 2026-12-28 | `65a3f66de49485b354670a868d58f5b69619b2098035f6066fcee4de06238338` |
@@ -309,7 +322,9 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/commander_7.png` | Khiyar original, project-owned (`assets/khiyar/commander_7.png`) | 2026-12-28 | `c0c3e318d0a975f4359b5fdf2df039f00e4c8f034e2012d0d94fbe2c027889fa` |
 | `client/assets/khiyar/commander_8.png` | Khiyar original, project-owned (`assets/khiyar/commander_8.png`) | 2026-12-28 | `18dc73d49157a1ec2bad5d9141d7eecd7fcebae0cdeb040a5b5b40b75c08ab7d` |
 | `client/assets/khiyar/commander_card.png` | Khiyar original, project-owned (`assets/khiyar/commander_card.png`) | 2026-12-28 | `c2e63c5899da33e357fee9454fc9cbf6b56a82907ff1e5841afd24b0b4a1392b` |
+| `client/assets/khiyar/commander_card_clean.png` | Khiyar original, project-owned (`assets/khiyar/commander_card_clean.png`) | 2026-12-28 | `e6f585e36212cfde109cb658ca15369b6ce9a3f01503f356ba6211e39c1775aa` |
 | `client/assets/khiyar/commander_card_full.png` | Khiyar original, project-owned (`assets/khiyar/commander_card_full.png`) | 2026-12-28 | `dff5d8226736a7b2b429d65064e96e835798465b096d57b9e73003b40705eee8` |
+| `client/assets/khiyar/commander_front_column.png` | Khiyar original, project-owned (`assets/khiyar/commander_front_column.png`) | 2026-12-28 | `6aa2cf2e405908297e14b78f15fc57b83009d6a85ba669d32fa5b477aa63a03c` |
 | `client/assets/khiyar/commander_full_1.png` | Khiyar original, project-owned (`assets/khiyar/commander_full_1.png`) | 2026-12-28 | `f7e946bc6bcf3ecbb22154331bd4e5b11ca517f2c1aceeb216aecbb5db8324f3` |
 | `client/assets/khiyar/commander_full_2.png` | Khiyar original, project-owned (`assets/khiyar/commander_full_2.png`) | 2026-12-28 | `4f99c484b0e55c0ea98a47192c6541c70be069fa50fe404d8729343228b076b0` |
 | `client/assets/khiyar/commander_full_3.png` | Khiyar original, project-owned (`assets/khiyar/commander_full_3.png`) | 2026-12-28 | `58073f62df20cf3021b060b9fd252892eb481f0d9a8777313219f3caa5bcb193` |
@@ -336,6 +351,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/commander_march_solid_3.png` | Khiyar original, project-owned (`assets/khiyar/commander_march_solid_3.png`) | 2026-12-28 | `47f64f42237a0091064b00c80a0236a0c1a479efd6fabd7a3b8cf13d5d3cee28` |
 | `client/assets/khiyar/commander_march_solid_4.png` | Khiyar original, project-owned (`assets/khiyar/commander_march_solid_4.png`) | 2026-12-28 | `ec0e783feb6ddd3d0a93f68213ff6179be026605d913e1b8377d81e19b9fa885` |
 | `client/assets/khiyar/commander_marker.png` | Khiyar original, project-owned (`assets/khiyar/commander_marker.png`) | 2026-12-28 | `ba2ea7fcd33b53404eec90173d28b0ea9414dc971ac71798cbbf85e76e960e3c` |
+| `client/assets/khiyar/commander_marker_bright.png` | Khiyar original, project-owned (`assets/khiyar/commander_marker_bright.png`) | 2026-12-28 | `f24bd6ddf0662d018310f6bcd140903e6c3adb74af99540e0dbb9db89cf5db49` |
 | `client/assets/khiyar/commander_panel_bg.png` | Khiyar original, project-owned (`assets/khiyar/commander_panel_bg.png`) | 2026-12-28 | `8034aafbbe95ce210a424b6a04e9e31f3c7f0440eda1c724490fdb98794b81a8` |
 | `client/assets/khiyar/commander_solid_crimson.png` | Khiyar original, project-owned (`assets/khiyar/commander_solid_crimson.png`) | 2026-12-28 | `ea8b212040bd52b1414acd76e0a7c2c108d02b1a65ceb9112646c6ec7349b86d` |
 | `client/assets/khiyar/commander_solid_turquoise.png` | Khiyar original, project-owned (`assets/khiyar/commander_solid_turquoise.png`) | 2026-12-28 | `f42564d5160d8e5d6970293cbdc86f4e5b27a6147a00ebe4ad019e30bedca37f` |
@@ -349,6 +365,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/cypress.png` | Khiyar original, project-owned (`assets/khiyar/cypress.png`) | 2026-12-28 | `d8d70afe0d9ed0c3c01d16ec3a6dc1c0b65efddb377ad6d00dfece580a3985db` |
 | `client/assets/khiyar/dense_houses_row.png` | Khiyar original, project-owned (`assets/khiyar/dense_houses_row.png`) | 2026-12-28 | `bba9dfbbaff499f79a8ea5e6b6fd42165a0e50ce499feeb96af8470be51ddd2c` |
 | `client/assets/khiyar/diplomacy_shield.png` | Khiyar original, project-owned (`assets/khiyar/diplomacy_shield.png`) | 2026-12-28 | `d7e10642d062d0f9efc145b2527622868c67aa2f0498773bd181bde4dd729207` |
+| `client/assets/khiyar/dirt_road_caravan.png` | Khiyar original, project-owned (`assets/khiyar/dirt_road_caravan.png`) | 2026-12-28 | `aac9f4174ef7cc1a6e5f30ebe95dd4a1f22571a958f2d5a230ce55ac82dce6bc` |
 | `client/assets/khiyar/divider.png` | Khiyar original, project-owned (`assets/khiyar/divider.png`) | 2026-12-28 | `06654d55e1e02cd0abffcd3f147e7fa588e027117cf924e2fd974198037c7d66` |
 | `client/assets/khiyar/emblem_frame.png` | Khiyar original, project-owned (`assets/khiyar/emblem_frame.png`) | 2026-12-28 | `5b531adbc5f958a06d66e7e2e83ca504b8e3285bdebb8138af28aab63a3966b7` |
 | `client/assets/khiyar/equip_armor.png` | Khiyar original, project-owned (`assets/khiyar/equip_armor.png`) | 2026-12-28 | `543fb70adabd3e7f80091bdda6242ffcb3f6444203be9ee8a8d95b1907553abc` |
@@ -409,6 +426,8 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/hospital.png` | Khiyar original, project-owned (`assets/khiyar/hospital.png`) | 2026-12-28 | `f881974501fd389ea80cfb0dc76cfa0ae10156a18ae67cd74f293dc2b5216dc5` |
 | `client/assets/khiyar/hp_bar_green.png` | Khiyar original, project-owned (`assets/khiyar/hp_bar_green.png`) | 2026-12-28 | `94f79fb0a293b1da4945abc8f97b9e4c4e1713e0153cd8a02c6a7af6fb75af89` |
 | `client/assets/khiyar/hp_bar_red.png` | Khiyar original, project-owned (`assets/khiyar/hp_bar_red.png`) | 2026-12-28 | `a0a73df0033743e229022e2f9f62314e77f1c992151cb383843e7fb32a417912` |
+| `client/assets/khiyar/hp_bar_small_green.png` | Khiyar original, project-owned (`assets/khiyar/hp_bar_small_green.png`) | 2026-12-28 | `0a7d26023b3195a684548305f400d5984934081e29578aa1319fb08bf5813ed3` |
+| `client/assets/khiyar/hp_bar_small_red.png` | Khiyar original, project-owned (`assets/khiyar/hp_bar_small_red.png`) | 2026-12-28 | `f472b314307b1f2b20ee800cb7c6989cfdfd7f18fae0d725017c9dd2246d674f` |
 | `client/assets/khiyar/icon_food.png` | Khiyar original, project-owned (`assets/khiyar/icon_food.png`) | 2026-12-28 | `c8a9df6f2652782e229f102e1a206752adde4d7307d83427017ff1c57c8b9ac5` |
 | `client/assets/khiyar/icon_gold.png` | Khiyar original, project-owned (`assets/khiyar/icon_gold.png`) | 2026-12-28 | `00067bcc02c77359e48da4e7cff68c20a442fdacaf83f0d1b2f11a971fadf13d` |
 | `client/assets/khiyar/icon_stone.png` | Khiyar original, project-owned (`assets/khiyar/icon_stone.png`) | 2026-12-28 | `7816a0b19aa04d0f11fcdd81f2304a9d22f556d8a783840c3ecb992080c8fb62` |
@@ -427,11 +446,15 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/make_wall_tower.py` | Khiyar original, project-owned (`assets/khiyar/make_wall_tower.py`) | 2026-12-28 | `6a7a6b448a7f41d53c374289e0cfb15adba2946a83e998f2c5c2d54983e1b6dc` |
 | `client/assets/khiyar/march_column_full.png` | Khiyar original, project-owned (`assets/khiyar/march_column_full.png`) | 2026-12-28 | `b05ec92189810f3c65d7dc33fd00f876cdecbc8c94ba41532209a95f63d51f16` |
 | `client/assets/khiyar/march_column_infantry.png` | Khiyar original, project-owned (`assets/khiyar/march_column_infantry.png`) | 2026-12-28 | `492888d9ebc2f2eb465ca167eebcc3e9d62ef76b4c03d3a23e7dd81cbdfbcc83` |
+| `client/assets/khiyar/march_column_ordered.png` | Khiyar original, project-owned (`assets/khiyar/march_column_ordered.png`) | 2026-12-28 | `801c455fdfcd704ca66a2ae74dc426f4f53f131b03ebf151b30758017aa08d68` |
 | `client/assets/khiyar/market.png` | Khiyar original, project-owned (`assets/khiyar/market.png`) | 2026-12-28 | `fe1ed63842b22b3d8cf12fe356b8191d9298ea5d5b69b1e7d3004a55a3f3c2af` |
 | `client/assets/khiyar/market_crowd_lights.png` | Khiyar original, project-owned (`assets/khiyar/market_crowd_lights.png`) | 2026-12-28 | `2eac675e54ab2425cb6234fd468fe0f1f6599f3fcb60be5f59e5ba1235dc838d` |
+| `client/assets/khiyar/market_outside_gate.png` | Khiyar original, project-owned (`assets/khiyar/market_outside_gate.png`) | 2026-12-28 | `56a9c563659bb9c96a855fadfa46e1663464f623520ad44da928fba67110f383` |
 | `client/assets/khiyar/market_stall.png` | Khiyar original, project-owned (`assets/khiyar/market_stall.png`) | 2026-12-28 | `101de74da533b9666246152da8f1eeceaead1a6cb0ca11b6714a7bd44f955e5b` |
 | `client/assets/khiyar/menu_bg_calm.png` | Khiyar original, project-owned (`assets/khiyar/menu_bg_calm.png`) | 2026-12-28 | `c684a87c084e6bc1fc5db3a0cf24041f12152645153bba9f68afb0677f77e4d1` |
+| `client/assets/khiyar/menu_bg_no_fire.png` | Khiyar original, project-owned (`assets/khiyar/menu_bg_no_fire.png`) | 2026-12-28 | `1cf842e1b037083a2bfc330db336383ceb6ea35ad19ca72b05059318e853ea31` |
 | `client/assets/khiyar/menu_button_glow.png` | Khiyar original, project-owned (`assets/khiyar/menu_button_glow.png`) | 2026-12-28 | `014182319e4070602f1f4a0596859bdff862a4ffb26edb35e5d8f0b2120250f9` |
+| `client/assets/khiyar/menu_button_simple.png` | Khiyar original, project-owned (`assets/khiyar/menu_button_simple.png`) | 2026-12-28 | `7761a6f9fce8c7e0a4d05575c348de11ac90b70240e3566b8bd29024901eeb9c` |
 | `client/assets/khiyar/menu_corner_gold.png` | Khiyar original, project-owned (`assets/khiyar/menu_corner_gold.png`) | 2026-12-28 | `ef5aa5f260c4d859c581692783f7c5a3d086f014ab2e7a6cfb3f21aa41306b49` |
 | `client/assets/khiyar/minimap_army_marker.png` | Khiyar original, project-owned (`assets/khiyar/minimap_army_marker.png`) | 2026-12-28 | `a64c1bc125df54266e6c450972febb36335c97b5f351be06476e7564bcdd3916` |
 | `client/assets/khiyar/minimap_city_marker.png` | Khiyar original, project-owned (`assets/khiyar/minimap_city_marker.png`) | 2026-12-28 | `ae272c50c1dc85dd0372f39c9fde05c895528ff7f28709a300fcf87e560e67ff` |
@@ -450,6 +473,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/notification_badge.png` | Khiyar original, project-owned (`assets/khiyar/notification_badge.png`) | 2026-12-28 | `370c82dc419945bd52ed08eec6ee19007d4df531386f76d670dde2fbabd16bf3` |
 | `client/assets/khiyar/oasis.png` | Khiyar original, project-owned (`assets/khiyar/oasis.png`) | 2026-12-28 | `ace7f199ee997741b850835c41a10716bd81b4e21ace29202a91692cda96cafb` |
 | `client/assets/khiyar/oasis_large.png` | Khiyar original, project-owned (`assets/khiyar/oasis_large.png`) | 2026-12-28 | `2846313d54eb2870086dfe47cd941d21943441ff1c66eb50728abbec1acff247` |
+| `client/assets/khiyar/orchard_trees.png` | Khiyar original, project-owned (`assets/khiyar/orchard_trees.png`) | 2026-12-28 | `a71068125cb37e1cae70cab7051c1bc7a889efcf825d796d2498fc4a2b8aae17` |
 | `client/assets/khiyar/palm.png` | Khiyar original, project-owned (`assets/khiyar/palm.png`) | 2026-12-28 | `5f1bd63404bff65dfc7ebebe125a2f0b99601a2a07510fa6a069a384c68d8019` |
 | `client/assets/khiyar/palm_grove.png` | Khiyar original, project-owned (`assets/khiyar/palm_grove.png`) | 2026-12-28 | `0901b5dcbf5bc0fa0f5edd155e900dc096f4ddcf5aa08738dcf14bfdf1898327` |
 | `client/assets/khiyar/panel_bg_pattern.png` | Khiyar original, project-owned (`assets/khiyar/panel_bg_pattern.png`) | 2026-12-28 | `be69363f7419fbe4602b479ae5607b4ac7753c3e0d772c56632a42ae1ddda711` |
@@ -457,9 +481,11 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/panel_large.png` | Khiyar original, project-owned (`assets/khiyar/panel_large.png`) | 2026-12-28 | `b9c820fb8f702a1b8dde0bddc0087da2a6837a6af8cc4e33b604bdb392ab8a8f` |
 | `client/assets/khiyar/panel_small.png` | Khiyar original, project-owned (`assets/khiyar/panel_small.png`) | 2026-12-28 | `bca7a7ee33b67923868b0f3a65bbccced6ee1e3b80ce85c4be3e5ab9cdb06266` |
 | `client/assets/khiyar/plowed_field.png` | Khiyar original, project-owned (`assets/khiyar/plowed_field.png`) | 2026-12-28 | `ef25adf21b7fa338ef4d0bbac72c9f1ab46e704aefc432b27676fab13b7861ec` |
+| `client/assets/khiyar/portrait_frame_clean.png` | Khiyar original, project-owned (`assets/khiyar/portrait_frame_clean.png`) | 2026-12-28 | `a5e73ba447ea5aa2342fb90568f8e123923ba903d8ad49ea7b32f9e4c17f9d78` |
 | `client/assets/khiyar/portrait_frame_gold.png` | Khiyar original, project-owned (`assets/khiyar/portrait_frame_gold.png`) | 2026-12-28 | `b6ceb7eabffd6decd25d750d1611ba3f0ca67f5bb020741cbafd6924d45fbf3e` |
 | `client/assets/khiyar/potion.png` | Khiyar original, project-owned (`assets/khiyar/potion.png`) | 2026-12-28 | `0f3e409aba3ff6702b521d329864de6983b0ccfc1b47f4489b18036dcff64374` |
 | `client/assets/khiyar/progress_bar.png` | Khiyar original, project-owned (`assets/khiyar/progress_bar.png`) | 2026-12-28 | `a3ec2ca5eb39f39c6d528cf9c43959a1a5ead015ccefbe79c84bc4007baf3be7` |
+| `client/assets/khiyar/progress_bar_thin.png` | Khiyar original, project-owned (`assets/khiyar/progress_bar_thin.png`) | 2026-12-28 | `9e1d6dc04d7e29a962adca00c1ff68de5d56987ce35e747b4fed762d545ebe40` |
 | `client/assets/khiyar/qa_report.json` | Khiyar original, project-owned (`assets/khiyar/qa_report.json`) | 2026-12-28 | `3ef8473a2a0ad54e8ed718e727684934e62e962b00640e07c7f489d97a2c4999` |
 | `client/assets/khiyar/quarry.png` | Khiyar original, project-owned (`assets/khiyar/quarry.png`) | 2026-12-28 | `75edeeb66dd58ced8f24c4b7986974b3d87d52fa7af35055c824e2c18c9b0ceb` |
 | `client/assets/khiyar/rank_insignia.png` | Khiyar original, project-owned (`assets/khiyar/rank_insignia.png`) | 2026-12-28 | `89f54916e70c0bb9c0c71801f59eda99a841f623588a1172ff3a5be9104aac8a` |
@@ -484,6 +510,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/seamless_shallow_water.png` | Khiyar original, project-owned (`assets/khiyar/seamless_shallow_water.png`) | 2026-12-28 | `313c751543873c933c745dbe8c9f7624d7ce6c51cfd9d9ad602d9bd609e6c6d3` |
 | `client/assets/khiyar/seamless_snow.png` | Khiyar original, project-owned (`assets/khiyar/seamless_snow.png`) | 2026-12-28 | `1c4b811409a207b42dc37b54c64b4c32b4c298c12e8934eb7a02c31e98a9147d` |
 | `client/assets/khiyar/selection_ring_gold.png` | Khiyar original, project-owned (`assets/khiyar/selection_ring_gold.png`) | 2026-12-28 | `7341dff9c7ce27bc98118dec5e6967cf4ccc07a35e399da1bbc0c9b37f61dd3d` |
+| `client/assets/khiyar/selection_ring_small.png` | Khiyar original, project-owned (`assets/khiyar/selection_ring_small.png`) | 2026-12-28 | `486ea292bb931769e300ac4c45f69ee58a21d47aed71d3c1d2dbb6a58ef8ee76` |
 | `client/assets/khiyar/sheet_archers.png` | Khiyar original, project-owned (`assets/khiyar/sheet_archers.png`) | 2026-12-28 | `fe75b64b4e9b5a27e17fe0fd35aab0cb7ca757db666b7d93fc4ba9058f5e0327` |
 | `client/assets/khiyar/sheet_cavalry.png` | Khiyar original, project-owned (`assets/khiyar/sheet_cavalry.png`) | 2026-12-28 | `1faa9738b41bd34015914478c9f87a24b3a825243799240b8a7547530c044ca8` |
 | `client/assets/khiyar/sheet_infantry.png` | Khiyar original, project-owned (`assets/khiyar/sheet_infantry.png`) | 2026-12-28 | `a8678a77356667ffd639dcb7583feda8d690728747d276499d379e01145a9e8e` |
@@ -513,6 +540,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/stable.png` | Khiyar original, project-owned (`assets/khiyar/stable.png`) | 2026-12-28 | `bfab777cf55f49e4c47e40ab2777c8e83d7b6220221bc55ef3f08ac82778c463` |
 | `client/assets/khiyar/star_row.png` | Khiyar original, project-owned (`assets/khiyar/star_row.png`) | 2026-12-28 | `45929abdf37a808a3039715113ffcf57d6efb8fd4c9157527109035c5cc21405` |
 | `client/assets/khiyar/stone_bridge.png` | Khiyar original, project-owned (`assets/khiyar/stone_bridge.png`) | 2026-12-28 | `84d0ce5ea8b34690c0a8057778ae3be8597f255a901c1a579debc3066eec3410` |
+| `client/assets/khiyar/stone_bridge_river.png` | Khiyar original, project-owned (`assets/khiyar/stone_bridge_river.png`) | 2026-12-28 | `8fae75c9d5b1b3a3b3f9187c428d41b36938eff06d72f09ba4fab605c2225b1e` |
 | `client/assets/khiyar/street_lamp.png` | Khiyar original, project-owned (`assets/khiyar/street_lamp.png`) | 2026-12-28 | `2950ab9a67b76b19ee54c6fc29b32148d38d4fd306fd87fdff1689158940f30c` |
 | `client/assets/khiyar/street_lamps_lit.png` | Khiyar original, project-owned (`assets/khiyar/street_lamps_lit.png`) | 2026-12-28 | `5ebc913cf15ba039262dd302ac308f41c3467bec8706b1861dd6a2c01f6d848d` |
 | `client/assets/khiyar/talent_tree_frame.png` | Khiyar original, project-owned (`assets/khiyar/talent_tree_frame.png`) | 2026-12-28 | `9294776075ac3a1b66703b61eaf81cd14cf77d3ac75edfc2e0e902089f9ce3b5` |
@@ -551,6 +579,7 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/unit_spearmen.png` | Khiyar original, project-owned (`assets/khiyar/unit_spearmen.png`) | 2026-12-28 | `45d5529f1630be27dd2e465d80a2156089ad4f4561f6abd69238d4e40ea5eff6` |
 | `client/assets/khiyar/victory_light_ring.png` | Khiyar original, project-owned (`assets/khiyar/victory_light_ring.png`) | 2026-12-28 | `56269812ee0a4d7fb9b84ec3b736393e9571915d717685e0a91923ee1594d26e` |
 | `client/assets/khiyar/village.png` | Khiyar original, project-owned (`assets/khiyar/village.png`) | 2026-12-28 | `dd6775979e7d2012751e6ac51a3cdc2342e8ddc8ec77ae1ac1d50c2d727bbe70` |
+| `client/assets/khiyar/village_outside.png` | Khiyar original, project-owned (`assets/khiyar/village_outside.png`) | 2026-12-28 | `39080f64040508437957592d593f6d3fb253892005ae712710e71e85fbb325dc` |
 | `client/assets/khiyar/volcano_distant.png` | Khiyar original, project-owned (`assets/khiyar/volcano_distant.png`) | 2026-12-28 | `ed321ae1e3d743216c5182cb65822aca1fd72c05090fd3251f3805ebb3f0111b` |
 | `client/assets/khiyar/wall_corner_tower.png` | Khiyar original, project-owned (`assets/khiyar/wall_corner_tower.png`) | 2026-12-28 | `8b8d7a8f6204a6bf204d8afd8c8327f3f9173d9309e3b83bcacfd304c76a2061` |
 | `client/assets/khiyar/wall_curve.png` | Khiyar original, project-owned (`assets/khiyar/wall_curve.png`) | 2026-12-28 | `d9e114dd4f52db9ed4b5dda7c91a751c53e37cb2a9f7c22352296441dac0d1f8` |
@@ -567,9 +596,12 @@ Author: Khiyar (project-owned original art, delivered 2026-12-28; pass 02 pack 2
 | `client/assets/khiyar/war_drum.png` | Khiyar original, project-owned (`assets/khiyar/war_drum.png`) | 2026-12-28 | `709cb8b7942e725b6b28747212c0e10977efee609baab65de023ee18e7219a97` |
 | `client/assets/khiyar/warehouse.png` | Khiyar original, project-owned (`assets/khiyar/warehouse.png`) | 2026-12-28 | `9068df854d0f3f02b2a54893e94e039284b46ad7c082696c278fd679fb7d6672` |
 | `client/assets/khiyar/watch_hill.png` | Khiyar original, project-owned (`assets/khiyar/watch_hill.png`) | 2026-12-28 | `6cc6d6ef209c09d1974ecfad70db66e45dd9efa2375f9ec815ef0c13911fefeb` |
+| `client/assets/khiyar/watch_hill_flag.png` | Khiyar original, project-owned (`assets/khiyar/watch_hill_flag.png`) | 2026-12-28 | `64f43f6dcf2866e0ee5d7efcf259803036064eb40be53170bf992b05ee522e04` |
 | `client/assets/khiyar/watchtower.png` | Khiyar original, project-owned (`assets/khiyar/watchtower.png`) | 2026-12-28 | `34f0077a6feefa53d82f744afc5ba5d045c14f6971e5534c48100bf3e07fff0e` |
 | `client/assets/khiyar/watermill.png` | Khiyar original, project-owned (`assets/khiyar/watermill.png`) | 2026-12-28 | `ae5f16baaf67e7b779409ff8cdb1ea459d369a644e002f2bf02bfb253eb15889` |
+| `client/assets/khiyar/watermill_river.png` | Khiyar original, project-owned (`assets/khiyar/watermill_river.png`) | 2026-12-28 | `bbda4ffdd0e1ec88b28569b6f1eb3f5f0a0e6b977884e94d9217f2bf67ef9bdd` |
 | `client/assets/khiyar/well.png` | Khiyar original, project-owned (`assets/khiyar/well.png`) | 2026-12-28 | `87eebc4c73e0091a1c7bb43eb106f63ac2ca781752175c4bc9f95c7d75eae31f` |
+| `client/assets/khiyar/wheat_farm_farmer.png` | Khiyar original, project-owned (`assets/khiyar/wheat_farm_farmer.png`) | 2026-12-28 | `3c6d9ef8321616ccff4c841c2bfb4b8e122e134198e689c54351781594d7569f` |
 | `client/assets/khiyar/wheel_fortune.png` | Khiyar original, project-owned (`assets/khiyar/wheel_fortune.png`) | 2026-12-28 | `5c9ca9162e446a238ca13d9f26a6613054b9e7b92c4b3ad74215d8fa08ab7e43` |
 | `client/assets/khiyar/windmill_turning.png` | Khiyar original, project-owned (`assets/khiyar/windmill_turning.png`) | 2026-12-28 | `4d396657b640dec67b6027e168ee274cde34248714cecffa2ab632f23054e5f5` |
 | `client/assets/khiyar/woman_water_jar.png` | Khiyar original, project-owned (`assets/khiyar/woman_water_jar.png`) | 2026-12-28 | `39423ee11330ec66b0daabc48357927e3c5bec8f3617a4a74b881e2145e59ca7` |
