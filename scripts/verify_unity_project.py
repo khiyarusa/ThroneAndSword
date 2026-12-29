@@ -254,6 +254,10 @@ def main() -> int:
     for field in ('"quality_profile"', '"draw_calls_profiler"', '"texture_memory_mb_estimate"', '"memory_total_allocated_mb"', '"fps_avg"'):
         check(field in capture, f"capture perf report missing {field}")
 
+    check("Mathf.SmoothStep" not in runtime_code, "use KhiyarWorld.Smooth (HLSL smoothstep) instead of Mathf.SmoothStep")
+    check("public static float Smooth(" in read(RUNTIME / "KhiyarWorld.cs"), "KhiyarWorld.Smooth helper missing")
+    check("smoothstep(1.0, 0.94" not in read(RES / "shaders" / "KhiyarBanner.shader"), "banner hem must not use reversed smoothstep edges")
+
     total_bytes = sum(f.stat().st_size for f in ASSETS.rglob("*") if f.is_file())
     total_mb = total_bytes / 1048576
     check(total_mb <= 500, f"Unity project assets {total_mb:.1f} MB exceed the 500 MB budget")

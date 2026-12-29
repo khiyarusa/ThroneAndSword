@@ -207,6 +207,8 @@ compressed textures, no heavy post-processing, LOD + culling, size budget 500 MB
 | Distance culling | City life (40+ agents) is deactivated beyond 138 camera units, particles beyond 165; world-map nameplates switch off beyond 305. Renderers also rely on Unity's per-renderer frustum culling. |
 | Numeric perf report | `KhiyarCapture.WritePerf` writes per run: quality profile, `draw_calls_profiler` (ProfilerRecorder "Draw Calls Count" when the player exposes it), `draw_call_proxy_mesh_renderers`, `texture_memory_mb_estimate`, `memory_total_allocated_mb` / reserved / mono, `fps_avg`, `frame_ms_avg`, `frame_ms_worst`, particle/UI counts, walkers, marches. `scripts/unity_capture.sh` captures en + fa at 1920×1080 (high) and an extra en weak run at 1280×720 into `docs/perf/unity-pass-01-perf.json`. |
 
+Height functions (city plateau blend, river carve, mountain ring, city plateaus on the map) use `KhiyarWorld.Smooth(edge0, edge1, x)` — an HLSL-style smoothstep — because Unity's `Mathf.SmoothStep(from, to, t)` interpolates between two values and is not an edge function (every call was converted and the gate now rejects `Mathf.SmoothStep` in the runtime).
+
 ## 7. Verification in this pass (no Unity licence on this host)
 
 | Check | Result |
@@ -214,7 +216,7 @@ compressed textures, no heavy post-processing, LOD + culling, size budget 500 MB
 | Unity 6000.0.64f1 installed at `/opt/unity/Editor` (4.47 GB, 8.0 GB extracted), launches with the server's `libxml2`/`libicu` shims | done |
 | Editor batch build (`KhiyarBuild.BuildLinuxBatch`) | **blocked**: `No valid Unity Editor license found. Please activate your license.` (rc 198) — activation file `.alf` generated (`/root/unity/activation/Unity_v6000.0.64f1.alf`) and published for Amin |
 | C# compile of all 21 runtime + 1 editor scripts against Unity 6000.0.64f1 `UnityEngine.*`/`UnityEditor.*` + built-in uGUI/TMP package sources with the editor's Roslyn | `UNITY_COMPILE_OK`, 0 errors, 0 warnings |
-| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 189 checks, assets 14.8 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
+| Static project gate (`scripts/verify_unity_project.py`) | `UNITY_VERIFY_OK`, 192 checks, assets 14.8 MB ≤ 500 MB (includes the 10 intent names emitted by the screens) |
 | `scripts/unity_capture.sh` end-to-end | stops at the licence gate with `UNITY_CAPTURE_BLOCKED` and the activation steps |
 | fa/en screenshots, GIFs, numeric perf | **not produced yet** — requires the licensed build; the capture code (`KhiyarCapture`) writes `en/fa_{city,map,commander,alliance}.png`, 16-frame motion sequences per stage and `perf_<lang>.json` (fps, frame ms avg/worst, allocated/reserved memory, mesh renderers, particle systems, UI graphics, walkers, marches) |
 

@@ -58,7 +58,7 @@ Shader "Khiyar/Banner"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                float hem = smoothstep(0.0, 0.06, i.uv.y) * smoothstep(1.0, 0.94, i.uv.y);
+                float hem = smoothstep(0.0, 0.06, i.uv.y) * (1.0 - smoothstep(0.94, 1.0, i.uv.y));
                 fixed4 c = _Color * i.col;
                 c.rgb *= 0.88 + 0.22 * hem;
                 c.a = _Color.a;

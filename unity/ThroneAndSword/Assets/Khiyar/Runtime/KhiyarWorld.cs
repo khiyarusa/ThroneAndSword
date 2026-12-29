@@ -194,6 +194,13 @@ namespace Khiyar
             return "";
         }
 
+        /// <summary>HLSL-style smoothstep(edge0, edge1, x): 0 at edge0, 1 at edge1 (edges may be reversed).</summary>
+        public static float Smooth(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
         // ---- terrain -------------------------------------------------------
         static float Hash(int x, int y)
         {
@@ -253,16 +260,16 @@ namespace Khiyar
             float h = Fbm(x * 0.012f + 11.3f, z * 0.012f + 7.7f, 4) * 6.5f;
             // mountain ring along the map edge (RoK-style border range)
             float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)) / 150f;
-            float m = Mathf.SmoothStep(0.62f, 1.0f, edge);
+            float m = Smooth(0.62f, 1.0f, edge);
             h += m * (20f + 42f * Fbm(x * 0.028f + 31.1f, z * 0.028f + 17.9f, 3));
             // river valley: flatten and cut a channel
             float d = DistanceToPolyline(river, x, z);
-            float carve = Mathf.SmoothStep(17f, 2.2f, d);
+            float carve = Smooth(17f, 2.2f, d);
             if (carve > 0.001f)
             {
                 float valley = Mathf.Min(h, 1.9f);
                 h = Mathf.Lerp(h, valley, carve);
-                h -= carve * (1.5f + 1.3f * Mathf.SmoothStep(8f, 0f, d));
+                h -= carve * (1.5f + 1.3f * Smooth(8f, 0f, d));
             }
             return h;
         }
@@ -278,7 +285,7 @@ namespace Khiyar
                 float dist = Mathf.Sqrt(dx * dx + dz * dz);
                 if (dist < 18f)
                 {
-                    float t = Mathf.SmoothStep(18f, 9f, dist);
+                    float t = Smooth(18f, 9f, dist);
                     h = Mathf.Lerp(h, _cityPlateau[i], t);
                 }
             }

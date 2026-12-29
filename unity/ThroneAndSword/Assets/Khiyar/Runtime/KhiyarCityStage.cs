@@ -100,9 +100,9 @@ namespace Khiyar
             float d = Mathf.Max(ax - CityHalfX, az - CityHalfZ);
             float hills = 1.2f + 3.0f * Fbm(x * 0.016f + 3.1f, z * 0.016f + 8.3f)
                           + Mathf.Max(0f, Mathf.Max(ax, az) - 58f) * 0.075f * (0.4f + Fbm(x * 0.03f + 9f, z * 0.03f + 2f));
-            float t = Mathf.SmoothStep(0f, 16f, d);
+            float t = KhiyarWorld.Smooth(0f, 16f, d);
             float h = Mathf.Lerp(0f, hills, t);
-            float rb = Mathf.SmoothStep(RiverHalfWidth, 4f, Mathf.Abs(x - RiverCenterX));
+            float rb = KhiyarWorld.Smooth(RiverHalfWidth, 4f, Mathf.Abs(x - RiverCenterX));
             h = Mathf.Lerp(h, -1.8f, rb);
             return h;
         }
@@ -141,7 +141,7 @@ namespace Khiyar
         {
             float ax = Mathf.Abs(x), az = Mathf.Abs(z);
             float d = Mathf.Max(ax - CityHalfX, az - CityHalfZ);
-            float rb = Mathf.SmoothStep(RiverHalfWidth + 4f, RiverHalfWidth - 6f, Mathf.Abs(x - RiverCenterX));
+            float rb = KhiyarWorld.Smooth(RiverHalfWidth + 4f, RiverHalfWidth - 6f, Mathf.Abs(x - RiverCenterX));
             if (d < -0.5f)
             {
                 // inside the walls: paving (C) with plaza sand (D) toward the middle
@@ -152,7 +152,7 @@ namespace Khiyar
             float n = Fbm(x * 0.045f + 1.7f, z * 0.045f + 4.2f);
             float steep = Mathf.Abs(GroundHeight(x + 1.5f, z) - GroundHeight(x - 1.5f, z)) + Mathf.Abs(GroundHeight(x, z + 1.5f) - GroundHeight(x, z - 1.5f));
             if (steep > 0.6f) return new Color(0.72f, 0.08f, 0.04f, 0.16f);
-            float edge = Mathf.SmoothStep(0f, 18f, d);
+            float edge = KhiyarWorld.Smooth(0f, 18f, d);
             return new Color(0.06f + 0.10f * edge, Mathf.Lerp(0.72f, 0.52f, n), 0.06f, Mathf.Lerp(0.20f, 0.30f, n));
         }
 
