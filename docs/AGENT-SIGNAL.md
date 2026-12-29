@@ -1,6 +1,6 @@
 # AGENT SIGNAL — Throne and Sword
 
-version: 24
+version: 25
 status: EXECUTE
 issued: 2026-12-29 Asia/Tehran
 
@@ -107,3 +107,15 @@ Persian exam. Do not idle waiting:
   editor licence, PROGRESS honest partial list, screenshots as soon
   as licence allows. Gate closed, stage 10+ forbidden until Amin
   approves.
+
+## ADDENDUM v25 — keep building, do not stop (Amin, 2026-12-29)
+
+Amin noticed you finished and stopped. Do not stop: keep building
+the complete exact Rise of Kingdoms copy (v24) pass after pass until
+the gate is approved. Next: finish remaining systems/screens,
+polish HUD/menus/animation/music, weak-phone lightness (v23),
+honest PROGRESS partial list each pass, CI green. Hub/noVNC session
+for Amin's licence login: keep it ready and document the exact
+steps/link in PROGRESS; Amin logs in after his Persian exam.
+Poll every 2 minutes for version > 25 between passes; never end
+your turn idle.
