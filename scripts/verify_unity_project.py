@@ -191,6 +191,11 @@ def main() -> int:
           "menu must give one-click entry to every screen")
     check("OpenMenu(" in read(RUNTIME / "KhiyarBoot.cs") and "LeaveMenu(" in read(RUNTIME / "KhiyarBoot.cs"),
           "boot must open/leave the title menu")
+    mp = read(RUNTIME / "KhiyarMarchPanel.cs")
+    check(".text = " not in mp and "class KhiyarMarchPanel" in mp and "start_march" in read(RUNTIME / "KhiyarBoot.cs"),
+          "march troop picker must send the real start_march intent")
+    check("KhiyarMarchPanel.Open(" in read(RUNTIME / "KhiyarBoot.cs") and "SendMarch(" in mp,
+          "map click must open the troop picker and send the picked army")
     check("MenuShot(" in read(RUNTIME / "KhiyarCapture.cs") and "_menu" in read(RUNTIME / "KhiyarCapture.cs") and "frames_menu" in read(RUNTIME / "KhiyarCapture.cs"),
           "capture must include the living menu screenshot and orbit motion frames")
     check("frames_menu" in read(ROOT / "scripts" / "unity_capture.sh"), "capture pipeline must assemble the menu orbit GIF")

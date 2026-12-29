@@ -53,6 +53,7 @@ namespace Khiyar
             KhiyarPanels.Build(this, _root, Rtl, intent => OnIntent?.Invoke(intent));
             KhiyarCourtPanel.Build(this, _root, Rtl);
             KhiyarChatPanel.Build(this, _root, Rtl);
+            KhiyarMarchPanel.Build(this, _root, Rtl);
             ShowScreen(start);
         }
 

@@ -204,16 +204,29 @@ namespace Khiyar
                 Hud.SetStatus(KhiyarLocale.T("gate.login_first"));
                 return;
             }
-            int fromX = KhiyarPanels.PlayerCityX, fromY = KhiyarPanels.PlayerCityY;
             int toX = Mathf.RoundToInt(city.x / 7.5f + 20f), toY = Mathf.RoundToInt(city.z / 7.5f + 20f);
-            var troops = new Dictionary<string, object>
-            {
-                { "infantry", Mathf.Max(1, _garrisonInfantry / 2) },
-                { "archer", _garrisonArcher / 2 },
-                { "cavalry", _garrisonCavalry / 2 },
-                { "siege", 0 },
-            };
             if (_garrisonInfantry + _garrisonArcher + _garrisonCavalry + _garrisonSiege <= 0)
+            {
+                Hud.SetStatus(KhiyarLocale.T("map.troop_low"));
+                return;
+            }
+            KhiyarMarchPanel.Open(city.Name, toX, toY);
+        }
+
+        public int GarrisonInfantry => _garrisonInfantry;
+        public int GarrisonArcher => _garrisonArcher;
+        public int GarrisonCavalry => _garrisonCavalry;
+        public int GarrisonSiege => _garrisonSiege;
+
+        /// <summary>Send the governor's chosen army with a real start_march intent.</summary>
+        public void SendMarch(int toX, int toY, int infantry, int archer, int cavalry, int siege)
+        {
+            if (Api == null || !ServerConnected)
+            {
+                Hud.SetStatus(KhiyarLocale.T("gate.login_first"));
+                return;
+            }
+            if (infantry + archer + cavalry + siege <= 0)
             {
                 Hud.SetStatus(KhiyarLocale.T("map.troop_low"));
                 return;
@@ -221,10 +234,16 @@ namespace Khiyar
             SendIntent(new Dictionary<string, object>
             {
                 { "type", "start_march" },
-                { "from", new Dictionary<string, object> { { "x", fromX }, { "y", fromY } } },
+                { "from", new Dictionary<string, object> { { "x", KhiyarPanels.PlayerCityX }, { "y", KhiyarPanels.PlayerCityY } } },
                 { "to", new Dictionary<string, object> { { "x", toX }, { "y", toY } } },
-                { "troops", troops },
+                { "troops", new Dictionary<string, object>
+                    {
+                        { "infantry", infantry }, { "archer", archer },
+                        { "cavalry", cavalry }, { "siege", siege },
+                    }
+                },
             });
+            Hud.SetStatus(KhiyarLocale.T("map.march_sent"));
         }
 
         int _garrisonInfantry, _garrisonArcher, _garrisonCavalry, _garrisonSiege;

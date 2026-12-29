@@ -75,6 +75,7 @@ namespace Khiyar
             if (_allianceRoot != null) _allianceRoot.SetActive(kind == KhiyarHud.ScreenKind.Alliance);
             KhiyarCourtPanel.Show(kind == KhiyarHud.ScreenKind.Court);
             KhiyarChatPanel.Show(kind == KhiyarHud.ScreenKind.Chat);
+            KhiyarMarchPanel.Show(false);
         }
 
         public static void HideAll()
